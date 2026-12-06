@@ -7,10 +7,11 @@ Version **0.0.1 is the first full release.** Everything before it is a developme
 | | |
 |---|---|
 | **Current milestone** | M0 Planning |
-| **Status** | Plan written. **Waiting for the user's answers in `USER_QUESTIONS.md` and for permission to start coding.** |
-| **Next action** | User reviews the plan. Then M1. |
+| **Status** | Plan written and updated with the owner's answers of 2026-12-06 (questions 2, 3, 4 and 5; recommended defaults for the rest). **Waiting for permission to start coding.** |
+| **Open with the owner** | Six short follow-up questions in `USER_QUESTIONS.md` (5a and 53 to 57). Each has a default that the plan already uses, so none of them blocks M1. |
+| **Next action** | The owner reviews the updated plan. M1 starts when the owner gives permission. |
 
-No game code is written until the user says so.
+No game code is written until the owner says so.
 
 ## How to use this file
 
@@ -27,16 +28,16 @@ No game code is written until the user says so.
 | M1 | Skeleton and art toolkit | M | Project builds and deploys; all prototype art ported and verified |
 | M2 | World and renderer | XL | An infinite landscape you can fly over at any zoom, with a 100,000-building stress city at 60 fps |
 | M3 | Building and saving | L | Place, move and remove buildings and roads on owned land; it persists |
-| M4 | First playable loop | L | Hamlet to Village: homes, farms, shops, coins, bubbles, costs, HUD, offline |
+| M4 | First playable loop | L | Hamlet to Village: homes, farms, shops, coins, bubbles, costs, HUD, idle income |
 | M5 | Life | L | Citizens, traffic, smoke, animation, sky; the city feels alive |
-| M6 | Management layer | L | Materials, power, needs, happiness, evolution, synergy, overlays |
-| M7 | Breakdowns and minigames | M | Ten minigames, Overclock, repair depots |
+| M6 | Management layer | L | Materials, power, needs, two-sided happiness, evolution, synergy, overlays |
+| M7 | Breakdowns, trouble and minigames | L | Twelve minigames, Overclock, the City Watch, small troubles, Damaged and repair |
 | M8 | Progression | XL | Ranks, upgrades, Mayor levels, the Master Plan, first full balance pass |
-| M9 | Citizens' wants and flavour | L | Requests, council, policies, events, weather, achievements, album |
+| M9 | Citizens' wants, events and disasters | XL | Requests, council, policies, good and bad events, disasters, dilemmas, weather, achievements, album |
 | M10 | Content waves | XL | The full building and decoration lists, landmarks, biomes |
 | M11 | Onboarding and title | L | Dindelflute, the tutorial, the handbook, the title screen, settings |
 | M12 | Audio | M | Sound effects, music, ambience |
-| M13 | Scale tools and late game | L | Brushes, blueprints, drones, re-election, charter, Madness content, photo mode |
+| M13 | Scale tools and late game | L | Brushes, blueprints, drones, Madness content, the Prestige "COMING SOON" panel, photo mode |
 | M14 | Polish and release | L | Balance, performance, accessibility, QA, **0.0.1** |
 
 Art is drawn throughout, in the milestone that first needs it (see the "Art" line in each milestone). M10 is the big content push, not the first time new art appears.
@@ -49,9 +50,10 @@ Art is drawn throughout, in the milestone that first needs it (see the "Art" lin
 - [x] Game design document, content bible, economy, skill tree, tutorial, interface, architecture, art pipeline, decision log
 - [x] `CLAUDE.md`, `AGENTS.md`, `ROADMAP.md`, `CHANGELOG.md`, `README.md`
 - [x] `USER_QUESTIONS.md` with recommended defaults
-- [ ] User answers the questions (or accepts the defaults)
-- [ ] Documents updated with the answers; decisions marked Accepted
-- [ ] **User gives permission to start coding**
+- [x] Owner answers the questions (2, 3, 4 and 5 answered; defaults accepted for the rest)
+- [x] Documents updated with the answers; decisions marked Accepted
+- [ ] Owner answers the follow-up questions 5a and 53 to 57 (optional; the defaults are already in the plan)
+- [ ] **Owner gives permission to start coding**
 
 ## M1. Skeleton and art toolkit
 
@@ -86,18 +88,18 @@ Goal: prove the hardest technical promise first.
 - [ ] Stress city generator and a performance scene with an automated frame-time check
 - [ ] Far zoom: half-size sprite generation in two candidate styles, region impostors, traffic dots
 - [ ] Debug overlay: frame time, draw calls, instances, chunks
-- [ ] **Decision gate:** show the user far-zoom renders in both styles and close zoom by day and night; lock Q 15
+- [ ] **Decision gate:** show the owner far-zoom renders in both styles and close zoom by day and night; lock the far-zoom look
 
 Acceptance: 100,000 synthetic buildings; 60 fps at 2× zoom and at 1/8 zoom on the reference machine; pixel-perfect at every integer zoom (screenshots compared with the reference look).
 
 ## M3. Building and saving
 
-- [ ] World data: chunks, tile arrays, entity table, land plots
+- [ ] World data: chunks, tile arrays, entity table (with a condition field), land plots
 - [ ] Placement rules, ghost with validity, pixel-accurate picking, selection brackets
 - [ ] Roads and paths with auto-tiling, drag to paint, lamp posts
 - [ ] Bulldoze, move, undo
 - [ ] Land ownership: starting area, plot purchase, land overlay
-- [ ] Save and load: format v1, IndexedDB, compression in a worker, autosave, three slots, export and import, rolling backups
+- [ ] Save and load: format v1 (a mayor's career holding a list of cities; one city in 0.0.1), IndexedDB, compression in a worker, autosave, three slots, export and import, rolling backups
 - [ ] Migration framework with its first test
 - [ ] Temporary build bar
 
@@ -115,7 +117,7 @@ Acceptance: build a small town, reload the page, everything is where it was; exp
 - [ ] Selection card with the multiplier breakdown
 - [ ] First type upgrades and count milestones
 - [ ] City Rank 1 → 2 with a celebration
-- [ ] Offline progress and the summary panel
+- [ ] Idle income (1% of active income, starting after 2 hours away, counted for up to 7 days) and the "Welcome back" panel
 - [ ] Temporary title screen (Continue, New City)
 - Art: Lemonade Stand, Bakery, General Store, Well, Dirt Track, first 30 decorations
 
@@ -139,9 +141,9 @@ Acceptance: leave the game alone for two minutes and it is pleasant to watch at 
 
 - [ ] Materials, recipes, stockpile, storage, auto-sale of surplus
 - [ ] Production chain to Planks and Goods; City Ledger panel
-- [ ] Power supply and demand
-- [ ] Aura grids; coverage needs; supply needs; Beauty
-- [ ] Home happiness; city happiness multiplier; evolution of homes
+- [ ] Power supply and demand; brownouts when power is short
+- [ ] Aura grids; coverage needs; supply needs (a Food shortage hurts); Beauty
+- [ ] Two-sided home happiness (needs raise it, trouble lowers it); city happiness factor from ×0.6 to ×2; evolution of homes
 - [ ] Synergy system with caps; ghost preview of the placement's yield
 - [ ] Overlays: needs, synergy, beauty, power, productivity
 - [ ] Ranks 2 → 4
@@ -149,43 +151,57 @@ Acceptance: leave the game alone for two minutes and it is pleasant to watch at 
 
 Acceptance: every amber line in the Ledger tells the player what to build; placing a school visibly changes the homes around it.
 
-## M7. Breakdowns and minigames
+## M7. Breakdowns, trouble and minigames
+
+Goal: things go wrong, and putting them right is fun.
 
 - [ ] Breakdown scheduler with caps and auto-resolve; broken looks and dark smoke
 - [ ] Minigame window framework (pixel canvas, input, result)
-- [ ] Ten minigames
+- [ ] Ten repair minigames
 - [ ] Overclock effect and visuals; rewards
 - [ ] Repair Depot; golden breakdowns
-- Art: minigame scenes, broken variants for the main families, Repair Depot
+- [ ] Risk: per-chunk counts of unprotected buildings from the aura grids; the five gauges (Fire, Crime, Illness, Traffic, Unrest)
+- [ ] City Watch panel and badge; Risk overlay; "jump to the next trouble"
+- [ ] Small troubles: fire, crime wave, flu, traffic jam, burst pipe, pests; pacing, caps and self-resolving
+- [ ] The Damaged condition; repair by click, "Repair all", crews in range, and by waiting
+- [ ] Emergency minigames: "Douse It" and "Patch It"
+- [ ] Guards: no trouble while away, during the tutorial, inside a minigame or just after loading
+- [ ] A test for each of the ten fair-trouble rules
+- Art: minigame scenes, the `damaged(p)` transform, fire, smoke and scaffolding overlays, Repair Depot, Fire Station, Police Station
 
-Acceptance: each minigame is understood without text and finished in under 8 seconds by a first-time player.
+Acceptance: each minigame is understood without text and finished in under 8 seconds by a first-time player. A test city with no civic cover at all still grows under Normal trouble; a well-covered one sees few troubles.
 
 ## M8. Progression
 
 - [ ] All twelve ranks with requirements, rewards and celebrations; Town Hall looks
 - [ ] Upgrades shop with generated tiers and unique upgrades
-- [ ] Mayor XP, levels, points
+- [ ] Mayor XP, levels, points; Mayor's Momentum
 - [ ] Master Plan: data, layout function, canvas interface, search, respec
 - [ ] First 200 nodes; all keystone rules implemented
 - [ ] Basic line and area brushes (needed to playtest the later ranks; the full tool set comes in M13)
-- [ ] Balance simulator; first full pass against the pacing table
+- [ ] Balance simulator (with trouble and idle time in its player profiles); first full pass against the pacing table
 - [ ] Statistics screen
 - Art: skill-node icons, rank banners, City Hall and Capitol looks
 
 Acceptance: the simulator's time-to-rank is within 25% of the targets up to Metropolis; a hand-played first two hours feel right.
 
-## M9. Citizens' wants and flavour
+## M9. Citizens' wants, events and disasters
 
 - [ ] Dialogue box and portrait system
-- [ ] Requests: templates, generator, board, tracker, rewards, Approval
-- [ ] City Council: hiring, levels, automations
+- [ ] Requests: templates, generator, board, tracker, rewards
+- [ ] City Council: hiring, levels, automations (including crew dispatch)
 - [ ] Policies and slots
-- [ ] Events: clickable blimp, festival, market day, visitors, meteor shower
+- [ ] Good events: clickable blimp, festival, market day, visitors, meteor shower and the rest of the list
+- [ ] Bad luck cards
+- [ ] Disaster framework: forecast, warning banner, impact, recovery, one at a time with a calm period, relief payment, Rebuild Boom
+- [ ] The ten disasters, unlocked by rank
+- [ ] Mayor's Dilemmas: the card system and the first 20 cards; strikes (which are settled through a dilemma)
+- [ ] Trouble level per city: Calm, Normal, Mayhem
 - [ ] Weather with visuals and small bonuses
 - [ ] Achievements and the City Album
-- Art: council portraits, request characters, festival props, weather effects, achievement icons
+- Art: council portraits, request characters, festival props, weather and disaster effects (storm, lightning, flood water, tornado, meteor, giant pigeon), Weather Station, Pumping Station, Insurance Office, Emergency HQ, achievement icons
 
-Acceptance: fifteen minutes of play always includes at least one request, one event and one reason to open the council.
+Acceptance: fifteen minutes of play always includes at least one request, one event and one reason to open the council or the City Watch. A disaster handled well ends roughly even; a disaster ignored costs only a few minutes of income; playtesters describe trouble as exciting, not as frustrating.
 
 ## M10. Content waves
 
@@ -200,7 +216,7 @@ Each wave: draw the family, review sheet for the user, definitions, strings, bal
 - [ ] Wave G: landmarks with staged construction and their animations
 - [ ] Wave H: road and path types, bridges, boardwalk
 - [ ] Wave I: desert and snow biomes with their sets
-- [ ] Remaining skill nodes (to about 350), upgrades (to about 400), requests, achievements
+- [ ] Remaining skill nodes (to about 350), upgrades (to about 400), requests, dilemma cards (to about 40), achievements
 
 Acceptance: `docs/CONTENT.md` is fully ticked; every sprite has passed the art checklist and has a review sheet.
 
@@ -208,7 +224,7 @@ Acceptance: `docs/CONTENT.md` is fully ticked; every sprite has passed the art c
 
 - [ ] Dindelflute portrait with expressions and world sprite
 - [ ] Tutorial step engine, spotlight and arrow
-- [ ] The opening sequence and every unlock lesson; To-Do list; hints
+- [ ] The opening sequence and every unlock lesson (including the scripted first fire and first storm); To-Do list; hints
 - [ ] Mayor's Handbook
 - [ ] Title screen: showcase city, camera path, logo, menu, Dindelflute, loading bar
 - [ ] Settings screen complete; save slots screen; credits
@@ -228,17 +244,19 @@ Acceptance: someone who has never seen the game reaches Town using only what the
 - [ ] Brushes completed: area evolve and upgrade, cost preview
 - [ ] Blueprints: capture, library, stamp, cost preview
 - [ ] Construction Drones
-- [ ] Re-election, terms, Golden Keys, City Charter
+- [ ] Prestige panel: "COMING SOON" teaser, progress bar toward Prestige Level 1, progress stored in the save
+- [ ] Proof that the save and the content registry accept a second city and a second theme (a test with dummy data), so the Prestige update will not break saves
 - [ ] Madness ring of the Master Plan; Stardust; Madness Levels
 - [ ] Photo mode with whole-city export
-- [ ] Terraforming tool (if Q 16 says yes)
-- [ ] Sandbox mode (if Q 11 says yes)
+- [ ] Terraforming tool: fill water, dig ponds (late game)
+- [ ] Sandbox mode: a separate save with unlimited coins, everything unlocked and no trouble (if time allows)
 
 Acceptance: a 20,000-building city can be extended by 1,000 buildings in under a minute of input.
 
 ## M14. Polish and release
 
-- [ ] Second and third balance passes with all three player profiles
+- [ ] Second and third balance passes with all three player profiles; a first playthrough reaches Absolute Madness in 30 to 35 hours of play
+- [ ] Trouble tuning at Calm, Normal and Mayhem against the fair-trouble rules
 - [ ] Performance pass on the reference machine and a weak one; memory check with a huge city
 - [ ] Accessibility pass
 - [ ] Save migration tests from every dev build still in use
@@ -251,4 +269,8 @@ Acceptance: a 20,000-building city can be extended by 1,000 buildings in under a
 
 ## After 0.0.1
 
-In rough order: Electron and Steam (achievements, cloud saves, Steam Deck), seasons, more biomes and landmarks, several cities in a region, more languages, key rebinding and controller support, mod support.
+In rough order, to be confirmed with the owner at release:
+
+1. Electron and Steam (achievements, cloud saves, Steam Deck).
+2. **The Prestige update:** Prestige Level 1 unlocks a second city in a new theme (Steampunk, Medieval, Wild West and Cyberpunk are the candidates), with its own full set of buildings and decorations. The first city stays. Further levels add further themes.
+3. Seasons, more biomes and landmarks, more disasters, more languages, key rebinding and controller support, mod support.

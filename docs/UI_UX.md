@@ -1,6 +1,6 @@
 # Mayor Madness: Interface, Controls and Title Screen
 
-Status: **proposed**. All interface art follows section 14 of the art bible: code-drawn nine-slice frames, Jersey 10 type, 2 CSS pixels per art pixel.
+Status: **accepted direction** (owner's answers of 2026-12-06 applied). All interface art follows section 14 of the art bible: code-drawn nine-slice frames, Jersey 10 type, 2 CSS pixels per art pixel.
 
 ---
 
@@ -19,8 +19,8 @@ Status: **proposed**. All interface art follows section 14 of the art bible: cod
 |---|---|
 | Title | Section 7 |
 | Game | The city with the HUD |
-| Panels | Upgrades, Master Plan, Council, Policies, Requests, City Ledger, Landmarks, Achievements, Album, Statistics, Handbook, Settings |
-| Overlays in the world | Minigame window, dialogue box, rank-up celebration, offline summary, photo mode |
+| Panels | Upgrades, Master Plan, Council, Policies, Requests, City Watch, City Ledger, Landmarks, Achievements, Album, Statistics, Handbook, Settings, Prestige ("COMING SOON") |
+| Overlays in the world | Minigame window, dialogue box, dilemma card, disaster warning banner, rank-up celebration, "Welcome back" panel, photo mode |
 | Save slots | Three slots with a thumbnail, city name, rank, population and play time |
 
 ## 3. HUD layout
@@ -46,11 +46,14 @@ Status: **proposed**. All interface art follows section 14 of the art bible: cod
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Top bar:** Mayor level and XP, city name and rank, coins with income per second, happiness, power, the day dial, settings. Below it the rank progress bar and a collapsible materials tray.
-- **Left:** the To-Do list early, the request tracker later.
+- **Top bar:** Mayor level and XP, city name and rank, coins with income per second, happiness, power, the City Watch badge, the day dial, settings. Below it the rank progress bar and a collapsible materials tray.
+- **City Watch badge:** a small shield that is calm when nothing is wrong, shows a count when troubles are open, and pulses during a disaster warning. Clicking it opens the City Watch panel: five risk gauges with hints, the forecast, a list of what is going wrong with "go there" buttons, and "Repair all".
+- **Warning banner:** when a disaster is announced, a banner slides in under the top bar with its name, a countdown and the one thing you can do about it. It never covers the city centre and never needs to be dismissed.
+- **Left:** the To-Do list early, the request tracker later. Open troubles appear here too, each as one line with an icon.
 - **Right:** minimap (click to jump), overlay toggles.
 - **Bottom:** the build bar with category tabs and slots showing the 24×24 mini icon, price and owned count. A slot glows when affordable. The Decor tab has sub-categories and a search field because it holds hundreds of items.
 - **Bottom right:** panel buttons. A button shows a small badge when something inside is affordable or new.
+- **Prestige button:** visible from City rank in the panel row, with a "COMING SOON" ribbon. It opens a teaser panel: silhouettes of differently themed skylines, a line from Dindelflute, and a progress bar toward Prestige Level 1.
 - **Selection panel:** clicking a building opens a compact card near it: name, what it produces, the multiplier breakdown, its synergies as a list, and buttons for evolve, move and demolish.
 
 ## 4. Controls
@@ -68,11 +71,13 @@ Status: **proposed**. All interface art follows section 14 of the art bible: cod
 | Rotate variant or flip | | R |
 | Bulldoze, Move, Blueprint | | B, V, C |
 | Undo | | Ctrl+Z |
-| Open panels | | U upgrades, P plan, Q requests, L ledger |
+| Open panels | | U upgrades, P plan, Q requests, L ledger, X City Watch |
+| Jump to the next trouble | | Space |
+| Repair all | | Shift+R |
 | Hide interface | | Tab |
 | Photo mode | | F9 |
 
-Touch (pinch to zoom, drag to pan, tap to place) works at a basic level; a phone layout is not part of 0.0.1. **(Q 28)**
+Touch (pinch to zoom, drag to pan, tap to place) works at a basic level; a phone layout is not part of 0.0.1.
 
 ## 5. Overlays
 
@@ -80,14 +85,15 @@ Toggled from the minimap corner. Each tints the world and adds simple icons.
 
 | Overlay | Shows |
 |---|---|
-| Needs | Coverage of one chosen need: covered homes in green, uncovered in neutral grey (not red; nothing is wrong, something is available) |
+| Needs | Coverage of one chosen need: covered homes in green, uncovered in neutral grey |
+| Risk | One chosen risk (fire, crime, illness, traffic): protected areas clear, unprotected areas hatched in amber. Damaged buildings are marked. |
 | Synergy | Lines from the selected or ghost building to everything it benefits from or benefits |
 | Beauty | A soft heat map |
 | Land | Owned plots, plots for sale with prices |
 | Power | Which buildings use power and the current bonus |
 | Productivity | Each building's local multiplier as a colour, to find the best and weakest spots |
 
-Overlays use colours that remain distinguishable with common colour-vision differences, and always pair colour with an icon or pattern. **(Q 37)**
+Overlays use colours that remain distinguishable with common colour-vision differences, and always pair colour with an icon or pattern.
 
 ## 6. Juice
 
@@ -101,7 +107,9 @@ Small things that make it feel good. All follow the art bible's animation rules 
 - Evolving a home: scaffolding for a moment, then the new sprite pops.
 - Overclocked buildings sparkle and their smoke doubles.
 - Buying a skill node sends a pulse along its connections.
-- Screen shake is not used. Flashes are short and can be turned off.
+- Trouble has juice too: flames lick and dark smoke rises, a fire engine races over, storm clouds roll across the map with lightning, crews raise scaffolding and the building pops back to normal with a sparkle.
+- The relief payment and the Rebuild Boom arrive with a small fanfare, so a disaster ends on an up note.
+- Screen shake is used only for earthquakes, lightly, and is off with reduced motion. Flashes are short and can be turned off.
 
 ## 7. Title screen
 
@@ -109,7 +117,7 @@ The first impression, and the place where "a giant living pixel city" is promise
 
 **Composition.** The real game renderer shows a hand-authored showcase city (stored as a blueprint, simulated live), with the camera drifting slowly along a planned path: over a harbour, up a boulevard, past a Ferris wheel, across a park. Time of day runs faster than in the game, so within a minute the visitor sees day, a golden dusk, and night with every window and lamp lit.
 
-**Logo.** "MAYOR MADNESS" in chunky code-drawn pixel letters: gold face, plum outline, a hard shadow to the bottom-right in keeping with the light direction. A tiny skyline grows out of the top edge of the letters. A mayoral sash hangs across the "M". On load the letters drop in one by one with a squash, then idle with a slow shine that sweeps left to right. **(Q 23)**
+**Logo.** "MAYOR MADNESS" in chunky code-drawn pixel letters: gold face, plum outline, a hard shadow to the bottom-right in keeping with the light direction. A tiny skyline grows out of the top edge of the letters. A mayoral sash hangs across the "M". On load the letters drop in one by one with a squash, then idle with a slow shine that sweeps left to right. Two or three versions will be shown to the owner.
 
 **Life.** A blimp crosses towing a banner with the version number. Gulls. Cloud shadows. Fireworks over the logo every so often at night. Dindelflute stands at the bottom-left on a small balcony and waves; he reacts when hovered (tips his hat) and clicked (plays three notes).
 
@@ -119,7 +127,7 @@ The first impression, and the place where "a giant living pixel city" is promise
 
 **Loading.** Sprite generation happens behind the title's first frame. A segmented pixel progress bar fills while a Dindelflute tip is shown. Target: under 2.5 seconds.
 
-**Music.** The main theme starts on the title screen and continues into the game without a cut. **(Q 36)**
+**Music.** The main theme starts on the title screen and continues into the game without a cut.
 
 ## 8. Settings
 
@@ -128,7 +136,7 @@ The first impression, and the place where "a giant living pixel city" is promise
 | Display | Interface scale (2×, 3×, 4×), fullscreen, day and night on or always day, weather effects, flashes, reduced motion |
 | Performance | Automatic, or manual limits for citizens, traffic, particles and far-zoom detail; frame-rate cap |
 | Audio | Master, music, effects, ambience; mute when in background |
-| Game | Number notation, Dindelflute chatter, confirmations, edge scrolling |
+| Game | Trouble level (Calm, Normal, Mayhem), number notation, Dindelflute chatter, confirmations, edge scrolling |
 | Saves | Slots, export, import, autosave interval, wipe |
 | About | Version, credits, changelog |
 
@@ -136,9 +144,10 @@ The first impression, and the place where "a giant living pixel city" is promise
 
 - All interface text is real text at the two sizes the pixel font supports, with strong contrast on the dark panels.
 - Nothing depends on colour alone.
-- No timing pressure anywhere; minigames have no fail state.
+- Time pressure is mild and optional. Minigames have no fail state. Every trouble resolves by itself if left alone; acting only makes it cheaper. The Calm trouble level halves how often things go wrong.
+- Warnings are never sound-only or colour-only: each has a banner, an icon and text.
 - Reduced motion and no-flash options.
-- Everything reachable with the mouse alone. Key rebinding is planned after 0.0.1. **(Q 37)**
+- Everything reachable with the mouse alone. Key rebinding is planned after 0.0.1.
 
 ## 10. Responsive rules
 

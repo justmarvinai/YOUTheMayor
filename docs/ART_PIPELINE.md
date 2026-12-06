@@ -18,13 +18,16 @@ This file only adds what the bible does not cover: how its rules are applied in 
 | Topic | Approach | Needs the user's agreement |
 |---|---|---|
 | **GPU atlases** | Finished `Pix` buffers are packed into textures instead of one canvas each. The pixels are identical. | No |
-| **Far zoom** | Below 1× the integer-zoom rule cannot hold. A half-size sprite set is generated from each `Pix` by a palette-preserving reduction, and distant regions are pre-rendered. Both candidate looks are rendered and shown before choosing. | Yes, **Q 15** |
-| **Landmark height** | Some landmarks need more than 57 rows above their footprint. Proposed rule: allowed only for footprints of 3×3 or larger, never more than 1.5× the footprint depth plus 57 rows, and each one is reviewed in a street scene. | Yes, **Q 18** |
-| **New ramps** | New materials (snow, desert rock, neon, lava glow, copper patina) get ramps that follow the ramp rule in section 4 of the bible and are checked on the contact sheet beside the existing ones. | Yes, **Q 20** |
+| **Far zoom** | Below 1× the integer-zoom rule cannot hold. A half-size sprite set is generated from each `Pix` by a palette-preserving reduction, and distant regions are pre-rendered. Both candidate looks are rendered and shown before choosing. | Agreed. Look chosen from renders in M2. |
+| **Landmark height** | Some landmarks need more than 57 rows above their footprint. Rule: allowed only for footprints of 3×3 or larger, never more than 1.5× the footprint depth plus 57 rows, and each one is reviewed in a street scene. | Agreed |
+| **New ramps** | New materials (snow, desert rock, neon, fire, flood water, copper patina) get ramps that follow the ramp rule in section 4 of the bible and are checked on the contact sheet beside the existing ones. | Agreed. Each new ramp is shown on a contact sheet. |
 | **Portraits** | Dindelflute and the council are drawn with `Pix` at about 48×48, with the same light, ramps and tinted outline. They are the largest hand-placed pixel work in the game and get extra look-fix passes. | No |
-| **Logo and title** | Drawn with `Pix`, not with a font. | **Q 23** |
+| **Logo and title** | Drawn with `Pix`, not with a font. Two or three versions are shown to the owner. | Agreed |
 | **Animation in the shader** | Frames are still separate code-drawn sprites. The GPU only chooses which frame to show. | No |
-| **Biomes** | The ground painter gets new classes (snow, desert sand, rock) with the same rules: a few flat tones, hard boundaries, sparse decals. | With Q 14 |
+| **Biomes** | The ground painter gets new classes (snow, desert sand, rock) with the same rules: a few flat tones, hard boundaries, sparse decals. | Agreed |
+| **Damaged and trouble looks** | A building knocked out by trouble must look it. One generic transform, `damaged(p)`, turns any finished building into its Damaged version the way the prototype's broken workshop does by hand: registered windows go dark, a few hashed crack lines in the wall ramp's darkest tone, soot near the roof, and the night layer is cleared. Fire, flood water, snow and scaffolding are separate animated overlay sprites drawn on top. So 115 buildings need no hand-drawn second version, and damage never looks like a different art style. | No |
+| **Weather and disaster effects** | Storm clouds, lightning, rain, a tornado funnel, a meteor, the giant pigeon: all code-drawn sprites and particles on the world grid, a few frames each, following the animation rules. Lightning is a one-frame multiply and add on the grade, off with the no-flash setting. | No |
+| **Themes (after 0.0.1)** | The Prestige update adds differently themed cities (Steampunk, Medieval, Wild West, Cyberpunk are candidates). Each theme is a full art set: its own ramps, building families, terrain decals, people and vehicles, built with the same toolkit and rules. The registry is organised by theme from the start. | With that update |
 
 ## 3. Sprite ids and the registry
 
@@ -56,6 +59,7 @@ A sprite record keeps everything the bible lists (`c`, `w`, `h`, `p`, `fw`, `fh`
 - [ ] Night variants checked: right windows lit, frames dark
 - [ ] 24×24 mini drawn for the build bar (redrawn simpler, not shrunk)
 - [ ] Half-size far-zoom version checked
+- [ ] Damaged version (from `damaged(p)`) checked by day and night
 - [ ] Added to the contact sheet and the in-game sheet; review PNG saved; hash stored
 - [ ] Definition and strings added in `src/data`
 

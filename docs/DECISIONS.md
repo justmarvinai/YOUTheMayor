@@ -1,27 +1,34 @@
 # Decision Log
 
-Short records of decisions that shape the project. Status is **Proposed** until the user has approved the plan, then **Accepted**. A decision is changed by adding a new entry that supersedes it, not by editing history.
+Short records of decisions that shape the project. A decision is changed by adding a new entry that supersedes it, not by rewriting the old one.
+
+On 2026-12-06 the owner answered questions 2, 3, 4 and 5 and accepted the recommended default for every other question. That accepted most entries below, replaced two (10 and 11) and added five (19 to 23).
 
 | # | Decision | Status |
 |---|---|---|
-| 1 | TypeScript and Vite, no game engine | Proposed |
-| 2 | Custom WebGL2 instanced renderer with depth-buffer sorting | Proposed |
-| 3 | Art stays code-generated; packed into atlases at boot | Proposed |
-| 4 | Infinite chunked world | Proposed (Q 13) |
-| 5 | Aggregated, event-driven simulation; cosmetic citizens | Proposed (Q 45) |
-| 6 | `break_infinity.js` for money | Proposed |
-| 7 | DOM interface with Preact and Signals | Proposed |
-| 8 | IndexedDB saves with versioned migrations | Proposed |
-| 9 | Far zoom through generated half-size sprites and region impostors | Proposed (Q 15) |
-| 10 | Carrots only: no negative mechanics | Proposed (Q 3, Q 10) |
-| 11 | Prestige without a wipe (re-elections) | Proposed (Q 2) |
-| 12 | Direct placement with bulk tools, not zoning | Proposed (Q 6) |
-| 13 | Roads are optional and give a bonus | Proposed (Q 7) |
-| 14 | Only homes have per-building levels | Proposed |
-| 15 | One modifier system for every bonus | Proposed |
-| 16 | npm, Biome, Vitest, Playwright, GitHub Actions, Vercel static hosting | Proposed |
-| 17 | Platform layer for a later Electron and Steam port | Proposed |
-| 18 | Procedural audio | Proposed (Q 36) |
+| 1 | TypeScript and Vite, no game engine | Accepted |
+| 2 | Custom WebGL2 instanced renderer with depth-buffer sorting | Accepted |
+| 3 | Art stays code-generated; packed into atlases at boot | Accepted |
+| 4 | Infinite chunked world | Accepted |
+| 5 | Aggregated, event-driven simulation; cosmetic citizens | Accepted |
+| 6 | `break_infinity.js` for money | Accepted |
+| 7 | DOM interface with Preact and Signals | Accepted |
+| 8 | IndexedDB saves with versioned migrations | Accepted |
+| 9 | Far zoom through generated half-size sprites and region impostors | Accepted; the look is chosen from renders in M2 |
+| 10 | Carrots only: no negative mechanics | **Superseded by 19** |
+| 11 | Prestige without a wipe, as re-elections inside 0.0.1 | **Superseded by 20** |
+| 12 | Direct placement with bulk tools, not zoning | Accepted |
+| 13 | Roads are optional and give a bonus | Accepted |
+| 14 | Only homes have per-building levels | Accepted |
+| 15 | One modifier system for every bonus and penalty | Accepted |
+| 16 | npm, Biome, Vitest, Playwright, GitHub Actions, Vercel static hosting | Accepted |
+| 17 | Platform layer for a later Electron and Steam port | Accepted |
+| 18 | Procedural audio | Accepted |
+| 19 | Fair trouble: negative effects and disasters, with guardrails | Accepted (owner, Q 3). Details pending Q 53 to Q 55 |
+| 20 | Prestige unlocks a themed second city, ships after 0.0.1, shown as "COMING SOON" | Accepted (owner, Q 2). Teaser detail pending Q 56 |
+| 21 | Idle income is 1% to 25% of active income and starts after 2 hours away | Accepted (owner, Q 5). Exact reading pending Q 5a |
+| 22 | About 30 to 35 hours to Prestige Level 1; no hard end | Accepted (owner, Q 4) |
+| 23 | Saves and content are structured for several cities and themes from the first version | Accepted (follows from 20) |
 
 ---
 
@@ -39,7 +46,7 @@ Short records of decisions that shape the project. Status is **Proposed** until 
 **Cost.** Boot time grows with content. Measured every milestone; an atlas cache is the fallback.
 
 ### 4. Infinite chunked world
-**Why.** "No limit" is the first feature on the user's list. A fixed map, however large, is a limit.
+**Why.** "No limit" is the first feature on the owner's list. A fixed map, however large, is a limit.
 **Cost.** Terrain must be a pure function of position and seed; everything spatial is chunked.
 
 ### 5. Aggregated, event-driven simulation; cosmetic citizens
@@ -54,30 +61,30 @@ Short records of decisions that shape the project. Status is **Proposed** until 
 **Alternative considered.** Drawing the interface in the game canvas: pixel-perfect by construction, but every list, scroll and tooltip would be hand-built.
 
 ### 8. IndexedDB saves with versioned migrations
-**Why.** Big cities exceed `localStorage`. Migrations with tests are the only reliable way to keep saves working across updates, which matters for a game people play for months.
+**Why.** Big cities exceed `localStorage`. Migrations with tests are the only reliable way to keep saves working across updates, which matters for a game people play for a long time and that will gain a Prestige update.
 
 ### 9. Far zoom through generated half-size sprites and region impostors
-**Why.** Seeing the whole megacity is a core promise, and it conflicts with the art bible's integer-zoom rule. Treating far zoom as a separate, designed mode keeps close zoom pixel-perfect and makes far zoom cheap. To be confirmed by the user with rendered examples.
+**Why.** Seeing the whole megacity is a core promise, and it conflicts with the art bible's integer-zoom rule. Treating far zoom as a separate, designed mode keeps close zoom pixel-perfect and makes far zoom cheap. The owner agreed; the exact look is chosen from rendered examples in M2.
 
-### 10. Carrots only
-**Why.** The user asked for a game that is not punishing and does not penalise free design. Making every management system a bonus achieves that everywhere at once and gives a simple rule for future features.
-**Cost.** Less tension than a classic city builder. That is the intended trade.
+### 10. Carrots only (superseded by 19)
+**What it was.** Every management system was a bonus on top of a base; nothing negative existed.
+**Why it changed.** The owner pointed out that without negative effects there is not much to manage. See 19.
 
-### 11. Prestige without a wipe
-**Why.** In this game the city is the reward. Resetting it for a multiplier would destroy the thing the player came for. Re-elections give the same long-term rhythm and permanent rewards while the city stays.
-**Alternative considered.** Founding a new city with bonuses. Kept as a possible later feature ("regions").
+### 11. Prestige as re-elections inside 0.0.1 (superseded by 20)
+**What it was.** A no-wipe prestige layer in 0.0.1: Approval, elections, terms, Golden Keys and a City Charter.
+**Why it changed.** The owner wants Prestige to unlock a second, differently themed city, which needs so much new art that it becomes its own update after 0.0.1. See 20. The re-election mechanics are dropped from 0.0.1; whether any of them return as part of Prestige is decided with that update.
 
 ### 12. Direct placement with bulk tools
-**Why.** The user wants players to design freely and decorate by hand. Zoning takes that away. Brushes, blueprints and late-game drones solve the scale problem without removing control.
+**Why.** The owner wants players to design freely and decorate by hand. Zoning takes that away. Brushes, blueprints and late-game drones solve the scale problem without removing control.
 
 ### 13. Roads are optional and give a bonus
-**Why.** Requiring road access forbids layouts, which the user ruled out. A bonus keeps roads worth building and keeps traffic in the picture.
+**Why.** Requiring road access forbids layouts, which the owner ruled out. A bonus keeps roads worth building and keeps traffic in the picture.
 
 ### 14. Only homes have per-building levels
-**Why.** Upgrading 100,000 buildings one by one is not fun. Type-wide upgrades and count milestones give the incremental feeling at any size. Homes keep levels because their evolution is the visible payoff of fulfilling needs.
+**Why.** Upgrading tens of thousands of buildings one by one is not fun. Type-wide upgrades and count milestones give the incremental feeling at any size. Homes keep levels because their evolution is the visible payoff of fulfilling needs.
 
-### 15. One modifier system for every bonus
-**Why.** Upgrades, skill nodes, policies, advisors, achievements, landmarks, charter perks and events all change the same stats. One system (a stat name and an operation) makes them cheap to add, consistent to display in tooltips, and safe to balance.
+### 15. One modifier system for every bonus and penalty
+**Why.** Upgrades, skill nodes, policies, advisors, achievements, landmarks, events, troubles and disasters all change the same stats. One system (a stat name and an operation) makes them cheap to add, consistent to display in tooltips, and safe to balance.
 
 ### 16. Tooling
 npm (Vercel's default), Biome (lint and format in one), Vitest (fast unit tests for the simulation), Playwright (already installed in the cloud environment; used for the art loop, smoke tests and the performance scene), GitHub Actions for checks, Vercel for hosting.
@@ -86,4 +93,31 @@ npm (Vercel's default), Biome (lint and format in one), Vitest (fast unit tests 
 **Why.** Electron and Steam are planned right after 0.0.1. Routing storage, fullscreen and achievements through one small interface now costs almost nothing and avoids a rewrite later.
 
 ### 18. Procedural audio
-**Why.** It matches the code-only approach, needs no asset files and no licences, and keeps the build small. Music can be replaced with composed tracks later if the user prefers.
+**Why.** It matches the code-only approach, needs no asset files and no licences, and keeps the build small. Music can be replaced with composed tracks later if the owner prefers.
+
+### 19. Fair trouble: negative effects and disasters, with guardrails
+**Decision.** The game has real negative effects: two-sided happiness, shortages that hurt, local troubles that strike unprotected areas, random bad events, announced disasters that knock buildings out of service, strikes, and decision cards with trade-offs. Civic buildings protect as well as please, and a City Watch panel shows the risks.
+**Guardrails** (the fair-trouble rules, `GDD.md` section 8): nothing built is ever destroyed; progress never goes backwards; everything resolves by itself in time; every setback has prevention, a response and a recovery; disasters are announced; harm is capped; there is always a silver lining; nothing happens while the player is away; layout is never punished.
+**Why.** The owner's words: there should be disasters and random positive and negative events and negative effects, otherwise there is not much management to handle, and they should never feel extremely depressing. The guardrails are how "never depressing" is made concrete and testable.
+**Cost.** A trouble system, a damaged look for every building (solved with one generic transform), more balance work. The economy must be tuned so that a careless player still progresses.
+**Still open.** Whether there is a trouble-level setting (Q 53), how hard trouble may hit (Q 54), and whether two-sided happiness is what the owner meant (Q 55).
+
+### 20. Prestige unlocks a themed second city, after 0.0.1
+**Decision.** Prestige never wipes. Reaching Prestige Level 1 unlocks a second city in a different theme (Steampunk, Medieval, Wild West and Cyberpunk are the candidates), and the first city stays. It is an update after 0.0.1. In 0.0.1 it appears as "COMING SOON" with a progress bar toward Prestige Level 1.
+**Why.** The owner's direction. A themed city needs a full new art set, which is too much for the first release.
+**Consequence now.** See 23.
+
+### 21. Idle income is 1% to 25% and starts after 2 hours away
+**Decision.** Mayor Madness is an active game. While the player is away the city earns 1% of its active income, upgradeable to a hard maximum of 25%, and idle income only starts after 2 hours away.
+**Why.** The owner's direction.
+**Reading applied in the documents.** A closed or hidden game earns nothing for the first 2 hours, then the idle rate, for up to 7 days. A game left open but untouched earns normally for 2 hours, then the idle rate. Q 5a asks the owner to confirm.
+**Consequence.** Session goals must be strong, because the game does not pull players back with accumulated earnings. Trouble never happens while away.
+
+### 22. About 30 to 35 hours to Prestige Level 1; no hard end
+**Decision.** The twelve City Ranks are paced so that a first playthrough reaches Absolute Madness, which is the Prestige Level 1 threshold, after 30 to 35 hours of play. After that, Madness Levels continue without end.
+**Why.** The owner's direction. It replaces the earlier proposal of about 120 hours.
+**Consequence.** Denser unlocks (something new every 10 to 15 minutes), a smaller city at the threshold (around 25,000 buildings rather than 100,000), and Madness Levels carry the "no limit" promise beyond it.
+
+### 23. Saves and content are structured for several cities and themes from the first version
+**Decision.** A save is a mayor's career containing a list of cities; 0.0.1 always has one. Every piece of content belongs to a theme; 0.0.1 has one, "Classic". The simulation takes a city as an argument rather than using global state.
+**Why.** Decision 20 will add cities and themes later. Building the structure in now is cheap; retrofitting it into a save format that players already depend on is not.

@@ -1,12 +1,12 @@
 # Mayor Madness: Onboarding and Dindelflute
 
-Status: **proposed**. Dialogue lines are samples that set the voice; final text is written in milestone M11.
+Status: **accepted direction** (owner's answers of 2026-12-06 applied). Dialogue lines are samples that set the voice; final text is written in milestone M11.
 
 ---
 
 ## 1. Dindelflute
 
-The former mayor and the player's guide. **(Q 21)**
+The former mayor and the player's guide.
 
 | | |
 |---|---|
@@ -17,7 +17,7 @@ The former mayor and the player's guide. **(Q 21)**
 | **Look** | Round, elderly, enormous white moustache, top hat with a gold band, mayoral sash over a plum tailcoat, a small flute in his breast pocket that he plays badly when pleased. |
 | **Art** | A code-drawn portrait (about 48×48 art pixels) with expressions: neutral, delighted, thinking, surprised, proud, sheepish, asleep. A 5×9 world sprite with a top hat who strolls around the Town Hall. |
 
-He appears in the tutorial, when a new system unlocks, in the offline summary, in requests, and as occasional idle chatter (which can be switched off). **(Q 49)**
+He appears in the tutorial, when a new system unlocks, before and after disasters, in the "Welcome back" panel, in requests, and as occasional chatter (which can be switched off).
 
 ## 2. Principles
 
@@ -61,22 +61,34 @@ Each is two or three bubbles and one guided action.
 | Town | Master Plan | Spend the first Mayor Point |
 | Town | Power | Build a Wind Turbine; see the powered bonus |
 | Town | Requests | Open the board; accept the first request |
+| Town | Trouble and the City Watch | Open the City Watch; a small scripted fire starts next to the Town Hall; play "Douse It"; build a Fire Station and watch the Fire gauge drop |
 | Town | Council | Hire Penny Pinchworth |
 | Borough | Policies | Slot the first policy |
 | Borough | Brushes and blueprints | Paint a row of houses; save and stamp a blueprint |
+| Borough | Disasters | The first thunderstorm is announced; Dindelflute explains warning, impact and recovery; "Repair all" afterwards; the relief payment arrives |
+| Borough | Dilemmas | The first decision card |
 | City | Landmarks | Lay a foundation and deliver the first stage |
-| City | Re-election | Call the first election |
 | Big City | Trade, weather, photo mode | One line each |
 | Megacity | Madness ring | One line, with a raised eyebrow |
+| Absolute Madness | Prestige teaser | Dindelflute unrolls a map of somewhere else entirely. "COMING SOON." |
 
 Sample, the breakdown lesson:
 
 > **Dindelflute (surprised):** "Oh dear. The workshop has stopped. This happens. It happened to me daily."
 > **Dindelflute (delighted):** "Click the wrench and give those bolts a twist. Fix it yourself and it runs like the clappers for a minute!"
 
-Sample, the offline summary:
+Sample, the first fire:
 
-> **Dindelflute (proud):** "Welcome back! While you were away I kept an eye on things. I also napped. The town earned 4.2M coins regardless."
+> **Dindelflute (surprised):** "Smoke! That is not the bakery. Well, it is the bakery, but it is not supposed to be."
+> **Dindelflute (thinking):** "Click the flames, quickly now. And build a fire station, so next time somebody competent turns up."
+
+Sample, before the first storm:
+
+> **Dindelflute (thinking):** "My knee says storm. My knee is never wrong. You have about a minute."
+
+Sample, the "Welcome back" panel:
+
+> **Dindelflute (sheepish):** "Welcome back! While you were away I kept an eye on things. Mostly I napped. The town earned 1,240 coins. It does much better when you are here."
 
 ## 5. Supporting systems
 
@@ -93,3 +105,4 @@ Sample, the offline summary:
 - Force a specific layout beyond the first road and cottages.
 - Introduce more than one new system per rank-up.
 - Repeat itself to players who start a second city (offer "I've been mayor before" at the start).
+- Let real trouble happen before it has been taught. No random troubles before the City Watch lesson and no disasters before the disaster lesson. The scripted fire and the first storm are gentle and cannot go badly.

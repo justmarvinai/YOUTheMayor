@@ -1,6 +1,6 @@
 # Mayor Madness: Content Bible
 
-Status: **proposed**. This is the content target for version 0.0.1. **(Q 12)** Names, sizes and unlock ranks are first drafts and will move during balancing. Numbers live in `ECONOMY.md`.
+Status: **accepted** as the content target for version 0.0.1 (owner's answers of 2026-12-06). Names, sizes and unlock ranks are first drafts and will move during balancing. Numbers live in `ECONOMY.md`.
 
 How to read the tables:
 
@@ -9,7 +9,7 @@ How to read the tables:
 - **Look** is the one feature that identifies it at 1× zoom, as the art bible requires for every building.
 - ✔ means the sprite already exists in the prototype art.
 
-Totals: about 110 functional buildings, 17 landmarks, 250+ decorations, 10 road and path types.
+Totals: about 115 functional buildings, 17 landmarks, 250+ decorations, 10 road and path types, 12 minigames, 10 disasters.
 
 ---
 
@@ -110,28 +110,31 @@ Crops for farm fields: Wheat ✔, Pumpkins ✔, Lavender ✔, Corn, Tomatoes, Su
 
 ## 4. Civic
 
-Fulfil a need for homes within a radius, or provide a city service.
+Fulfil a need for homes within a radius **and protect that radius against the matching trouble** (see section 14), or provide a city service.
 
-| Name | Size | Rank | Fulfils or does | Look |
+| Name | Size | Rank | Fulfils, protects or does | Look |
 |---|---|---|---|---|
 | Town Hall ✔ | 4×3 | 1 | The city centre. Changes look at ranks 5 and 9. | Clock tower, flag |
-| Well | 1×1 | 1 | Water (small radius) | Stone ring, little roof, bucket |
+| Well | 1×1 | 1 | Water (small radius). Protects against burst pipes and drought. | Stone ring, little roof, bucket |
 | Fountain Plaza ✔ | 2×2 | 2 | Leisure | Animated fountain |
 | Park | 2×2 | 2 | Leisure and Beauty | Pond, bench, flower beds |
 | Playground | 2×2 | 2 | Leisure | Swing set, slide, sandpit |
 | School | 3×2 | 3 | Education | Bell tower, yard |
-| Clinic | 2×2 | 3 | Health | Green cross sign |
-| Bus Stop | 1×1 | 3 | Transit (small radius) | Shelter and sign |
+| Clinic | 2×2 | 3 | Health. Protects against flu waves. | Green cross sign |
+| Bus Stop | 1×1 | 3 | Transit (small radius). Protects against traffic jams. | Shelter and sign |
 | Tax Office | 2×2 | 3 | Collects bubbles in a radius | Coin sign, tidy columns |
 | Bandstand | 2×2 | 3 | Culture | Octagonal roof, bunting |
 | Water Tower | 2×2 | 4 | Water (large radius) | Tank on legs |
-| Fire Station | 3×2 | 4 | Safety | Red doors, hose tower |
-| Police Station | 3×2 | 4 | Safety | Blue lamp, notice board |
+| Fire Station | 3×2 | 3 | Safety. Protects against fires and sends fire crews. | Red doors, hose tower |
+| Police Station | 3×2 | 4 | Safety. Protects against crime waves. | Blue lamp, notice board |
 | Library | 3×2 | 4 | Education | Columns, open-book sign |
 | Post Office | 2×2 | 4 | Better request rewards | Red post box, parcel stack |
-| Repair Depot | 2×2 | 4 | Auto-repairs in a radius | Garage door, tool wall, van |
+| Repair Depot | 2×2 | 4 | Auto-repairs breakdowns and Damaged buildings in a radius | Garage door, tool wall, van |
+| Weather Station | 2×2 | 4 | Longer disaster warnings and a forecast | Spinning anemometer, radar dish |
+| Pumping Station | 2×2 | 4 | Water (large). Protects against floods. | Big pipes, hand wheel |
+| Insurance Office | 2×2 | 5 | Bigger relief payments after disasters | Umbrella sign, tidy brick front |
 | Grand Park | 4×4 | 5 | Leisure and Beauty (large) | Lake, paths, gazebo |
-| Hospital | 4×3 | 5 | Health (large) | Wings, helipad |
+| Hospital | 4×3 | 5 | Health (large). Protects against epidemics. | Wings, helipad |
 | Theatre | 3×3 | 5 | Culture | Marquee, masks emblem |
 | High School | 4×3 | 5 | Education (large) | Sports court, clock |
 | Sports Field | 4×3 | 5 | Leisure | Pitch, small stand |
@@ -141,8 +144,9 @@ Fulfil a need for homes within a radius, or provide a city service.
 | University | 5×4 | 6 | Education (huge), more Mayor XP | Quad, clock tower |
 | Stadium | 6×5 | 6 | Leisure (huge) | Oval stands, floodlights, moving crowd |
 | Zoo | 5×4 | 6 | Leisure and Culture | Enclosures, giraffe above the fence |
+| Emergency HQ | 3×3 | 6 | City-wide emergency crews; faster recovery from disasters | Siren tower, helicopter pad, big map window |
 | Opera House | 4×4 | 7 | Culture (huge) | Shell roof |
-| Observatory | 3×3 | 7 | Education. The dome opens at night. | Dome with slit and telescope |
+| Observatory | 3×3 | 7 | Education. Early meteor warnings. The dome opens at night. | Dome with slit and telescope |
 | Botanical Garden | 4×3 | 7 | Beauty (huge) | Glass palm house |
 | Airport | 8×5 | 7 | Transit (city-wide), tourists | Runway, tower, planes taking off |
 | Monorail Station | 3×2 | 9 | Transit (huge) | Raised platform, sleek train |
@@ -166,21 +170,21 @@ Fulfil a need for homes within a radius, or provide a city service.
 
 ## 6. Landmarks
 
-One of each per city. Built in stages with scaffolding. Each gives a city-wide bonus and has its own animation. Landmarks need an agreed exception to the height budget. **(Q 18)**
+One of each per city. Built in stages with scaffolding. Each gives a city-wide bonus and has its own animation. Landmarks may exceed the normal height budget (agreed by the owner): only with a footprint of 3×3 or larger, and each one is checked in a street scene.
 
 | Name | Size | Rank | Bonus theme | Look |
 |---|---|---|---|---|
 | Old Clock Tower | 3×3 | 3 | Faster bubbles | Tall clock, bell that swings |
-| Dindelflute Memorial | 3×3 | 4 | Offline earnings | A statue he commissioned himself |
+| Dindelflute Memorial | 3×3 | 4 | Idle income rate | A statue he commissioned himself |
 | Ferris Wheel | 4×4 | 5 | Happiness | Turning wheel, lit at night |
 | Grand Cathedral | 5×4 | 5 | Culture everywhere | Twin spires, rose window |
 | Grand Lighthouse | 3×3 | 6 | Trade | Sweeping beam at night |
 | Royal Castle | 6×5 | 6 | Rent | Walls, towers, banners |
-| Triumphal Arch | 4×2 | 7 | Approval | Stone arch, eternal flame |
+| Triumphal Arch | 4×2 | 7 | Request rewards | Stone arch, eternal flame |
 | Sky Needle | 3×3 | 7 | All shops | Saucer on a needle |
 | Rocket Launch Site | 6×6 | 8 | Tech and events | A rocket that actually launches |
-| Pyramid of Bureaucracy | 6×6 | 8 | Cheaper everything | A pyramid of filing cabinets |
-| Rubber Duck Colossus | 5×5 | 9 | Leisure everywhere | A giant duck in the water |
+| Pyramid of Bureaucracy | 6×6 | 8 | Cheaper everything. Immune to paperwork storms. | A pyramid of filing cabinets |
+| Rubber Duck Colossus | 5×5 | 9 | Leisure everywhere. Scares off the giant pigeon. | A giant duck in the water |
 | Biodome | 6×6 | 9 | Food and Beauty | Glass geodesic dome, jungle inside |
 | Space Elevator | 5×5 | 10 | All industry | A cable that leaves the top of the screen |
 | Weather Machine | 5×5 | 10 | Choose the weather | Spinning rings, lightning |
@@ -206,7 +210,8 @@ Flat prices. Each adds a little Beauty in a small radius. Most come in several c
 | Street furniture | 30 | Hydrant, post box, bin, bike rack, phone booth, newspaper stand, street clock, signposts, parking meters, traffic lights |
 | Market and festive | 22 | Bunting, balloon arch, food carts, flag poles, maypole, banners |
 | Play and sport | 14 | Swings, slide, seesaw, basketball hoop, chess table, skate ramp |
-| Farm and rustic | 14 | Hay bales, scarecrows, carts, wells, beehives, windpump |
+| Farm and rustic | 14 | Hay bales, scarecrows (keep pests off nearby fields), carts, beehives, windpump |
+| Protective props | 8 | Lightning rods, sandbag walls and auto-tiling seawalls, fire hydrants, sirens, storm shutters |
 | Coast and water | 12 | Buoys, pier pieces, beach umbrellas, sandcastles, moored boats |
 | Biome sets | 16 | Cacti, desert rocks, snowmen, ice sculptures |
 | Madness | 16 | Crashed UFO, giant garden gnome, portal arch, dinosaur skeleton, a very large boot |
@@ -245,35 +250,35 @@ All one tile wide and auto-tiling from a four-neighbour mask as in the art bible
 
 ## 10. City Ranks
 
-Population targets are placeholders until balancing.
+Population targets are placeholders until balancing. The twelve ranks are paced for about 30 to 35 hours of play (`ECONOMY.md` section 10). There is no hard end: Madness Levels continue forever.
 
 | # | Rank | Population | Also needs | Unlocks (besides buildings) |
 |---|---|---|---|---|
 | 1 | Hamlet | 0 | | Roads, building, bubbles, decorations |
 | 2 | Village | 50 | 1 Market Stall | Materials, breakdowns and minigames, upgrades shop, land plots, first needs |
-| 3 | Town | 250 | 1 Fountain Plaza | Skill tree, power, requests board, first advisor, overlays |
-| 4 | Borough | 1,000 | 1 School | Policies, brushes and blueprints, City Ledger |
-| 5 | City | 5,000 | 1 landmark | Landmarks, re-election, festivals, new Town Hall look |
+| 3 | Town | 250 | 1 Fountain Plaza | Skill tree, power, requests board, first advisor, overlays, **City Watch and trouble** |
+| 4 | Borough | 1,000 | 1 School | Policies, brushes and blueprints, City Ledger, dilemmas, first disasters |
+| 5 | City | 5,000 | 1 landmark | Landmarks, festivals, new Town Hall look |
 | 6 | Big City | 25,000 | 3 needs at 80% | Trade, weather, photo mode |
 | 7 | Metropolis | 100,000 | 1 Stadium or Airport | Second biome content, tourists |
 | 8 | Megacity | 500,000 | 3 landmarks | Madness branch of the skill tree |
 | 9 | Megalopolis | 2.5 M | 1 Fusion Reactor | Construction Drones, new Town Hall look |
 | 10 | Gigalopolis | 25 M | 6 landmarks | Stardust |
 | 11 | Ecumenopolis | 500 M | 1 Arcology | Final landmarks |
-| 12 | Absolute Madness | 10 B | The Golden Mayor | Endless Madness Levels |
+| 12 | Absolute Madness | 10 B | The Golden Mayor | Endless Madness Levels. **Prestige Level 1 threshold** ("COMING SOON" in 0.0.1). |
 
 ## 11. City Council
 
 | Advisor | Role | Passive | Automation unlocked |
 |---|---|---|---|
-| Dindelflute | Mayor Emeritus | Offline earnings | Tips and commentary |
+| Dindelflute | Mayor Emeritus | Idle income rate | Tips and commentary |
 | Penny Pinchworth | Treasurer | Coin income | Collects bubbles |
 | Flora Greenthumb | Head Gardener | Beauty effect | Harvests farms |
 | Rusty Sprocket | Chief Engineer | Overclock strength | Repairs breakdowns |
 | Brick Masonby | Master Builder | Cheaper buildings | Evolves homes |
 | Professor Quillfeather | Head of Schools | Mayor XP | Buys affordable upgrades (optional) |
-| Dr. Tilly Tonic | City Doctor | Happiness effect | |
-| Chief Barnaby Whistle | Safety Chief | Fewer breakdowns, more golden ones | |
+| Dr. Tilly Tonic | City Doctor | Happiness effect, shorter flu waves | |
+| Chief Barnaby Whistle | Safety Chief | Lower risk, longer disaster warnings | Dispatches emergency crews |
 | Volta Zapwell | Energy Director | Power supply | |
 | Captain Marlow Tidewell | Harbourmaster | Sale prices | Sells surplus smartly |
 | Gus Gridlock | Transit Planner | Road bonus | |
@@ -281,7 +286,7 @@ Population targets are placeholders until balancing.
 
 ## 12. Policies (about 30)
 
-Three examples per theme. Each is a bonus; a few trade one bonus for another.
+Three examples per theme. Each is a bonus; a few trade one thing for another.
 
 | Theme | Examples |
 |---|---|
@@ -290,11 +295,12 @@ Three examples per theme. Each is a bonus; a few trade one bonus for another.
 | People | Car-Free Sundays (happiness effect +10%), School Milk (education radius +2), Long Weekends (festival cooldown shorter) |
 | Nature | Green Belt (beauty +20%), Tree Day (trees are free), Clean Rivers (water-side bonuses +25%) |
 | Active play | Mayor's Rounds (bubbles +30%), Open Workshops (minigame rewards +50%), Blimp Parade (more blimps) |
-| Idle | Night Shift (offline efficiency +10%), Autopilot (automation +15%), Savings Bonds (offline cap +2 h) |
+| Safety | Fire Drills (fire damage −30%), Neighbourhood Watch (crime risk −25%), Rainy Day Fund (relief payments +50%) |
+| Automation | Autopilot (automation +15%), Night Watchman (idle rate +2 points), Welcome Wagon (×2 income for 5 minutes when you return from a break) |
 
 ## 13. Minigames
 
-All take 3 to 8 seconds, need only the mouse, and cannot be lost. A wrong move just does not count.
+Ten repair minigames and two emergency minigames. All take 3 to 8 seconds, need only the mouse, and cannot be lost. A wrong move just does not count.
 
 | Name | Used by | You do |
 |---|---|---|
@@ -308,8 +314,14 @@ All take 3 to 8 seconds, need only the mouse, and cannot be lost. A wrong move j
 | Pump It | Fountains, wells, fire station | Click the handle five times |
 | Sort It | Post, warehouse, harbour | Drag three parcels to the right bins |
 | Fuse Box | Homes, offices | Flip switches to match the pattern |
+| **Douse It** (emergency) | Fires | Click the flames before they grow back |
+| **Patch It** (emergency) | Storm, quake and pigeon damage | Drag planks over the cracks |
 
-## 14. Events
+## 14. Events and trouble
+
+Rules for everything negative are in `GDD.md` section 8 and numbers in `ECONOMY.md` section 8. In short: announced, temporary, answerable, bounded, never destructive, never while away.
+
+### Good events
 
 | Event | Trigger | Effect |
 |---|---|---|
@@ -321,10 +333,62 @@ All take 3 to 8 seconds, need only the mouse, and cannot be lost. A wrong move j
 | Film Crew | Random | Bonus for the building they film |
 | Meteor Shower | Random nights | Click falling stars for Mayor XP |
 | Rainbow | After rain | Short happiness boost |
-| Dindelflute's Birthday | Once per term | A gift and a speech |
-| UFO Visit | Madness ranks | Abducts a cow, leaves Tech |
+| Dindelflute's Birthday | Rare | A gift and a speech |
+| Friendly UFO | Madness ranks | Leaves Tech |
 | Golden Breakdown | Rare | Big-reward minigame |
-| Weather | Continuous | Sun, clouds, rain, storm, fog |
+
+### Bad luck cards (small, short)
+
+| Event | Effect | Way out |
+|---|---|---|
+| Tax Audit | Lose up to 3 minutes of income | A Bank halves it |
+| Pothole Season | Road bonus halved for 3 minutes | Ends by itself; Gus Gridlock shortens it |
+| Grumpy Inspector | One building type −25% for 3 minutes | Click him and offer tea |
+| Paperwork Storm | Upgrades cost 15% more for 5 minutes | Wait, or own the Pyramid of Bureaucracy |
+| Pigeon Invasion | Beauty switched off on one plaza | Shoo them |
+| Power Surge | Breakdowns twice as likely for 3 minutes | Battery Bank absorbs it |
+
+### Small troubles (local; they strike unprotected areas)
+
+| Trouble | Hits | Effect | Prevented by | Response |
+|---|---|---|---|---|
+| Fire | A building without fire cover | Out of service and burning; Damaged if not doused in time; may jump to one or two unprotected neighbours | Fire Station, hydrants | "Douse It", or fire crews in range |
+| Crime Wave | A shopping area without police cover | Shops there at 50% for 5 minutes, a small coin loss | Police Station | Ends sooner with cover nearby |
+| Flu | A district without health cover | Homes there less happy, workplaces slower for 5 minutes | Clinic, Hospital | Ends by itself |
+| Traffic Jam | A busy area without transit | Shops there at 70% for 5 minutes | Bus Stop, Train Station, more roads | Ends by itself |
+| Burst Pipe | An area without water cover | Road bonus off there for 5 minutes | Well, Water Tower | "Pipe Twist" |
+| Pests | Farms and orchards | Field at 50% until shooed | Scarecrows, Windmill | "Shoo!" |
+| Brownout | The whole city when power is under 50% | Lights flicker, homes less happy | Enough power, Battery Bank | Build power |
+| Strike | One building family when city happiness stays under 30 | That family stops | Happiness | A dilemma: concede, negotiate, or wait 5 minutes |
+
+### Disasters (city-scale, always announced)
+
+| Disaster | From rank | Warning | Impact | Prepare and respond | Silver lining |
+|---|---|---|---|---|---|
+| Thunderstorm | 3 | Dark clouds, 60 s | Lightning starts several fires; a short blackout | Fire cover, lightning rods | Rain boosts farms; a rainbow |
+| Heatwave | 4 | Forecast | Farms −40%, fire risk doubled for 5 minutes | Water cover, pools and parks | Solar +50%, ice-cream shops ×3 |
+| Flood | 4 | River rising, 90 s | Buildings near water are flooded and stop for a few minutes | Pumping Station, seawalls, a sandbag action | Fertile soil: farms +25% afterwards |
+| Blackout | 5 | Flickering | Power supply halved for 3 minutes | Battery Bank | A starry night: happiness boost with an Observatory |
+| Market Crash | 6 | A falling ticker | Shop income −30% for 5 minutes | Bank, Insurance Office | Bargain week: buildings cost 10% less meanwhile |
+| Epidemic | 6 | News bulletin | City happiness −15 where there is no health cover | Hospitals | A grateful city: happiness boost afterwards |
+| Earthquake | 6 | Rumble, 20 s | A share of buildings in one region Damaged | Emergency HQ, "Patch It" | Uncovers a deposit |
+| Tornado | 7 | Siren, 45 s | Buildings along its path Damaged | Weather Station, Emergency HQ | Leaves a cow on a roof |
+| Meteor | 8 | A streak in the sky, 30 s | A crater zone of Damaged buildings | Observatory (longer warning and a deflect action) | Leaves Stardust or ore |
+| Giant Pigeon | 9 | A very large shadow | Perches on tall buildings and Damages them | A big "Shoo!"; the Rubber Duck Colossus | Drops a golden feather |
+
+A Damaged building is out of service and looks it. It is never removed. It can be repaired at once for a small cost, by crews in range for free, or by waiting.
+
+### Mayor's Dilemmas (about 40 cards)
+
+A decision card with two or three options. Examples:
+
+| Card | Options |
+|---|---|
+| "The workers want a raise." | Pay 3 minutes of income for +10% industry for 15 minutes · Refuse and risk a short strike |
+| "A circus wants the park for a week." | Yes: happiness up, Beauty there off for 5 minutes · No: nothing happens |
+| "A film crew wants to blow up a warehouse. Tastefully." | Yes: a big payment, the warehouse is Damaged · No: a small tip for your time |
+| "The council proposes a statue of the council." | Fund it: a unique decoration · Decline: they sulk for 2 minutes (requests pay less) |
+| "Storm coming. Close the shops early?" | Close: no damage to shops, no shop income during the storm · Stay open: income and risk |
 
 ## 15. Requests
 
@@ -340,14 +404,15 @@ Recurring characters give requests a voice: Granny Maple (wants benches everywhe
 | Wealth | Coin magnitudes, income per second |
 | Collection | Own every building of a family, complete album pages |
 | Skill | Fix 100 breakdowns, perfect minigames, pop 1,000 bubbles |
+| Trouble | Douse 100 fires, come through each disaster, a tornado leaves a cow on a roof, end a strike with cake |
 | Design | Place 500 decorations, a park of a certain size, a fully happy district |
-| Story | Finish the tutorial, win elections, build landmarks |
+| Story | Finish the tutorial, reach each rank, build landmarks |
 | Secret | Build a ring of fountains around the Town Hall, own exactly 404 buildings, click Dindelflute 100 times |
 
 ## 17. Citizens, vehicles and wildlife (cosmetic)
 
 - **People:** the 20 colour combinations from the prototype ✔, plus hats, children (shorter), workers in overalls, joggers, and Dindelflute himself strolling near the Town Hall in his top hat.
-- **Vehicles:** cars in 7 colours ✔, bus, delivery van, truck, taxi, fire engine, tractor near farms, rowing boats, fishing boats, cargo ship, plane, train (stretch).
+- **Vehicles:** cars in 7 colours ✔, bus, delivery van, truck, taxi, fire engine and repair van (they drive to trouble), tractor near farms, rowing boats, fishing boats, cargo ship, plane, train (stretch).
 - **Sky and animals:** gulls ✔, cloud shadows ✔, blimp, hot-air balloons, pigeons on plazas, ducks on ponds, cows in paddocks.
 
 ## 18. Biomes

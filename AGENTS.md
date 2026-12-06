@@ -2,7 +2,7 @@
 
 Working rules for any AI coding agent in this repository. `CLAUDE.md` imports this file and adds Claude-specific notes.
 
-**Mayor Madness** is a browser game: an inflated incremental city builder with light management, in code-generated pixel art, with a city that has no size limit. Deployed on Vercel. Electron and Steam come after version 0.0.1.
+**Mayor Madness** is a browser game: an inflated incremental city builder with light management (needs to meet, trouble to handle, the odd disaster), in code-generated pixel art, with a city that has no size limit. Deployed on Vercel. Electron and Steam come after version 0.0.1.
 
 ---
 
@@ -36,15 +36,19 @@ Approval of one milestone or feature is not approval of the next thing that look
 2. Give the pixel art your absolute best. The art bible is law.
 3. The game must feel directed and designed, but do not overcomplicate anything.
 4. The city must be able to become absurdly large. Nothing may impose a limit.
-5. Never punish the player, and never punish free design.
-6. Everything runs on Vercel as a static site.
+5. There is real management: trouble, negative events and disasters exist, so the mayor has something to rule. They must never feel extremely depressing.
+6. Never punish free design. Where a player puts things is always their choice.
+7. It is an active game. Idle income is very low: 1% of active income, upgradeable to 25% at most, starting after 2 hours away.
+8. No hard end. A first playthrough reaches Prestige Level 1 after about 30 to 35 hours. Prestige itself (a second city in a new theme) comes after 0.0.1 and is shown as "COMING SOON" until then.
+9. Everything runs on Vercel as a static site.
 
 ## 3. Design rules that code must respect
 
-- **Carrots only.** Every mechanic is a bonus on top of a base. No stat drops below its base, nothing is lost, nothing expires, absence is never penalised. Full list: `docs/GDD.md` section 8.
+- **Fair trouble.** Negative effects are part of the game, inside ten hard rules (`docs/GDD.md` section 8). In short: nothing built is ever destroyed (buildings become Damaged and are repairable); progress never goes backwards; every setback is temporary and resolves by itself; every setback has prevention, a response and a recovery; disasters are announced; harm is capped; there is always a silver lining; nothing bad happens while the player is away; layout is never punished; experimenting is free. A negative mechanic that breaks one of these is a bug.
+- **Several cities, several themes, later.** A save is a mayor's career with a list of cities; 0.0.1 has one. Every piece of content belongs to a theme; 0.0.1 has one. Simulation code takes a city as an argument and keeps no global city state.
 - **Scale.** No loop over all buildings, tiles or citizens in the frame or the simulation tick. Aggregate per type, react to changes, budget everything that is per-object. See `docs/GDD.md` section 9 and `docs/ARCHITECTURE.md` section 5.
 - **Data-driven content.** Buildings, upgrades, skill nodes, policies, requests and so on are data in `src/data`. Systems never special-case a named item.
-- **One modifier system.** Every bonus in the game is a stat name plus an operation.
+- **One modifier system.** Every bonus and every penalty in the game is a stat name plus an operation.
 - **One new idea per City Rank.** Do not surface a system before its unlock.
 
 ## 4. Art rules (short form; the art bible is the full form)
@@ -105,7 +109,7 @@ Available from milestone M1.
 
 - It works in the running game, not only in tests.
 - It holds at scale: checked against the stress city where relevant.
-- It respects the carrots-only rules.
+- It respects the fair-trouble rules (`docs/GDD.md` section 8).
 - It is data-driven and uses the string table.
 - Typecheck, lint and tests pass.
 - Art has passed the checklist in `docs/ART_PIPELINE.md` section 5.
@@ -116,7 +120,7 @@ Available from milestone M1.
 
 - Write game code before permission (section 0).
 - Add image, audio or font assets to the game. The self-hosted Jersey 10 font is the one exception. Review renders under `docs/` are fine.
-- Introduce a penalty, a timer the player can miss, or a fail state.
+- Introduce a negative effect that breaks a fair-trouble rule: a destroyed building, lost progress, a permanent penalty, an unannounced disaster, anything bad while the player is away, a penalty for layout, or a fail state.
 - Hard-code a map size or an entity limit.
 - Edit `docs/art/ART_INSTRUCTIONS.md` or `docs/art/art-reference.js`. They are the owner's reference.
 - Put secrets, personal data or AI model names in the repository or in commit messages.
