@@ -124,6 +124,12 @@ export class World {
     return (this.at(tx, ty).occ[mod(ty, CHUNK_TILES) * CHUNK_TILES + mod(tx, CHUNK_TILES)] as number) - 1;
   }
 
+  /** The entity on a tile, or -1, without making the chunk: a chunk that does not exist yet holds nothing. */
+  peekOccupant(tx: number, ty: number): number {
+    const c = this.chunks.get(packXY(cell(tx, CHUNK_TILES), cell(ty, CHUNK_TILES)));
+    return c ? (c.occ[mod(ty, CHUNK_TILES) * CHUNK_TILES + mod(tx, CHUNK_TILES)] as number) - 1 : -1;
+  }
+
   /** The sides on which a tile's cover runs into its neighbours' (N=1, E=2, S=4, W=8): its auto-tile. */
   coverMask(tx: number, ty: number): number {
     const c = this.cover(tx, ty);

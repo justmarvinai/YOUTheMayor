@@ -130,3 +130,54 @@ export class Batch {
     this.gl.deleteVertexArray(this.vao);
   }
 }
+
+/** Bytes per box in a RectBatch: left, top, right, bottom as int32, then RGBA. */
+const RECT_BYTES = 20;
+
+/** Coloured boxes on the GPU: the overlay's tints and brackets. */
+export class RectBatch {
+  readonly vao: WebGLVertexArrayObject;
+  private readonly buffer: WebGLBuffer;
+  private readonly gl: GL;
+  private data = new ArrayBuffer(64 * RECT_BYTES);
+  count = 0;
+
+  constructor(gl: GL) {
+    this.gl = gl;
+    this.vao = gl.createVertexArray() as WebGLVertexArrayObject;
+    this.buffer = gl.createBuffer() as WebGLBuffer;
+    gl.bindVertexArray(this.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribIPointer(0, 4, gl.INT, RECT_BYTES, 0);
+    gl.vertexAttribDivisor(0, 1);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, RECT_BYTES, 16);
+    gl.vertexAttribDivisor(1, 1);
+    gl.bindVertexArray(null);
+  }
+
+  /**
+   * Replace the contents with boxes laid out as the overlay keeps them (`stride` numbers each: four edges, four
+   * colour bytes), moved so that (baseX, baseY) becomes the origin.
+   */
+  set(boxes: readonly number[], stride: number, baseX: number, baseY: number): void {
+    const n = boxes.length / stride;
+    if (n * RECT_BYTES > this.data.byteLength) this.data = new ArrayBuffer(n * RECT_BYTES * 2);
+    const i32 = new Int32Array(this.data);
+    const u8 = new Uint8Array(this.data);
+    for (let i = 0; i < n; i++) {
+      const o = i * stride;
+      const w = i * (RECT_BYTES / 4);
+      i32[w] = (boxes[o] as number) - baseX;
+      i32[w + 1] = (boxes[o + 1] as number) - baseY;
+      i32[w + 2] = (boxes[o + 2] as number) - baseX;
+      i32[w + 3] = (boxes[o + 3] as number) - baseY;
+      for (let k = 0; k < 4; k++) u8[i * RECT_BYTES + 16 + k] = boxes[o + 4 + k] as number;
+    }
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(this.data, 0, n * RECT_BYTES), gl.DYNAMIC_DRAW);
+    this.count = n;
+  }
+}

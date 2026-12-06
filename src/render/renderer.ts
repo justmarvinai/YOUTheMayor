@@ -1,6 +1,6 @@
 // The world renderer. One frame, back to front (section 13 of the art bible):
-//   ground, water sparkle and roads, the shadow layer, standing objects sorted by depth, cloud shadows and gulls,
-//   the day and night grade, night lights and glows.
+//   ground, water sparkle, roads and paths, the shadow layer, standing objects sorted by depth, cloud shadows and
+//   gulls, the day and night grade, night lights and glows, and last the interface's overlay.
 // From zoom 1/2 upwards all of that is drawn live from per-region instance lists. Further out, every region is
 // drawn once into a small picture with the reduced sprites and the frame is a few hundred of those pictures.
 // Either way the scene is drawn at one texel per art pixel (or per 2, 4, 8, 16 art pixels) into an off-screen
@@ -11,14 +11,27 @@ import type { Art } from '../art/registry';
 import { SHADOW_INK } from '../art/sprite';
 import { hexRgb } from '../core/color';
 import { cell, packXY } from '../core/grid';
-import { CHUNK_PX, REGION_CHUNKS, REGION_PX } from '../core/units';
+import { CHUNK_PX, REGION_CHUNKS, REGION_PX, TS } from '../core/units';
+import { BUILDINGS } from '../data/buildings';
 import { CHUNK_AREA } from '../sim/world/chunk';
 import type { World } from '../sim/world/world';
 import { type Camera, type View, viewOf } from './camera';
 import { createGl, type GL, nearestTexture, Program, Target } from './gl/gl';
 import { LayerCache } from './gl/layers';
-import { DOT_FS, DOT_VS, FILL_FS, FILL_VS, SPRITE_FS, SPRITE_VS, TILE_FS, TILE_VS } from './gl/shaders';
-import { Batch, INSTANCE_BYTES, InstanceList } from './instances';
+import {
+  DOT_FS,
+  DOT_VS,
+  FILL_FS,
+  FILL_VS,
+  RECT_FS,
+  RECT_VS,
+  SPRITE_FS,
+  SPRITE_VS,
+  TILE_FS,
+  TILE_VS,
+} from './gl/shaders';
+import { Batch, INSTANCE_BYTES, InstanceList, RectBatch, strength } from './instances';
+import { GHOST_STRIDE, Overlay, RECT_STRIDE } from './overlay';
 import { buildRegion, REACH, REACH_UP, type RegionLists } from './regionbuild';
 import { nightAmount, skyTint } from './sky';
 import { fillClouds, fillGulls, SKY_H, SKY_W } from './skylife';
@@ -134,6 +147,7 @@ export class Renderer {
   private readonly tile: Program;
   private readonly fill: Program;
   private readonly dot: Program;
+  private readonly rect: Program;
   private readonly atlasTex: WebGLTexture;
   private readonly nightTex: WebGLTexture;
   private readonly tableTex: WebGLTexture;
@@ -164,6 +178,15 @@ export class Renderer {
   private readonly gullShadows: Batch;
   private readonly dots: Batch;
   private dotData = new Uint8Array(4096 * INSTANCE_BYTES);
+  /** What the interface draws over the world. Fill it; every frame shows what it holds. */
+  readonly overlay = new Overlay();
+  private readonly fills: RectBatch;
+  private readonly lines: RectBatch;
+  private readonly ghosts: Batch;
+  private readonly ghostList = new InstanceList(64);
+  private overlayVersion = -1;
+  private overlayX = 0;
+  private overlayY = 0;
   /** What the dot batch was put together from: a hash of the regions and their revisions, and its first region. */
   private dotKey = 0;
   private dotX = 0;
@@ -188,6 +211,7 @@ export class Renderer {
     this.tile = new Program(gl, TILE_VS, TILE_FS);
     this.fill = new Program(gl, FILL_VS, FILL_FS);
     this.dot = new Program(gl, DOT_VS, DOT_FS);
+    this.rect = new Program(gl, RECT_VS, RECT_FS);
     this.atlasTex = nearestTexture(gl, gl.TEXTURE_2D);
     this.nightTex = nearestTexture(gl, gl.TEXTURE_2D_ARRAY);
     this.tableTex = nearestTexture(gl, gl.TEXTURE_2D);
@@ -205,6 +229,9 @@ export class Renderer {
     this.gulls = new Batch(gl);
     this.gullShadows = new Batch(gl);
     this.dots = new Batch(gl);
+    this.fills = new RectBatch(gl);
+    this.lines = new RectBatch(gl);
+    this.ghosts = new Batch(gl);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     this.loadAtlas();
   }
@@ -520,6 +547,7 @@ export class Renderer {
       this.drawRegions(view, visible, 'glows');
       gl.disable(gl.BLEND);
     }
+    this.drawOverlay(view);
   }
 
   // ── far zoom: one picture per region ──────────────────────────────────────────────────
@@ -745,6 +773,80 @@ export class Renderer {
       this.drawDots(view, visible);
       gl.disable(gl.BLEND);
     }
+    this.drawOverlay(view);
+  }
+
+  // ── the overlay ───────────────────────────────────────────────────────────────────────
+
+  /** Send the overlay to the GPU. Positions become relative to a region corner near it, to stay small numbers. */
+  private uploadOverlay(): void {
+    const o = this.overlay;
+    const first = o.fills.length ? o.fills : o.lines.length ? o.lines : null;
+    const ghost = o.buildings.length ? o.buildings : o.covers.length ? o.covers : null;
+    const x = first ? (first[0] as number) : ghost ? (ghost[2] as number) * TS : 0;
+    const y = first ? (first[1] as number) : ghost ? (ghost[3] as number) * TS : 0;
+    this.overlayX = Math.floor(x / REGION_PX) * REGION_PX;
+    this.overlayY = Math.floor(y / REGION_PX) * REGION_PX;
+    this.fills.set(o.fills, RECT_STRIDE, this.overlayX, this.overlayY);
+    this.lines.set(o.lines, RECT_STRIDE, this.overlayX, this.overlayY);
+
+    const list = this.ghostList;
+    list.reset();
+    // Instances hold 16-bit positions: a ghost further than that from the base is left out.
+    const fits = (v: number): boolean => v > -32000 && v < 32000;
+    const alphaOf = (a: number): number => strength(Math.max(1 / 255, a));
+    for (let i = 0; i < o.covers.length; i += GHOST_STRIDE) {
+      const tiles = this.sprites.cover[o.covers[i] as number];
+      const px = (o.covers[i + 2] as number) * TS - this.overlayX;
+      const py = (o.covers[i + 3] as number) * TS - this.overlayY;
+      if (!tiles || !fits(px) || !fits(py)) continue;
+      list.push(px, py, 0, 0, tiles[(o.covers[i + 1] as number) & 15] as number, alphaOf(o.covers[i + 4] as number));
+    }
+    for (let i = 0; i < o.buildings.length; i += GHOST_STRIDE) {
+      const def = o.buildings[i] as number;
+      const looks = this.sprites.buildings[def];
+      const px = (o.buildings[i + 2] as number) * TS - this.overlayX;
+      const py = (o.buildings[i + 3] as number) * TS - this.overlayY;
+      if (!looks || !fits(px) || !fits(py)) continue;
+      const look = looks[(o.buildings[i + 1] as number) % looks.length] as (typeof looks)[number];
+      const flags = alphaOf(o.buildings[i + 4] as number);
+      const anim = BUILDINGS[def]?.anim;
+      const frames = anim?.frames ?? 0;
+      list.push(px, py, 0, 0, look.sprite, flags, frames, frames, (anim?.fps ?? 0) * 10);
+      for (const a of look.attach) list.push(px + a.x, py + a.y, 0, 0, a.sprite, flags, a.frames, a.frames, a.fps10);
+    }
+    this.ghosts.set(list, true);
+    this.overlayVersion = o.version;
+  }
+
+  private drawOverlay(view: View): void {
+    if (this.overlay.empty) return;
+    if (this.overlay.version !== this.overlayVersion) this.uploadOverlay();
+    const gl = this.gl;
+    const s = this.stats;
+    const ox = (this.overlayX - view.originX) / view.step;
+    const oy = (this.overlayY - view.originY) / view.step;
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    const boxes = (batch: RectBatch): void => {
+      if (!batch.count) return;
+      this.rect.use().i2('u_offset', ox, oy).i('u_shift', view.level).f2('u_view', view.width, view.height);
+      gl.bindVertexArray(batch.vao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, batch.count);
+      s.drawCalls++;
+      s.instances += batch.count;
+    };
+    boxes(this.fills);
+    if (this.ghosts.count) {
+      this.sprite.use().i('u_mode', 0).f4('u_color', 1, 1, 1, 1).i2('u_offset', ox, oy).i('u_detail', 1);
+      gl.bindVertexArray(this.ghosts.vao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.ghosts.count);
+      s.drawCalls++;
+      s.instances += this.ghosts.count;
+    }
+    boxes(this.lines);
+    gl.bindVertexArray(null);
+    gl.disable(gl.BLEND);
   }
 
   // ── passes ────────────────────────────────────────────────────────────────────────────

@@ -86,8 +86,10 @@ void main() {
   vec4 c = texelFetch(u_atlas, t, 0);
   if (u_mode == 3) { o = vec4(c.rgb * (c.a * v_extra.y * u_color.a), 0.0); return; }
   if (c.a < 0.5) discard;
-  if (u_mode == 1) { o = vec4(u_color.rgb, u_color.a * (v_extra.y > 0.0 ? v_extra.y : 1.0)); return; }
-  o = vec4(c.rgb, u_color.a);
+  float strength = v_extra.y > 0.0 ? v_extra.y : 1.0;
+  if (u_mode == 1) { o = vec4(u_color.rgb, u_color.a * strength); return; }
+  // A strength on a plain sprite makes it see-through: the placement ghosts.
+  o = vec4(c.rgb, u_color.a * strength);
 }`;
 
 /** Square pictures from an array texture: ground chunks and the far-zoom pictures of regions. */
@@ -121,6 +123,31 @@ void main() {
   if (u_mode == 2) { o = c * u_color.a; return; }
   o = vec4(c.rgb, 1.0);
 }`;
+
+/**
+ * Coloured boxes for the overlay: tile tints, brackets, the land overlay. Edges are given in art pixels and snap to
+ * whole texels; a box is never thinner than one texel, so a bracket stays visible when zoomed far out.
+ */
+export const RECT_VS = `${HEAD}
+layout(location = 0) in ivec4 a_box;   // left, top, right, bottom in art pixels, relative to the overlay's base
+layout(location = 1) in vec4 a_color;
+uniform ivec2 u_offset;    // overlay base minus view origin, in scene texels
+uniform int u_shift;
+uniform vec2 u_view;
+flat out vec4 v_color;
+void main() {
+  ivec2 p0 = a_box.xy >> u_shift;
+  ivec2 p1 = max(a_box.zw >> u_shift, p0 + 1);
+  ivec2 corner = ivec2(gl_VertexID & 1, gl_VertexID >> 1);
+  ivec2 p = p0 + corner * (p1 - p0) + u_offset;
+  v_color = a_color;
+  gl_Position = vec4(vec2(p) / u_view * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
+}`;
+
+export const RECT_FS = `${HEAD}
+flat in vec4 v_color;
+out vec4 o;
+void main() { o = v_color; }`;
 
 /** One colour over the whole target: the shadow layer, the day and night grade. */
 export const FILL_VS = `${HEAD}
