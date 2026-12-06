@@ -275,12 +275,16 @@ test('the controls work: tools place and remove, the wheel zooms at the pointer,
   const [px, py] = at(9, 1);
   const before = await tileUnder(px, py);
   await page.mouse.move(px, py);
-  await page.mouse.wheel(0, -120);
-  await expect(page.locator('.hud-controls')).toContainText(t('world.zoom', { zoom: '4x' }));
-  expect(await tileUnder(px, py)).toEqual(before);
-  await page.mouse.wheel(0, 180);
-  await expect(page.locator('.hud-controls')).toContainText(t('world.zoom', { zoom: '1x' }));
-  expect(await tileUnder(px, py)).toEqual(before);
+  // One notch is one step, however large the notch: 2x, 3x, then back through 2x to 1x.
+  for (const [delta, zoom] of [
+    [-120, '3x'],
+    [150, '2x'],
+    [100, '1x'],
+  ] as const) {
+    await page.mouse.wheel(0, delta);
+    await expect(page.locator('.hud-controls')).toContainText(t('world.zoom', { zoom }));
+    expect(await tileUnder(px, py)).toEqual(before);
+  }
 
   const camera = await handle((mm) => [mm.camera.x, mm.camera.y]);
   await page.mouse.move(500, 400);
@@ -296,6 +300,48 @@ test('the controls work: tools place and remove, the wheel zooms at the pointer,
   await page.keyboard.press('+');
   await expect(page.locator('.hud-controls')).toContainText(t('world.zoom', { zoom: '2x' }));
   expect(errors).toEqual([]);
+});
+
+test('on a 1920 x 947 screen, at 100% and at 150% scaling, the wheel visits every zoom step', async ({ browser }) => {
+  for (const [scale, width, height] of [
+    [1, 1920, 947],
+    [1.5, 1280, 631],
+  ] as const) {
+    const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale });
+    await openWorld(page, 'day=0.3&t=0&sky=0');
+    const look = (): Promise<{ zoom: number; canvas: number[]; scene: number[] }> =>
+      page.evaluate(() => {
+        const mm = (window as unknown as { mm: WorldHandle }).mm;
+        const view = mm.renderer.render({ camera: mm.camera, day: 0.3, time: 0 });
+        return {
+          zoom: mm.camera.zoom,
+          canvas: [mm.renderer.gl.drawingBufferWidth, mm.renderer.gl.drawingBufferHeight],
+          scene: [view.width, view.height],
+        };
+      });
+    const first = await look();
+    // The canvas has one pixel per pixel of the screen, and the first view shows two CSS pixels per art pixel.
+    expect(first.canvas, `canvas at ${scale}x`).toEqual([1920, 947]);
+    expect(first.zoom, `first zoom at ${scale}x`).toBe(2 * scale);
+    await page.evaluate(() => {
+      (window as unknown as { mm: WorldHandle }).mm.camera.zoom = 3;
+    });
+    await page.mouse.move(700, 300);
+    const visited: number[] = [];
+    const scenes: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      await page.mouse.wheel(0, 125);
+      await page.waitForTimeout(200);
+      const now = await look();
+      visited.push(now.zoom);
+      scenes.push(now.scene[0] as number);
+    }
+    expect(visited, `zoom steps at ${scale}x`).toEqual([2, 1, 0.5, 0.25]);
+    // The step between 3x and 1x: a scene half as wide as the screen.
+    expect(scenes[0]).toBeGreaterThanOrEqual(960);
+    expect(scenes[0]).toBeLessThanOrEqual(961);
+    await page.close();
+  }
 });
 
 test('far zoom: both looks reach a complete picture, and switching the look repaints it', async ({ page }) => {

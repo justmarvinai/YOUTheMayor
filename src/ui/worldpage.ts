@@ -13,6 +13,7 @@ import { stressCity } from '../sim/world/stress';
 import { mainland } from '../sim/world/terrain';
 import { World } from '../sim/world/world';
 import { el } from './dom';
+import { WheelZoom } from './wheel';
 
 /** Seconds of real time for one day while the clock runs. */
 const DAY_SECONDS = 240;
@@ -71,11 +72,11 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
     return;
   }
 
-  const dpr = Math.max(1, Math.round(window.devicePixelRatio || 1));
   const camera: Camera = {
     x: (num(q, 'x') ?? 6.5) * TS,
     y: (num(q, 'y') ?? 3) * TS,
-    zoom: ZOOMS[zoomIndex(num(q, 'zoom') ?? 2 * dpr)] as number,
+    // Two CSS pixels per art pixel, as the art bible shows it, rounded to the nearest whole zoom of the screen.
+    zoom: ZOOMS[zoomIndex(num(q, 'zoom') ?? 2 * Math.max(1, window.devicePixelRatio || 1))] as number,
   };
   const state = {
     day: num(q, 'day') ?? 0.3,
@@ -95,13 +96,15 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
   new ResizeObserver((entries) => {
     const entry = entries[0];
     if (!entry) return;
+    const w = Math.round(entry.contentRect.width * devicePixelRatio);
+    const h = Math.round(entry.contentRect.height * devicePixelRatio);
+    // The device-pixel box is exact to the pixel where a browser has it. Some report the CSS size there instead
+    // (emulated scaled screens do), which would make the browser stretch the picture unevenly: then the box is
+    // ignored.
     const box = entry.devicePixelContentBoxSize?.[0];
-    if (box) resize(box.inlineSize, box.blockSize);
-    else
-      resize(
-        Math.round(entry.contentRect.width * devicePixelRatio),
-        Math.round(entry.contentRect.height * devicePixelRatio),
-      );
+    if (box && Math.abs(box.inlineSize - w) <= 1 && Math.abs(box.blockSize - h) <= 1)
+      resize(box.inlineSize, box.blockSize);
+    else resize(w, h);
   }).observe(canvas);
   resize(Math.round(canvas.clientWidth * devicePixelRatio), Math.round(canvas.clientHeight * devicePixelRatio));
   /** Screen pixels per CSS pixel, as the canvas actually has them. */
@@ -166,26 +169,23 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
   canvas.addEventListener('pointerup', release);
   canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-  let wheel = 0;
+  const wheel = new WheelZoom();
   canvas.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault();
-      // A mouse sends one large step per notch, a touchpad many small ones: collect them into whole steps.
-      wheel += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+      // One notch is one step: never more, so no zoom level is ever skipped.
+      const dir = wheel.feed({
+        deltaY: e.deltaY,
+        deltaMode: e.deltaMode,
+        ctrlKey: e.ctrlKey,
+        timeStamp: e.timeStamp,
+        wheelDeltaY: (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY,
+      });
+      if (!dir) return;
       const r = canvas.getBoundingClientRect();
-      while (Math.abs(wheel) >= 60) {
-        zoomAt(
-          camera,
-          wheel < 0 ? 1 : -1,
-          canvas.width,
-          canvas.height,
-          (e.clientX - r.left) * ratio(),
-          (e.clientY - r.top) * ratio(),
-        );
-        wheel -= Math.sign(wheel) * 60;
-        syncZoom();
-      }
+      zoomAt(camera, dir, canvas.width, canvas.height, (e.clientX - r.left) * ratio(), (e.clientY - r.top) * ratio());
+      syncZoom();
     },
     { passive: false },
   );
