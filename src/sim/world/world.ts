@@ -168,6 +168,24 @@ export class World {
     return true;
   }
 
+  /**
+   * Put a tile's cover and nature back as they were before an action. Nothing is checked: undo restores a state
+   * that was valid, after taking away what the action added.
+   */
+  restoreTile(tx: number, ty: number, cover: number, nature: number): void {
+    const c = this.at(tx, ty);
+    const k = mod(ty, CHUNK_TILES) * CHUNK_TILES + mod(tx, CHUNK_TILES);
+    if (c.cover[k] === cover && c.nature[k] === nature) return;
+    c.cover[k] = cover;
+    c.nature[k] = nature;
+    this.edited.add(packXY(c.cx, c.cy));
+    this.touch(tx, ty);
+    this.touch(tx - 1, ty);
+    this.touch(tx + 1, ty);
+    this.touch(tx, ty - 1);
+    this.touch(tx, ty + 1);
+  }
+
   // ── entities ──────────────────────────────────────────────────────────────────────────
 
   /** True if the footprint is dry, uncovered and unoccupied. Trees do not block: building clears them. */
