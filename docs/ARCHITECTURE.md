@@ -196,7 +196,7 @@ Flying across the city at 2× keeps the main thread under 1 ms in 95% of frames.
 
 The development and test machines have no graphics card: Chromium draws with a software renderer there, at 10 to 30 fps. So the frame rate on real hardware is not proven by the tests. The test enforces 60 fps only when it finds a real GPU; the debug overlay shows the rate on any machine. Until the owner or a tester confirms it on the reference machine, the 60 fps target counts as expected, not as verified.
 
-Known limits: positions inside a region are 16-bit, and the sort key covers views up to 16,000 art pixels high at close zoom, which is more than an 8K screen shows at 1/2. Shaders only ever see positions relative to the view, so distance from the centre costs no precision; the world ends half a billion tiles out in every direction, where two chunk coordinates no longer fit into one exact number. Touch pinch-zoom is not implemented yet (it belongs to the input work of M3).
+Known limits: positions inside a region are 16-bit, and the sort key covers views up to 16,000 art pixels high at close zoom, which is more than an 8K screen shows at 1/2. Shaders only ever see positions relative to the view, so distance from the centre costs no precision; the world ends half a billion tiles out in every direction, where two chunk coordinates no longer fit into one exact number. Touch pinch-zoom is not implemented yet (it belongs to the input work of M3). A lost graphics context (a driver reset, a tab that was in the background for long on a phone) is not recovered yet; the page has to be reloaded. That is on the list of M14.
 
 ### Budgets
 

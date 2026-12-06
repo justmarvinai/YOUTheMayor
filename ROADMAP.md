@@ -101,7 +101,7 @@ How the acceptance stands:
 - **Pixel-perfect: met and tested.** A browser test compares the GPU's picture with a plain painter's algorithm, texel by texel, at 2×, 1×, 1/2 and 1/4, and checks that every whole zoom is the same scene enlarged by whole pixels.
 - **60 fps on the reference machine: not yet confirmed.** The development machine has no graphics card, so the frame rate itself could not be measured here. Everything the game controls is far inside the budget, and the test enforces 60 fps whenever it runs on a machine with a GPU. The owner's look at the debug panel settles it.
 
-Not in M2, on purpose: touch pinch-zoom (with the input work of M3), particles and moving agents (M5), biomes (M10).
+Not in M2, on purpose: touch pinch-zoom (with the input work of M3), particles and moving agents (M5), biomes (M10), recovery from a lost graphics context and a fallback without workers (M14).
 
 ## M3. Building and saving
 
@@ -273,7 +273,7 @@ Acceptance: a 20,000-building city can be extended by 1,000 buildings in under a
 - [ ] Accessibility pass
 - [ ] Save migration tests from every dev build still in use
 - [ ] Browser check: Chrome, Edge, Firefox, Safari
-- [ ] Error handling: a crash never loses a save
+- [ ] Error handling: a crash never loses a save; the renderer recovers from a lost graphics context; a main-thread fallback if workers cannot start
 - [ ] Bug bash from a full playthrough
 - [ ] Release notes; `CHANGELOG.md`; tag `v0.0.1`; production deployment
 
