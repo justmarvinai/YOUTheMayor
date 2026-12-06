@@ -30,6 +30,7 @@ import {
 import type { City } from '../sim/city';
 import { plotOf, plotStart } from '../sim/land';
 import { NATURE_NONE } from '../sim/world/terrain';
+import { price } from './fmt';
 
 export type Tool =
   | { kind: 'select' }
@@ -153,7 +154,10 @@ export class Tools {
     } else if (tool.kind === 'move' && this.lifted >= 0) say(t('hint.move.lifted', { name: this.nameOf(this.lifted) }));
     else if (this.selected >= 0 && tool.kind === 'select')
       say(t('hint.selected', { name: this.nameOf(this.selected) }));
-    else say(t(`hint.${tool.kind}`));
+    else if (tool.kind === 'land') {
+      const city = this.city;
+      say(t('hint.land', { price: price(city.economy.landPrice(city.land.bought)) }));
+    } else say(t(`hint.${tool.kind}`));
   }
 
   /** Whether the pointer that just went down is a finger. */
@@ -219,7 +223,13 @@ export class Tools {
     const city = this.city;
     const tool = this.tool;
     if (tool.kind === 'select') {
-      this.selected = pickBuilding(city.world, this.host.art, wx, wy);
+      const id = pickBuilding(city.world, this.host.art, wx, wy);
+      // A ripe field is harvested by the click that would select it (docs/ECONOMY.md section 7).
+      if (id >= 0 && city.economy.harvest(id)) {
+        this.host.changed();
+        return;
+      }
+      this.selected = id;
       this.hint();
       this.host.changed();
     } else if (tool.kind === 'cover') {

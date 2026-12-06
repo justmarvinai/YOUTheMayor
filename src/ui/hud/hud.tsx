@@ -1,0 +1,410 @@
+// The HUD of milestone M4 (docs/UI_UX.md section 3): the top bar with coins, citizens and Food, the next City
+// Rank, the build bar with its tabs and slots, the status line, and the card of the selected building. Preact
+// lays out the plain data that ./model.ts works out a few times a second; the frame loop only moves the card.
+import { signal } from '@preact/signals';
+import { type ComponentChildren, render } from 'preact';
+import type { Art } from '../../art/registry';
+import { BUILDINGS } from '../../data/buildings';
+import { type StringKey, t } from '../../data/strings';
+import type { City } from '../../sim/city';
+import type { EconomyEvent } from '../../sim/economy';
+import { fmt, named } from '../fmt';
+import { UI_SCALE } from '../theme';
+import type { Tone, Tools } from '../tools';
+import { type CardModel, cardModel, type Goal, type HudModel, hudModel, rankName, type Slot, type Tab } from './model';
+
+/** How long news of something done, or of a problem, stays before the hint comes back, in milliseconds. */
+const NEWS_MS = 3500;
+/** Width of one progress-bar segment in CSS pixels: 6 art pixels. */
+const SEGMENT = 6 * UI_SCALE;
+/** Segments in the rank bar. */
+const RANK_SEGMENTS = 20;
+/** Space kept free around the card, in CSS pixels. */
+const MARGIN = 8;
+const CARD_GAP = 12;
+
+/** A rectangle on screen in CSS pixels. */
+export interface ScreenBox {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
+export interface HudHost {
+  city(): City;
+  readonly tools: Tools;
+  readonly art: Art;
+}
+
+export class Hud {
+  /** Lies over the city; only its panels take the pointer. */
+  readonly element: HTMLElement;
+  private readonly host: HudHost;
+  private readonly model = signal<HudModel | null>(null);
+  private readonly card = signal<CardModel | null>(null);
+  private readonly status = signal<{ text: string; tone: Tone }>({ text: '', tone: 'hint' });
+  private readonly tab = signal<Tab>('home');
+  private readonly urls = new Map<string, string>();
+  private hint = '';
+  private timer = 0;
+  private cardEl: HTMLElement | null = null;
+  /** Where the card was put last, so that a still card costs no style changes. */
+  private cardAt = '';
+  private topEl: HTMLElement | null = null;
+  private bottomEl: HTMLElement | null = null;
+  /** The free band between the top bar and the build bar, measured when the HUD is refreshed. */
+  private band = { top: MARGIN, bottom: 10_000 };
+
+  constructor(host: HudHost) {
+    this.host = host;
+    this.element = document.createElement('div');
+    this.element.className = 'hud';
+    render(<this.View />, this.element);
+  }
+
+  /** Work out everything shown again, and pass on what the economy has to tell. */
+  refresh(): void {
+    const city = this.host.city();
+    const tools = this.host.tools;
+    for (const e of city.economy.events.splice(0)) this.news(city, e);
+    this.model.value = hudModel(city, tools.tool, tools.history.size > 0);
+    const id = tools.selected;
+    this.card.value = id >= 0 && tools.holding < 0 ? cardModel(city, id) : null;
+    const vh = this.element.clientHeight;
+    this.band = {
+      top: this.topEl ? this.topEl.getBoundingClientRect().bottom + MARGIN : MARGIN,
+      bottom: this.bottomEl ? this.bottomEl.getBoundingClientRect().top - MARGIN : vh - MARGIN,
+    };
+  }
+
+  /** A line for the status bar. A hint stays; news and problems give way to the hint again after a while. */
+  say(text: string, tone: Tone): void {
+    window.clearTimeout(this.timer);
+    if (tone === 'hint') this.hint = text;
+    else this.timer = window.setTimeout(() => (this.status.value = { text: this.hint, tone: 'hint' }), NEWS_MS);
+    this.status.value = { text, tone };
+  }
+
+  /**
+   * Put the card beside the selected building, whose footprint is `box` on screen, or hide it when the building
+   * is not on screen. Runs every frame, so it only moves the card and never lays out the HUD again.
+   */
+  placeCard(box: ScreenBox | null): void {
+    const el = this.cardEl;
+    if (!el) return;
+    const vw = this.element.clientWidth;
+    const vh = this.element.clientHeight;
+    if (!box || box.x1 < 0 || box.y1 < 0 || box.x0 > vw || box.y0 > vh) {
+      if (this.cardAt !== 'hidden') el.style.visibility = 'hidden';
+      this.cardAt = 'hidden';
+      return;
+    }
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    // To the right of the building, else to its left, else as far to the side as the screen allows.
+    let x = box.x1 + CARD_GAP;
+    if (x + w > vw - MARGIN) x = box.x0 - CARD_GAP - w;
+    x = Math.max(MARGIN, Math.min(vw - MARGIN - w, x));
+    const y = Math.max(this.band.top, Math.min(this.band.bottom - h, (box.y0 + box.y1) / 2 - h / 2));
+    const at = `${Math.round(x)},${Math.round(y)}`;
+    if (at === this.cardAt) return;
+    this.cardAt = at;
+    el.style.left = `${Math.round(x)}px`;
+    el.style.top = `${Math.round(y)}px`;
+    el.style.visibility = 'visible';
+  }
+
+  private news(city: City, e: EconomyEvent): void {
+    if (e.kind === 'harvest') this.say(t('done.harvest', { food: fmt(e.food, 'rate') }), 'done');
+    else if (e.kind === 'milestone') {
+      const name = named(`building.${(BUILDINGS[e.def] as (typeof BUILDINGS)[number]).id}`);
+      this.say(t('news.milestone', { name, count: e.count }), 'done');
+    } else if (e.kind === 'rank') this.say(t('news.rank', { city: city.name, rank: rankName(e.rank) }), 'done');
+    else if (e.kind === 'upgrade') this.say(t('news.upgrade', { name: named(`upgrade.${e.upgrade}`) }), 'done');
+  }
+
+  /** A data URL for a sprite by id, at the interface's pixel size or `scale`, made once. */
+  private url(id: string, scale = UI_SCALE): string {
+    const key = `${id}@${scale}`;
+    let u = this.urls.get(key);
+    if (u === undefined) {
+      u = this.host.art.sprites.get(id)?.p.url(scale) ?? '';
+      this.urls.set(key, u);
+    }
+    return u;
+  }
+
+  private Icon = ({ name, scale = UI_SCALE }: { name: string; scale?: number }) => {
+    const s = this.host.art.sprites.get(`icon.${name}`);
+    if (!s) return null;
+    return (
+      <img class="icon" src={this.url(`icon.${name}`, scale)} width={s.p.w * scale} height={s.p.h * scale} alt="" />
+    );
+  };
+
+  // ── the layout ─────────────────────────────────────────────────────────────────────────────
+
+  private topRef = (el: HTMLDivElement | null): void => {
+    this.topEl = el;
+  };
+
+  private bottomRef = (el: HTMLDivElement | null): void => {
+    this.bottomEl = el;
+  };
+
+  private View = () => {
+    const m = this.model.value;
+    if (!m) return null;
+    const status = this.status.value;
+    return (
+      <>
+        <div class="hud-top" ref={this.topRef}>
+          <this.TopBar m={m} />
+          <this.RankPlate goal={m.goal} />
+        </div>
+        <div class="hud-bottom" ref={this.bottomRef}>
+          <div class="panel status">
+            <span class={`status-text ${status.tone === 'problem' ? 'bad' : status.tone === 'done' ? 'good' : ''}`}>
+              {status.text}
+            </span>
+          </div>
+          <this.BuildBar m={m} />
+        </div>
+        <this.Card />
+      </>
+    );
+  };
+
+  private Tip = ({ tip, children }: { tip: string; children: ComponentChildren }) => (
+    <div class="stat has-tip">
+      {children}
+      <div class="panel tip">{tip}</div>
+    </div>
+  );
+
+  private TopBar = ({ m }: { m: HudModel }) => {
+    const Icon = this.Icon;
+    const Tip = this.Tip;
+    return (
+      <div class="panel topbar">
+        <span class="topbar-title title">{m.title}</span>
+        <Tip tip={t('hud.coins', { income: m.income })}>
+          <Icon name="coin" scale={3} />
+          <span class="display topbar-coins">{m.coins}</span>
+          <span class="good topbar-income">{t('number.gain', { value: t('number.rate', { value: m.income }) })}</span>
+        </Tip>
+        <Tip tip={t('hud.population')}>
+          <Icon name="pop" />
+          <span class="topbar-count">{m.population}</span>
+        </Tip>
+        {m.showFood && (
+          <Tip tip={t('hud.food', { made: m.foodMade, used: m.foodUsed })}>
+            <Icon name="wheat" />
+            <span class={`topbar-count${m.foodShort ? ' bad' : ''}`}>{m.food}</span>
+          </Tip>
+        )}
+      </div>
+    );
+  };
+
+  private RankPlate = ({ goal }: { goal: Goal | null }) => {
+    if (!goal)
+      return (
+        <div class="panel rank">
+          <span class="dim">{t('hud.rank.top')}</span>
+        </div>
+      );
+    const filled = Math.floor(goal.progress * RANK_SEGMENTS + 1e-9);
+    const claim = (): void => {
+      this.host.city().economy.claimRank();
+      this.refresh();
+    };
+    return (
+      <div class={`panel rank${goal.ready ? ' gold' : ''}`}>
+        <div class="rank-row">
+          <span>{t('hud.rank.next', { rank: goal.name })}</span>
+          <span class="bar" style={{ width: `${RANK_SEGMENTS * SEGMENT + 4}px` }}>
+            <i style={{ width: `${filled * SEGMENT}px` }} />
+          </span>
+        </div>
+        <div class="rank-row">
+          <span class={goal.citizens.done ? 'good' : ''}>
+            {t('hud.rank.citizens', { have: goal.citizens.have, need: goal.citizens.need })}
+          </span>
+          {goal.needs.map((n) => (
+            <span key={n.text} class={n.done ? 'good' : ''}>
+              {n.text}
+            </span>
+          ))}
+        </div>
+        {goal.opens && <div class="dim">{goal.opens}</div>}
+        {goal.ready && (
+          <button type="button" class="btn gold rank-claim" onClick={claim}>
+            <span>{t('hud.rank.claim', { rank: goal.name })}</span>
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  private BuildBar = ({ m }: { m: HudModel }) => {
+    const tools = this.host.tools;
+    const current = m.tabs.find((g) => g.tab === this.tab.value) ?? m.tabs[0];
+    const tool = (label: StringKey, key: string, pick: () => void, keyName?: StringKey, disabled = false) => (
+      <button
+        type="button"
+        class={`btn${m.active === key ? ' is-down' : ''}`}
+        title={keyName ? t('tool.key', { name: t(label), key: t(keyName) }) : undefined}
+        disabled={disabled}
+        onClick={pick}
+      >
+        <span>{t(label)}</span>
+      </button>
+    );
+    return (
+      <div class="panel buildbar">
+        <div class="bar-tabs">
+          {m.tabs.map((g) => (
+            <button
+              type="button"
+              key={g.tab}
+              class={`btn${g.tab === current?.tab ? ' is-down' : ''}`}
+              onClick={() => (this.tab.value = g.tab)}
+            >
+              <span>{t(`tab.${g.tab}`)}</span>
+            </button>
+          ))}
+          <span class="bar-tools">
+            {tool('tool.bulldoze', 'bulldoze', () => tools.toggle({ kind: 'bulldoze' }), 'key.bulldoze')}
+            {tool('tool.move', 'move', () => tools.toggle({ kind: 'move' }), 'key.move')}
+            {m.land && tool('tool.land', 'land', () => tools.toggle({ kind: 'land' }))}
+            {tool('tool.undo', '', () => tools.undo(), 'key.undo', !m.canUndo)}
+          </span>
+        </div>
+        <div class="bar-slots">
+          {current?.slots.map((s) => (
+            <this.SlotView key={s.key} s={s} active={m.active === s.key} />
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  private SlotView = ({ s, active }: { s: Slot; active: boolean }) => {
+    const Icon = this.Icon;
+    const mini = s.mini ? this.host.art.sprites.get(`mini.${s.mini}`) : undefined;
+    return (
+      <div class="slot-wrap has-tip">
+        <button
+          type="button"
+          class={`slot${active ? ' is-active' : ''}`}
+          aria-label={s.name}
+          onClick={() => this.host.tools.toggle(s.tool)}
+        >
+          {mini ? (
+            <img
+              class="slot-art"
+              src={this.url(`mini.${s.mini}`)}
+              width={mini.p.w * UI_SCALE}
+              height={mini.p.h * UI_SCALE}
+              alt=""
+            />
+          ) : (
+            <span class="slot-art slot-name">{s.name}</span>
+          )}
+          {s.count > 0 && <span class="slot-count">{fmt(s.count)}</span>}
+        </button>
+        <span class={`slot-price ${s.affordable ? '' : 'bad'}`}>
+          <Icon name="coin" />
+          {s.price}
+        </span>
+        <div class="panel tip slot-tip">
+          <h3>{s.name}</h3>
+          {s.about.map((line) => (
+            <div key={line}>{line}</div>
+          ))}
+          {s.count > 0 && <div class="dim">{t('slot.owned', { count: fmt(s.count) })}</div>}
+        </div>
+      </div>
+    );
+  };
+
+  /** A new card starts hidden, until the frame loop has put it in place. */
+  private cardRef = (el: HTMLDivElement | null): void => {
+    this.cardEl = el;
+    this.cardAt = '';
+  };
+
+  private Card = () => {
+    const c = this.card.value;
+    if (!c) return null;
+    const tools = this.host.tools;
+    const close = (): void => {
+      tools.cancel();
+      this.refresh();
+    };
+    const harvest = (): void => {
+      this.host.city().economy.harvest(c.id);
+      this.refresh();
+    };
+    return (
+      <div class="panel card" ref={this.cardRef} style={{ visibility: 'hidden' }}>
+        <div class="card-head">
+          <h3>{c.name}</h3>
+          <button type="button" class="btn card-close" title={t('card.close')} onClick={close}>
+            <span>{t('card.close.mark')}</span>
+          </button>
+        </div>
+        <div class={c.lines.length ? 'good' : 'dim'}>{c.headline}</div>
+        {c.lines.length > 0 && (
+          <div class="card-lines">
+            {c.lines.map((l) => (
+              <div class="card-line" key={l.label}>
+                <span class="dim">{l.label}</span>
+                <span class="title">{l.value}</span>
+                <span class="dim">{l.note}</span>
+              </div>
+            ))}
+          </div>
+        )}
+        {c.field && <div class={c.field.ripe ? 'accent' : 'dim'}>{c.field.text}</div>}
+        <div class="card-actions">
+          {c.field?.ripe && (
+            <button type="button" class="btn gold" onClick={harvest}>
+              <span>{t('card.harvest')}</span>
+            </button>
+          )}
+          {c.looks && (
+            <button
+              type="button"
+              class="btn"
+              title={t('tool.key', { name: t('select.look'), key: t('key.look') })}
+              onClick={() => tools.rotate()}
+            >
+              <span>{t('select.look')}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            class="btn"
+            title={t('tool.key', { name: t('select.move'), key: t('key.move') })}
+            onClick={() => tools.lift(c.id)}
+          >
+            <span>{t('select.move')}</span>
+          </button>
+          {c.demolish && (
+            <button
+              type="button"
+              class="btn red"
+              title={t('tool.key', { name: t('select.demolish'), key: t('key.demolish') })}
+              onClick={() => tools.demolishSelected()}
+            >
+              <span>{c.demolish}</span>
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+}

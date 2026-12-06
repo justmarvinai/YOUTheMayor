@@ -3,7 +3,8 @@ import { D, decimalFromSave, decimalToSave } from '../../../src/core/decimal';
 import { formatNumber } from '../../../src/core/format';
 
 const SUFFIXES = 'K M B T Qa Qi Sx Sp Oc No Dc'.split(' ');
-const f = (v: Parameters<typeof formatNumber>[0], style?: 'whole' | 'rate'): string => formatNumber(v, SUFFIXES, style);
+const f = (v: Parameters<typeof formatNumber>[0], style?: 'whole' | 'rate' | 'price'): string =>
+  formatNumber(v, SUFFIXES, style);
 
 describe('formatNumber', () => {
   it('shows small numbers whole, cut and not rounded', () => {
@@ -45,6 +46,15 @@ describe('formatNumber', () => {
     expect(f(1230)).toBe('1.23K');
     expect(f(1999.9)).toBe('1.99K');
     expect(f(D('2.9999999999e6'))).toBe('2.99M');
+  });
+
+  it('rounds prices up, so a price never reads less than it is', () => {
+    expect(f(15, 'price')).toBe('15');
+    expect(f(16.05, 'price')).toBe('17');
+    expect(f(1230, 'price')).toBe('1.23K');
+    expect(f(1234, 'price')).toBe('1.24K');
+    expect(f(999_500, 'price')).toBe('1.00M');
+    expect(f(D('1.001e40'), 'price')).toBe('1.01e40');
   });
 
   it('writes negative numbers with a minus', () => {

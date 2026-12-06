@@ -7,6 +7,7 @@ export const ids = (prefix: string, n: number): string[] => Array.from({ length:
 export const HOMES: readonly BuildingDef[] = [
   {
     id: 'home.cottage',
+    mini: 'house',
     family: 'home',
     theme: 'classic',
     rank: 1,

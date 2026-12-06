@@ -2,7 +2,7 @@
 // the build bar is all there after a reload; exported, deleted and imported again, it comes back.
 import { expect, type Page, test } from '@playwright/test';
 import { t } from '../../src/data/strings';
-import { openWorld, type WorldHandle } from './helpers';
+import { grant, openWorld, pick, type WorldHandle } from './helpers';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -21,6 +21,7 @@ function town(page: Page): Promise<unknown> {
       for (let tx = -28; tx < 28; tx++) ground += `${mm.world.cover(tx, ty)}.${mm.world.nature(tx, ty)} `;
     return {
       city: mm.city.name,
+      rank: mm.city.economy.rank,
       plots: mm.city.land.count,
       buildings: buildings.sort(),
       ground,
@@ -34,8 +35,7 @@ test('a town is all there after a reload, and comes back from an exported file a
   page,
 }, info) => {
   const { errors } = await openWorld(page);
-  const bar = (name: string): Promise<void> =>
-    page.locator('.buildbar').getByRole('button', { name, exact: true }).click();
+  const bar = (name: string): Promise<void> => pick(page, name);
   const status = page.locator('.status');
   const slot1 = page.locator('.save-slot').first();
   // A new city opens at the Town Hall at zoom 2, the screen's middle on tile (0, 1): a tile's middle on screen.
@@ -45,11 +45,13 @@ test('a town is all there after a reload, and comes back from an exported file a
     const mm = (window as unknown as { mm: WorldHandle }).mm;
     for (let ty = -4; ty < 12; ty++) for (let tx = -14; tx < 16; tx++) mm.world.setNature(tx, ty, 0);
   });
+  // A Village, so that the gravel path is open.
+  await grant(page, 10_000, 2);
 
-  // A small town, built with the build bar: two homes, a field, a street and a path.
+  // A small town, built with the build bar: a home, a market stall, a field, a street and a path.
   await bar(t('building.home.cottage'));
   await page.mouse.click(...at(3, 3));
-  await bar(t('building.home.townhouse'));
+  await bar(t('building.shop.market-stall'));
   await page.mouse.click(...at(7, 3));
   await bar(t('building.industry.farm-field'));
   await page.mouse.click(...at(-9, 4));
@@ -71,8 +73,9 @@ test('a town is all there after a reload, and comes back from an exported file a
   await page.mouse.move(640, 260, { steps: 4 });
   await page.mouse.up({ button: 'right' });
   await page.keyboard.press('-');
-  const built = (await town(page)) as { buildings: string[]; camera: number[] };
+  const built = (await town(page)) as { buildings: string[]; camera: number[]; rank: number };
   expect(built.buildings.length).toBe(4);
+  expect(built.rank).toBe(2);
   expect(built.camera[2]).toBe(1);
 
   // A reload saves on the way out and comes back to the same town, seen from the same place.

@@ -16,6 +16,9 @@ export function applyTheme(art: Art, root: HTMLElement = document.documentElemen
     set(`--btn-${name}-down`, b.down.p.url(UI_SCALE));
   }
   for (const [name, s] of Object.entries(ui.bar)) set(`--bar-${name}`, s.p.url(UI_SCALE));
+  set('--slot', ui.slot.up.p.url(UI_SCALE));
+  set('--slot-hover', ui.slot.hover.p.url(UI_SCALE));
+  set('--slot-selected', ui.slot.selected.p.url(UI_SCALE));
 
   // The favicon is drawn by code as well: the build-bar miniature of a house.
   let icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');

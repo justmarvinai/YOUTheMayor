@@ -1,19 +1,21 @@
-// The game page: a city on a full-window canvas, the temporary build bar and status line of milestone M3, the
-// city's name with the save panel, and the development panel (debug lines, zoom, time of day, the stress city).
+// The game page: a city on a full-window canvas with the HUD (top bar, rank, build bar, status line, the card of
+// the selected building), the save panel, and the development panel (debug lines, zoom, time of day, the stress
+// city).
 // One city is shown at a time. A renderer belongs to one world, so another city gets a canvas and a renderer of
 // its own.
 import type { Art } from '../art/registry';
 import { randomSeed } from '../core/ids';
 import { TS } from '../core/units';
+import { BUILDINGS, type BuildingDef } from '../data/buildings';
 import { START } from '../data/start';
 import { type StringKey, t } from '../data/strings';
-import { type Camera, pan, screenToWorld, viewOf, ZOOMS, zoomAt, zoomIndex } from '../render/camera';
+import { type Camera, pan, screenToWorld, viewOf, worldToScreen, ZOOMS, zoomAt, zoomIndex } from '../render/camera';
 import { Renderer } from '../render/renderer';
 import { City, foundCity } from '../sim/city';
 import { stressCity } from '../sim/world/stress';
 import type { World } from '../sim/world/world';
-import { BuildBar } from './buildbar';
 import { el } from './dom';
+import { Hud, type ScreenBox } from './hud/hud';
 import { attachPointer } from './pointer';
 import { SavePanel } from './savepanel';
 import { Saving } from './saving';
@@ -27,6 +29,8 @@ const STRESS_COUNT = 100_000;
 const VISIBLE_MAX = 2000;
 /** The seed of the city that tests and screenshots get when they name none. */
 const TEST_SEED = 4242;
+/** How often the HUD works out its numbers again, in milliseconds: ten times a second, like the simulation. */
+const HUD_MS = 100;
 
 /** What tests and tools may reach when the page is opened with ?test=1. */
 export interface TestHandle {
@@ -36,6 +40,7 @@ export interface TestHandle {
   readonly camera: Camera;
   readonly state: { day: number; time: number; clock: boolean; animate: boolean };
   readonly tools: Tools;
+  readonly hud: Hud;
   /** Resolves when nothing is being loaded, built or painted any more. */
   settled(): Promise<void>;
   /** Frame times of the last frames in milliseconds: time between frames, and main-thread time in the renderer. */
@@ -112,17 +117,17 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
   /** Screen pixels per CSS pixel, as the canvas actually has them. */
   const ratio = (): number => (canvas ? canvas.width / Math.max(1, canvas.clientWidth) : devicePixelRatio);
 
-  let bar: BuildBar | undefined;
+  let hud: Hud | undefined;
   const tools = new Tools({
     city: () => city as City,
     art,
-    say: (text, tone) => bar?.say(text, tone),
+    say: (text, tone) => hud?.say(text, tone),
     changed: () => {
-      bar?.sync();
+      if (city) hud?.refresh();
       stage.classList.toggle('is-tool', tools.tool.kind !== 'select');
     },
   });
-  bar = new BuildBar(tools, () => city as City);
+  hud = new Hud({ city: () => city as City, tools, art });
 
   /** Show a city: a fresh canvas and renderer for its world. False if this browser cannot draw it. */
   const show = (next: City): boolean => {
@@ -169,7 +174,7 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     shown: () => city,
     store: storeView,
     seed: () => (testing ? TEST_SEED : randomSeed()),
-    say: (text, tone) => bar?.say(text, tone),
+    say: (text, tone) => hud?.say(text, tone),
     changed: () => {
       savePanel.sync();
       showCity();
@@ -196,8 +201,8 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
   });
   // Any input means the player is at the game: income stays full and bubbles keep coming (docs/ECONOMY.md 9).
   const attend = (): void => city?.economy.attend(city.world.now);
-  stage.addEventListener('pointerdown', attend, { capture: true });
-  stage.addEventListener('wheel', attend, { capture: true, passive: true });
+  page.addEventListener('pointerdown', attend, { capture: true });
+  page.addEventListener('wheel', attend, { capture: true, passive: true });
   window.addEventListener('keydown', attend, { capture: true });
   const wheel = new WheelZoom();
   stage.addEventListener(
@@ -304,13 +309,11 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     devButton.classList.toggle('is-down', open);
   };
   openDev(testing || q.get('debug') === '1');
-  const cityName = el('h3', {});
   const cityLine = el('div', { class: 'dim' });
   const saveLine = el('div', { class: 'dim' });
   const cityPanel = el(
     'div',
     { class: 'panel hud-city' },
-    cityName,
     cityLine,
     saveLine,
     el(
@@ -321,7 +324,6 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
   );
   const showCity = (): void => {
     if (!city) return;
-    cityName.textContent = city.name;
     const line = city.test ? t('city.test') : t('city.plots', { count: city.land.count.toLocaleString('en') });
     if (cityLine.textContent !== line) cityLine.textContent = line;
     // A test city says it is not saved in the line above.
@@ -330,10 +332,10 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     saveLine.hidden = !kept;
   };
   if (q.get('hud') !== '0')
-    // The right column comes last, so on a small screen the save panel lies over the build bar, not under it.
+    // The side columns come last, so on a small screen the save panel lies over the build bar, not under it.
     page.append(
+      hud.element,
       el('div', { class: 'hud-left' }, devButton, debug, controls),
-      (bar as BuildBar).element,
       el('div', { class: 'hud-right' }, cityPanel, savePanel.element),
     );
   syncZoom();
@@ -408,6 +410,25 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
   const onScreen: number[] = [];
   let quiet = 0;
   let shownAt = 0;
+  let hudAt = 0;
+  const cardBox: ScreenBox = { x0: 0, y0: 0, x1: 0, y1: 0 };
+  /** Where the selected building's footprint is on screen, in CSS pixels, or null. */
+  const selectedBox = (c: City, cv: HTMLCanvasElement): ScreenBox | null => {
+    const id = tools.selected;
+    const e = c.world.entities;
+    if (id < 0 || tools.holding >= 0 || !e.alive(id)) return null;
+    const def = BUILDINGS[e.def[id] as number] as BuildingDef;
+    const k = ratio();
+    const x = (e.x[id] as number) * TS;
+    const y = (e.y[id] as number) * TS;
+    const [x0, y0] = worldToScreen(camera, cv.width, cv.height, x, y);
+    const [x1, y1] = worldToScreen(camera, cv.width, cv.height, x + def.fw * TS, y + def.fh * TS);
+    cardBox.x0 = x0 / k;
+    cardBox.y0 = y0 / k;
+    cardBox.x1 = x1 / k;
+    cardBox.y1 = y1 / k;
+    return cardBox;
+  };
   const waiting: (() => void)[] = [];
   const frame = (now: number): void => {
     const c = city as City;
@@ -462,6 +483,11 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     quiet = busy ? 0 : quiet + 1;
     if (quiet >= 3) for (const done of waiting.splice(0)) done();
 
+    if (now - hudAt >= HUD_MS) {
+      hudAt = now;
+      hud?.refresh();
+    }
+    hud?.placeCard(selectedBox(c, cv));
     if (now - shownAt > 250) {
       shownAt = now;
       showCity();
@@ -517,6 +543,7 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
       camera,
       state,
       tools,
+      hud: hud as Hud,
       settled,
       timings: () => ({ frame: [...frameMs], cpu: [...cpuMs] }),
       stress,

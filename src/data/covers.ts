@@ -17,6 +17,8 @@ export interface CoverDef {
   readonly price: number;
   /** The road bonus of a building whose footprint it touches (docs/ECONOMY.md section 3). */
   readonly road: number;
+  /** The 24×24 miniature for the build bar: the name of a `mini.*` sprite. */
+  readonly mini?: string;
 }
 
 /**
@@ -33,6 +35,7 @@ export const COVERS: readonly CoverDef[] = [
     traffic: true,
     price: 4,
     road: 0.25,
+    mini: 'road',
   },
   { id: 'path.gravel', rank: 2, tiles: 'path.gravel.m', joins: ['path.gravel', 'road.asphalt'], price: 2, road: 0 },
 ];

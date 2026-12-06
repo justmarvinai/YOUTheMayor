@@ -5,6 +5,7 @@ import type { BuildingDef } from '.';
 export const SHOPS: readonly BuildingDef[] = [
   {
     id: 'shop.market-stall',
+    mini: 'market',
     family: 'shop',
     theme: 'classic',
     rank: 1,
@@ -18,6 +19,7 @@ export const SHOPS: readonly BuildingDef[] = [
   },
   {
     id: 'shop.bank',
+    mini: 'bank',
     family: 'shop',
     theme: 'classic',
     rank: 5,

@@ -1,0 +1,319 @@
+// What the HUD shows, worked out from the city a few times a second. It only reads the city and the tool in hand
+// and returns plain data, so the components just lay it out and tests can check it without a browser. Nothing
+// here goes through all buildings: it reads the economy's totals, the list of building types and one building.
+import { BUILDINGS, type BuildingDef, FAMILIES, type Family } from '../../data/buildings';
+import { COVERS, type CoverDef, coverCode } from '../../data/covers';
+import { ECONOMY } from '../../data/economy';
+import { rankDef } from '../../data/ranks';
+import { t } from '../../data/strings';
+import { canBuild, canDemolish, opened } from '../../sim/actions';
+import type { City } from '../../sim/city';
+import { coinBase, type Economy, milestonesAt, nextMilestone } from '../../sim/economy';
+import { fmt, listOf, named, pct, perSecond, price, small } from '../fmt';
+import type { Tool } from '../tools';
+
+/** The build bar's tabs: roads and paths, then one per family of buildings. */
+export type Tab = 'roads' | Family;
+export const TABS: readonly Tab[] = ['roads', ...FAMILIES];
+
+/** A name for a tool, the same for equal tools: the build bar marks the slot of the tool in hand with it. */
+export function toolKey(tool: Tool): string {
+  if (tool.kind === 'build') return `build:${tool.def}`;
+  if (tool.kind === 'cover') return `cover:${tool.code}`;
+  return tool.kind;
+}
+
+export interface Slot {
+  /** The key of its tool (toolKey). */
+  readonly key: string;
+  readonly tab: Tab;
+  readonly tool: Tool;
+  readonly name: string;
+  /** The `mini.*` sprite to show, if the item has one. */
+  readonly mini: string | null;
+  /** The price of the next one, rounded up. */
+  readonly price: string;
+  /** A road or path: the price is per tile. */
+  readonly perTile: boolean;
+  /** How many the city has (buildings only). */
+  readonly count: number;
+  readonly affordable: boolean;
+  /** Lines for the hover card. */
+  readonly about: readonly string[];
+}
+
+export interface Goal {
+  /** The next rank's name. */
+  readonly name: string;
+  readonly citizens: { readonly have: string; readonly need: string; readonly done: boolean };
+  readonly needs: readonly { readonly text: string; readonly done: boolean }[];
+  /** What else the rank opens, as one sentence part. */
+  readonly opens: string;
+  /** 0 to 1. */
+  readonly progress: number;
+  readonly ready: boolean;
+}
+
+export interface HudModel {
+  /** "Maplebrook, a Hamlet". */
+  readonly title: string;
+  readonly coins: string;
+  /** Coins per second, as a bare number. */
+  readonly income: string;
+  readonly population: string;
+  /** Food shows once the city makes or sells any. */
+  readonly showFood: boolean;
+  readonly food: string;
+  readonly foodMade: string;
+  readonly foodUsed: string;
+  /** The market stalls want more Food than the fields make. */
+  readonly foodShort: boolean;
+  readonly goal: Goal | null;
+  readonly tabs: readonly { readonly tab: Tab; readonly slots: readonly Slot[] }[];
+  /** Whether the Land tool is open yet. */
+  readonly land: boolean;
+  /** The key of the tool in hand (toolKey). */
+  readonly active: string;
+  readonly canUndo: boolean;
+}
+
+const BUILDING_NAMES = BUILDINGS.map((d) => named(`building.${d.id}`));
+const COVER_NAMES = COVERS.map((d) => named(`cover.${d.id}`));
+
+export function hudModel(city: City, tool: Tool, canUndo: boolean): HudModel {
+  const eco = city.economy;
+  const food = eco.foodRates();
+  const tabs = TABS.map((tab) => ({ tab, slots: slotsOf(city, tab) })).filter((g) => g.slots.length > 0);
+  return {
+    title: t('hud.city', { city: city.name, rank: rankName(eco.rank) }),
+    coins: fmt(eco.coins),
+    income: small(eco.income()),
+    population: fmt(eco.population),
+    showFood: food.made.gt(0) || food.used > 0 || eco.food.gt(0),
+    food: fmt(eco.food),
+    foodMade: small(food.made),
+    foodUsed: small(food.used),
+    foodShort: food.made.lt(food.used),
+    goal: goalOf(eco),
+    tabs,
+    land: opened(city, 'land'),
+    active: toolKey(tool),
+    canUndo,
+  };
+}
+
+/** The name of a City Rank, counted from 1. */
+export const rankName = (rank: number): string => named(`rank.${rankDef(rank)?.id ?? 'hamlet'}`);
+
+function goalOf(eco: Economy): Goal | null {
+  const next = eco.nextRank();
+  if (!next) return null;
+  const def = next.def;
+  const needs = next.needs.map((n) => ({
+    text: t('hud.rank.building', {
+      name: BUILDING_NAMES[BUILDINGS.findIndex((d) => d.id === n.building)] ?? n.building,
+      have: Math.min(n.have, n.count),
+      need: n.count,
+    }),
+    done: n.have >= n.count,
+  }));
+  const parts = [Math.min(1, next.population / Math.max(1, def.population))];
+  for (const n of next.needs) parts.push(Math.min(1, n.have / n.count));
+  // What opens: the buildings and roads of that rank, then the rest by name.
+  const opens = [
+    ...BUILDINGS.filter((d) => d.rank === next.rank && d.cost).map((d) => named(`building.${d.id}`)),
+    ...COVERS.filter((d) => d.rank === next.rank).map((d) => named(`cover.${d.id}`)),
+    ...def.opens.map((k) => named(`unlock.${k}`)),
+  ];
+  return {
+    name: named(`rank.${def.id}`),
+    citizens: {
+      have: fmt(Math.min(next.population, def.population)),
+      need: fmt(def.population),
+      done: next.population >= def.population,
+    },
+    needs,
+    opens: opens.length ? t('hud.rank.opens', { list: listOf(opens) }) : '',
+    progress: parts.reduce((a, b) => a + b, 0) / parts.length,
+    ready: next.ready,
+  };
+}
+
+function slotsOf(city: City, tab: Tab): Slot[] {
+  const eco = city.economy;
+  if (tab === 'roads') return COVERS.flatMap((d, i) => (d.rank <= eco.rank ? [coverSlot(city, d, i)] : []));
+  const out: Slot[] = [];
+  BUILDINGS.forEach((d, i) => {
+    if (d.family === tab && canBuild(city, d)) out.push(buildingSlot(city, d, i));
+  });
+  return out;
+}
+
+function coverSlot(city: City, d: CoverDef, i: number): Slot {
+  return {
+    key: `cover:${coverCode(d.id)}`,
+    tab: 'roads',
+    tool: { kind: 'cover', code: coverCode(d.id) },
+    name: COVER_NAMES[i] as string,
+    mini: d.mini ?? null,
+    price: price(d.price),
+    perTile: true,
+    count: 0,
+    affordable: city.economy.coins.gte(d.price),
+    about: [d.road > 0 ? t('desc.road', { bonus: pct(d.road) }) : t('desc.path'), t('slot.tile', { price: d.price })],
+  };
+}
+
+function buildingSlot(city: City, d: BuildingDef, i: number): Slot {
+  const eco = city.economy;
+  const cost = eco.price(i);
+  const count = eco.count[i] as number;
+  const about = describe(eco, d, i);
+  const next = nextMilestone(count);
+  if (d.cost && d.cost.growth > 1) about.push(t('slot.milestone', { count: next }));
+  return {
+    key: `build:${i}`,
+    tab: d.family,
+    tool: { kind: 'build', def: i },
+    name: BUILDING_NAMES[i] as string,
+    mini: d.mini ?? null,
+    price: price(cost),
+    perTile: false,
+    count,
+    affordable: eco.canAfford(cost),
+    about,
+  };
+}
+
+/** What a building does, with the city's multipliers as they are now, for one standing on a plain spot. */
+function describe(eco: Economy, d: BuildingDef, i: number): string[] {
+  const out: string[] = [];
+  const factor = eco.typeFactor(i).times(eco.globalFactor());
+  if (d.home) out.push(t('desc.home', { citizens: d.home.citizens, rent: small(factor.times(d.home.rent)) }));
+  else if (d.coins) out.push(t('desc.coins', { coins: small(factor.times(d.coins)) }));
+  if (d.customers) out.push(t('desc.customers', { cap: pct(d.customers.cap), radius: d.customers.radius }));
+  if (d.stock) out.push(t('desc.stock'));
+  if (d.makes) out.push(t('desc.food', { amount: small(factor.times(d.makes.perSecond)) }));
+  return out;
+}
+
+// ── the selection card ─────────────────────────────────────────────────────────────────────
+
+export interface CardLine {
+  readonly label: string;
+  readonly value: string;
+  readonly note: string;
+  /** The number behind the value: the base per second, then each factor. Multiplied, they give the headline. */
+  readonly factor: number;
+}
+
+export interface CardModel {
+  readonly id: number;
+  readonly name: string;
+  /** What it earns or grows now, as a sentence. */
+  readonly headline: string;
+  /** Where that number comes from: the base, then each multiplier layer. */
+  readonly lines: readonly CardLine[];
+  /** For a field: how far it has grown. */
+  readonly field: { readonly ripe: boolean; readonly text: string } | null;
+  readonly looks: boolean;
+  readonly demolish: string | null;
+}
+
+export function cardModel(city: City, id: number): CardModel | null {
+  const e = city.world.entities;
+  if (!e.alive(id)) return null;
+  const eco = city.economy;
+  const d = e.def[id] as number;
+  const def = BUILDINGS[d] as BuildingDef;
+  const name = BUILDING_NAMES[d] as string;
+  const lines: CardLine[] = [];
+  const base = coinBase(def);
+  const grows = def.makes ? def.makes.perSecond : 0;
+  let headline = t('card.idle');
+  if (base > 0 || grows > 0) {
+    const value = base > 0 ? base : grows;
+    lines.push({
+      label: t('card.base'),
+      value: perSecond(value),
+      note: def.home ? t('card.base.home', { citizens: def.home.citizens, rent: small(def.home.rent) }) : '',
+      factor: value,
+    });
+    lines.push(typeLine(eco, def, d, name));
+    lines.push(spotLine(city, def, id));
+    if (def.stock)
+      lines.push({
+        label: t('card.stock'),
+        value: t('number.times', { value: small(1 + eco.stocked) }),
+        note: t('card.stock.value', { value: pct(eco.stocked) }),
+        factor: 1 + eco.stocked,
+      });
+    lines.push({
+      label: t('card.city'),
+      value: t('number.times', { value: fmt(eco.globalFactor(), 'rate') }),
+      note: rankName(eco.rank),
+      factor: eco.globalFactor().toNumber(),
+    });
+    headline =
+      base > 0
+        ? t('card.earns', { value: small(eco.incomeOf(id)) })
+        : t('card.makes', {
+            value: small(
+              eco
+                .typeFactor(d)
+                .times(eco.globalFactor())
+                .times(grows * (eco.local[id] as number)),
+            ),
+          });
+  }
+  let field: CardModel['field'] = null;
+  if (def.grow) {
+    const { stage, ripe } = eco.stage(id);
+    field = {
+      ripe,
+      text: ripe ? t('card.field.ripe') : t('card.field.growing', { stage: stage + 1, stages: def.grow.frames }),
+    };
+  }
+  return {
+    id,
+    name,
+    headline,
+    lines,
+    field,
+    looks: def.variants.length > 1,
+    demolish: canDemolish(city, id) ? t('card.demolish', { coins: fmt(eco.refund(d)) }) : null,
+  };
+}
+
+function typeLine(eco: Economy, def: BuildingDef, d: number, name: string): CardLine {
+  const notes: string[] = [];
+  let upgrades = 1;
+  for (const l of eco.mods.explain(`output.${def.id}`)) if (l.source.startsWith('upgrade:')) upgrades *= l.value;
+  if (upgrades !== 1) notes.push(t('card.type.upgrades', { value: small(upgrades) }));
+  const count = eco.count[d] as number;
+  const k = milestonesAt(count);
+  if (k > 0) notes.push(t('card.type.milestones', { count, value: fmt(ECONOMY.milestones.factor ** k) }));
+  if (def.cost && def.cost.growth > 1) notes.push(t('card.type.next', { count: nextMilestone(count) }));
+  return {
+    label: t('card.type', { name }),
+    value: t('number.times', { value: fmt(eco.typeFactor(d), 'rate') }),
+    note: notes.length ? notes.join(t('list.comma')) : t('card.type.none'),
+    factor: eco.typeFactor(d).toNumber(),
+  };
+}
+
+function spotLine(city: City, def: BuildingDef, id: number): CardLine {
+  const e = city.world.entities;
+  const terms = city.economy.terms(def, e.x[id] as number, e.y[id] as number);
+  const notes: string[] = [];
+  if (terms.road > 0) notes.push(t('card.spot.road', { value: pct(terms.road) }));
+  if (terms.beauty > 0) notes.push(t('card.spot.beauty', { value: pct(terms.beauty) }));
+  if (def.customers) notes.push(t('card.spot.customers', { value: pct(terms.customers) }));
+  const local = (1 + terms.road) * (1 + terms.beauty) * (1 + terms.customers);
+  return {
+    label: t('card.spot'),
+    value: t('number.times', { value: small(local) }),
+    note: notes.length ? notes.join(t('list.comma')) : t('card.spot.none'),
+    factor: local,
+  };
+}

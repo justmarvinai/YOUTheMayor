@@ -48,6 +48,8 @@ export interface BuildingDef {
   readonly flat?: boolean;
   /** Can be moved but never demolished: the Town Hall. */
   readonly permanent?: boolean;
+  /** The 24×24 miniature for the build bar: the name of a `mini.*` sprite (art bible section 14). */
+  readonly mini?: string;
 
   /**
    * The price of the next one: base × growth ^ (how many the city owns). A growth of 1 is a flat price

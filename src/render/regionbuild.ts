@@ -156,10 +156,13 @@ export function buildRegion(world: World, rx: number, ry: number, sprites: Sprit
     if (grow) {
       // A crop is drawn at its growth stage, which the GPU works out from when it was planted. Only the place in
       // the growth cycle matters, so the latest time with the same place goes in: it keeps the difference small
-      // for the GPU's 32-bit clock. For a field just put up, that is its birth.
+      // for the GPU's 32-bit clock. It is a whole number of cycles after the planting, so it stays a whole
+      // millisecond and the GPU sees exactly the stage the economy does.
       const planted = e.planted[id] as number;
-      const age = Number.isFinite(planted) ? Math.max(0, world.now - planted) : 0;
-      const sown = world.now - (age % (grow.frames * grow.stageSeconds * 1000));
+      const cycle = grow.frames * grow.stageSeconds * 1000;
+      const sown = Number.isFinite(planted)
+        ? planted + Math.floor(Math.max(0, world.now - planted) / cycle) * cycle
+        : Math.floor(world.now);
       const flags = (variant * FLAG_VARIANT) | FLAG_GROW | (pop ? FLAG_POP : 0);
       out.objects.push(
         px,

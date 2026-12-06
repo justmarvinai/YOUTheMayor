@@ -1,0 +1,151 @@
+import { describe, expect, it } from 'vitest';
+import { D } from '../../../src/core/decimal';
+import { BUILDINGS, buildingIndex, FAMILIES } from '../../../src/data/buildings';
+import { COVERS, coverCode } from '../../../src/data/covers';
+import { RANKS } from '../../../src/data/ranks';
+import { en } from '../../../src/data/strings/en';
+import { type Change, isProblem, lay, type Problem, place } from '../../../src/sim/actions';
+import { City } from '../../../src/sim/city';
+import { cardModel, hudModel, TABS, toolKey } from '../../../src/ui/hud/model';
+
+const COTTAGE = buildingIndex('home.cottage');
+const STALL = buildingIndex('shop.market-stall');
+const FARM = buildingIndex('industry.farm-field');
+const HALL = buildingIndex('civic.town-hall');
+const ROAD = coverCode('road.asphalt');
+const SELECT = { kind: 'select' } as const;
+
+/** A test city with a cleared square from (2, 2) to (31, 31) and the coins of a new city. */
+function field(): City {
+  const city = new City({ seed: 4242, test: true });
+  for (let y = 2; y < 32; y++) for (let x = 2; x < 32; x++) city.world.setNature(x, y, 0);
+  return city;
+}
+
+function ok(r: Change | Problem): Change {
+  if (isProblem(r)) throw new Error(`expected a change, got "${r}"`);
+  return r;
+}
+
+describe('the HUD model', () => {
+  it('shows a new city what a Hamlet can build, what it costs, and the way to Village', () => {
+    const city = field();
+    const m = hudModel(city, SELECT, false);
+    expect(m.title).toBe(`${city.name}, a Hamlet`);
+    expect(m.coins).toBe('60');
+    expect(m.tabs.map((g) => g.tab)).toEqual(['roads', 'home', 'shop', 'industry']);
+    const slot = (tab: string, i = 0) => m.tabs.find((g) => g.tab === tab)?.slots[i];
+    expect(slot('home')).toMatchObject({ name: 'Cottage', price: '15', count: 0, affordable: true, mini: 'house' });
+    expect(slot('shop')).toMatchObject({ name: 'Market Stall', price: '90', affordable: false });
+    expect(slot('roads')).toMatchObject({ name: 'Road', price: '4', perTile: true, affordable: true });
+    expect(m.tabs.find((g) => g.tab === 'roads')?.slots).toHaveLength(1);
+    // Nothing sells or grows yet, so Food stays out of the way.
+    expect(m.showFood).toBe(false);
+    expect(m.goal).toMatchObject({
+      name: 'Village',
+      citizens: { have: '0', need: '50', done: false },
+      needs: [{ text: 'Market Stall: 0 of 1', done: false }],
+      opens: 'Opens Gravel Path and land plots',
+      progress: 0,
+      ready: false,
+    });
+    expect(m.active).toBe('select');
+    expect(m.canUndo).toBe(false);
+  });
+
+  it('marks the tool in hand, counts what stands and prices the next one', () => {
+    const city = field();
+    city.economy.coins = D(1000);
+    ok(place(city, COTTAGE, 4, 4, 0));
+    ok(place(city, COTTAGE, 6, 4, 0));
+    const tool = { kind: 'build', def: COTTAGE } as const;
+    const m = hudModel(city, tool, true);
+    const cottage = m.tabs.find((g) => g.tab === 'home')?.slots[0];
+    expect(cottage?.key).toBe(toolKey(tool));
+    expect(m.active).toBe(cottage?.key);
+    // 15 × 1.07² = 17.17: a price is rounded up, never down.
+    expect(cottage).toMatchObject({ count: 2, price: '18' });
+    expect(m.population).toBe('8');
+    expect(m.canUndo).toBe(true);
+  });
+
+  it("explains a building's income: the card's factors multiply to what it earns", () => {
+    const city = field();
+    city.economy.coins = D(1e6);
+    ok(
+      lay(
+        city,
+        ROAD,
+        Array.from({ length: 20 }, (_, i) => [4 + i, 8] as const),
+      ),
+    );
+    for (let i = 0; i < 4; i++) ok(place(city, COTTAGE, 4 + i * 2, 6, 0));
+    ok(place(city, STALL, 14, 6, 0));
+    ok(place(city, FARM, 4, 9, 0));
+    city.advance(1000);
+    const e = city.world.entities;
+    const ids = [...Array(e.count).keys()].filter((id) => e.alive(id));
+    const stall = ids.find((id) => e.def[id] === STALL) as number;
+    const card = cardModel(city, stall);
+    expect(card?.name).toBe('Market Stall');
+    expect(card?.lines.map((l) => l.label)).toEqual(['Base', 'Every Market Stall', 'This spot', 'Food', 'The city']);
+    const product = card?.lines.reduce((p, l) => p * l.factor, 1) ?? 0;
+    expect(product).toBeCloseTo(city.economy.incomeOf(stall).toNumber(), 9);
+    expect(card?.headline).toBe(
+      `Earns ${city.economy
+        .incomeOf(stall)
+        .toNumber()
+        .toPrecision(3)
+        .replace(/\.?0+$/, '')} a second`,
+    );
+    expect(card?.lines[2]?.note).toContain('road +25%');
+    expect(card?.demolish).toBe('Demolish +90');
+
+    for (const id of ids) {
+      const c = cardModel(city, id);
+      const def = BUILDINGS[e.def[id] as number];
+      expect(c).not.toBeNull();
+      // The Town Hall can never be demolished, so its card offers no such button.
+      if (e.def[id] === HALL) expect(c?.demolish).toBeNull();
+      if (def?.grow) expect(c?.field?.text).toMatch(/^Growing: stage 1 of 4\.$/);
+      if (def?.home || def?.coins) {
+        const p = c?.lines.reduce((acc, l) => acc * l.factor, 1) ?? 0;
+        expect(p).toBeCloseTo(city.economy.incomeOf(id).toNumber(), 9);
+      }
+    }
+    // Food is on show now: the field grows it and the stall sells it.
+    expect(hudModel(city, SELECT, false).showFood).toBe(true);
+  });
+
+  it('offers the next rank once the city has what it needs, and moves on to the one after', () => {
+    const city = field();
+    city.economy.coins = D(1e6);
+    for (let i = 0; i < 13; i++) ok(place(city, COTTAGE, 4 + (i % 10) * 2, 4 + Math.floor(i / 10) * 2, 0));
+    let goal = hudModel(city, SELECT, false).goal;
+    expect(goal?.citizens.done).toBe(true);
+    expect(goal?.ready).toBe(false);
+    expect(goal?.progress).toBeCloseTo(0.5, 9);
+    ok(place(city, STALL, 4, 10, 0));
+    goal = hudModel(city, SELECT, false).goal;
+    expect(goal?.ready).toBe(true);
+    expect(goal?.progress).toBe(1);
+    expect(city.economy.claimRank()).toBe(true);
+    const m = hudModel(city, SELECT, false);
+    expect(m.title).toBe(`${city.name}, a Village`);
+    expect(m.goal?.name).toBe('Town');
+    expect(m.tabs.find((g) => g.tab === 'roads')?.slots.map((s) => s.name)).toEqual(['Road', 'Gravel Path']);
+  });
+
+  it('finds every name it builds at run time in the string table', () => {
+    const keys = new Set(Object.keys(en));
+    const missing = [
+      ...BUILDINGS.map((d) => `building.${d.id}`),
+      ...COVERS.map((d) => `cover.${d.id}`),
+      ...RANKS.map((r) => `rank.${r.id}`),
+      ...RANKS.flatMap((r) => r.opens.map((k) => `unlock.${k}`)),
+      ...TABS.map((tab) => `tab.${tab}`),
+    ].filter((k) => !keys.has(k));
+    expect(missing).toEqual([]);
+    expect(TABS).toEqual(['roads', ...FAMILIES]);
+  });
+});

@@ -88,6 +88,13 @@ export function screenToWorld(cam: Camera, screenW: number, screenH: number, sx:
   return [(sx - ox) / cam.zoom, (sy - oy) / cam.zoom];
 }
 
+/** The screen position of a world point: the inverse of screenToWorld. */
+export function worldToScreen(cam: Camera, screenW: number, screenH: number, wx: number, wy: number): [number, number] {
+  const ox = Math.round(screenW / 2 - cam.x * cam.zoom);
+  const oy = Math.round(screenH / 2 - cam.y * cam.zoom);
+  return [ox + wx * cam.zoom, oy + wy * cam.zoom];
+}
+
 /** Move the camera by a distance in screen pixels (dragging the map). */
 export function pan(cam: Camera, dx: number, dy: number): void {
   cam.x -= dx / cam.zoom;

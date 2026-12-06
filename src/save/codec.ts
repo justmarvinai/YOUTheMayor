@@ -314,7 +314,7 @@ function readCity(c: Record<string, unknown>, blocks: readonly Uint8Array[]): { 
     }
     // A field without a valid planting time (a save from before fields grew) gets one when the economy rebuilds.
     const p = planted[i] as number;
-    if (bdef.grow && Number.isFinite(p) && p <= city.world.now) e.planted[id] = p;
+    if (bdef.grow && Number.isFinite(p) && p <= city.world.now) e.planted[id] = Math.floor(p);
   }
 
   const land = obj(c.land, 'land');

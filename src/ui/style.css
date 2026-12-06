@@ -426,7 +426,103 @@ canvas,
   min-width: 160px;
 }
 
-/* ── The temporary build bar of milestone M3, with its status line ── */
+/* ── The HUD (docs/UI_UX.md section 3): top bar and rank at the top, build bar and status line at the bottom,
+      the card of the selected building beside it. The layer lets the pointer through; its panels take it. ── */
+.hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.hud-top {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.hud-top > * {
+  pointer-events: auto;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 2px 14px 6px;
+}
+
+/* Numbers keep a steady width, so the bar does not shift as they tick up. */
+.topbar-coins {
+  min-width: 96px;
+}
+
+.topbar-income {
+  min-width: 64px;
+}
+
+.topbar-count {
+  min-width: 36px;
+}
+
+.stat {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.icon {
+  display: block;
+  image-rendering: pixelated;
+}
+
+/* A hover tip: a small panel under the value it explains ("every number explains itself"). */
+.tip {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 2;
+  display: none;
+  width: max-content;
+  max-width: 340px;
+  margin-top: 6px;
+  white-space: normal;
+  pointer-events: none;
+}
+
+.has-tip:hover > .tip {
+  display: block;
+}
+
+.rank {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.rank-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 12px;
+}
+
+.rank .bar {
+  display: inline-block;
+}
+
+.rank-claim {
+  margin-top: 2px;
+}
+
 .status {
   display: flex;
   flex-wrap: wrap;
@@ -435,38 +531,149 @@ canvas,
   max-width: 100%;
 }
 
-.status-actions {
-  display: flex;
-  gap: 4px;
-}
-
 .buildbar {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 6px;
+  gap: 8px;
   max-width: 100%;
 }
 
-.bar-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px 20px;
-}
-
-.bar-group {
+.bar-tabs {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
 }
 
-.bar-label {
-  margin-right: 4px;
+.bar-tools {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+  padding-left: 24px;
 }
 
-/* ── The city panel and the save panel of milestone M3, at the top right ── */
+.bar-slots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+/* A slot: the 12×12 inset nine-slice around a 24×24 miniature, both at 2×, with the price under it. */
+.slot-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.slot {
+  position: relative;
+  display: block;
+  width: 64px;
+  height: 64px;
+  padding: 2px;
+  border: 6px solid transparent;
+  border-image: var(--slot) 6 fill / 6px;
+  image-rendering: pixelated;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.slot:hover {
+  border-image-source: var(--slot-hover);
+}
+
+.slot.is-active {
+  border-image-source: var(--slot-selected);
+}
+
+.slot:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.slot-art {
+  display: block;
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+}
+
+/* Until an item has its miniature, its name stands in. */
+.slot-name {
+  overflow: hidden;
+  color: var(--dim);
+  line-height: 16px;
+  text-align: center;
+  white-space: normal;
+}
+
+.slot-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  padding: 0 3px;
+  background: var(--ink);
+  color: var(--title);
+  line-height: 16px;
+}
+
+.slot-price {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.slot-tip {
+  top: auto;
+  bottom: 100%;
+  margin: 0 0 6px;
+}
+
+/* The card of the selected building. The frame loop sets its place. */
+.card {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 260px;
+  max-width: 380px;
+  pointer-events: auto;
+}
+
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.card-close {
+  min-width: 26px;
+  padding: 0 4px;
+}
+
+.card-lines {
+  display: grid;
+  grid-template-columns: max-content max-content 1fr;
+  gap: 0 10px;
+}
+
+.card-line {
+  display: contents;
+}
+
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+/* ── The city panel and the save panel, at the top right ── */
 .hud-right {
   position: absolute;
   top: 8px;

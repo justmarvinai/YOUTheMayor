@@ -8,7 +8,7 @@ import { foundCity } from '../../src/sim/city';
 import { buildStressCity } from '../../src/sim/world/stress';
 import { mainland } from '../../src/sim/world/terrain';
 import { World } from '../../src/sim/world/world';
-import { grabScene, openWorld, type WorldHandle } from './helpers';
+import { grabScene, grant, openWorld, pick, type WorldHandle } from './helpers';
 import { compose, difference, kit } from './reference';
 
 const SEED = 4242;
@@ -25,8 +25,13 @@ function sameWorld(stress = 0): World {
 }
 
 async function expectExact(page: Page, world: World): Promise<void> {
-  const { view, pixels } = await grabScene(page);
-  const want = compose(world, kit(), view, view.zoom >= 2);
+  const { view, pixels, now, planted, far } = await grabScene(page);
+  // The crops grow by the page's clock from the page's planting times; the copy here takes both.
+  world.now = now;
+  planted.forEach((p, id) => {
+    world.entities.planted[id] = p;
+  });
+  const want = compose(world, kit(), view, view.zoom >= 2, 0, far);
   expect(pixels.length).toBe(view.width * view.height * 4);
   const d = difference(pixels, want, view.width);
   expect(d.first, `${d.count} of ${view.width * view.height} texels differ at zoom ${view.zoom}`).toEqual([]);
@@ -221,8 +226,7 @@ test('the build bar builds, lays roads, bulldozes, undoes and buys land; wheel a
   const { errors } = await openWorld(page, 'day=0.3&t=0&x=12&y=4');
   const handle = <T>(fn: (mm: WorldHandle) => T): Promise<T> =>
     page.evaluate(`(${fn.toString()})(window.mm)`) as Promise<T>;
-  const bar = (name: string): Promise<void> =>
-    page.locator('.buildbar').getByRole('button', { name, exact: true }).click();
+  const bar = (name: string): Promise<void> => pick(page, name);
   const status = page.locator('.status');
   // Screen position of a tile's middle at zoom 2 with the camera on tile (12, 4).
   const at = (tx: number, ty: number): [number, number] => [640 + (tx + 0.5 - 12) * 32, 450 + (ty + 0.5 - 4) * 32];
@@ -230,10 +234,12 @@ test('the build bar builds, lays roads, bulldozes, undoes and buys land; wheel a
     const mm = (window as unknown as { mm: WorldHandle }).mm;
     for (let ty = -6; ty < 14; ty++) for (let tx = -8; tx < 34; tx++) mm.world.setNature(tx, ty, 0);
   });
-  // A new city: the Town Hall on 3 by 3 plots of land. The development panel folds away, off the map.
+  // A new city: the Town Hall on 3 by 3 plots of land. The development panel folds away, off the map. The city is
+  // made a Village with coins to spare, so that the Land tool is open and nothing runs out.
   expect(await handle((mm) => [mm.world.entities.count, mm.city.land.count, mm.city.test])).toEqual([1, 9, false]);
   await page.locator('.hud-toggle').click();
   await expect(page.locator('.hud-controls')).toBeHidden();
+  await grant(page, 100_000, 2);
 
   // A cottage with a click.
   await bar(t('building.home.cottage'));
@@ -289,13 +295,17 @@ test('the build bar builds, lays roads, bulldozes, undoes and buys land; wheel a
   await page.mouse.click(...at(26, 2));
   expect(await handle((mm) => mm.world.occupant(26, 2))).toBeGreaterThan(0);
 
-  // The Town Hall can be selected and moved, but its Demolish button is off.
+  // The Town Hall can be selected and moved, but its card offers no Demolish button.
   await page.keyboard.press('Escape');
   expect(await handle((mm) => mm.tools.tool.kind)).toBe('select');
   await page.mouse.click(...at(0, -1));
   expect(await handle((mm) => mm.tools.selected)).toBe(0);
-  await expect(status.getByRole('button', { name: t('select.demolish'), exact: true })).toBeDisabled();
+  const card = page.locator('.card');
+  await expect(card).toContainText(t('building.civic.town-hall'));
+  await expect(card.getByRole('button', { name: t('select.move'), exact: true })).toBeVisible();
+  await expect(card.getByRole('button', { name: /Demolish/ })).toHaveCount(0);
   await page.keyboard.press('Escape');
+  await expect(card).toHaveCount(0);
 
   // Looking around: the wheel zooms towards the pointer, dragging moves the map with it. F3 opens the
   // development panel again, which shows the zoom.
@@ -353,8 +363,7 @@ test('touch: a tap builds, two taps lay a road, one finger pans and two fingers 
   const { errors } = await openWorld(page, 'day=0.3&t=0&x=4&y=4');
   const handle = <T>(fn: (mm: WorldHandle) => T): Promise<T> =>
     page.evaluate(`(${fn.toString()})(window.mm)`) as Promise<T>;
-  const bar = (name: string): Promise<void> =>
-    page.locator('.buildbar').getByRole('button', { name, exact: true }).tap();
+  const bar = (name: string): Promise<void> => pick(page, name, 'tap');
   const at = (tx: number, ty: number): [number, number] => [640 + (tx + 0.5 - 4) * 32, 450 + (ty + 0.5 - 4) * 32];
   await page.evaluate(() => {
     const mm = (window as unknown as { mm: WorldHandle }).mm;

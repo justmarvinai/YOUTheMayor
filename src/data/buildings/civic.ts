@@ -17,6 +17,7 @@ export const CIVIC: readonly BuildingDef[] = [
   },
   {
     id: 'civic.fountain',
+    mini: 'fountain',
     family: 'civic',
     theme: 'classic',
     rank: 2,

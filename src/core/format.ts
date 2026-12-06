@@ -4,8 +4,12 @@
 // the interface passes them in.
 import { D, type DecimalSource } from './decimal';
 
-/** 'whole' shows small numbers as whole numbers (coins, citizens); 'rate' keeps up to three digits (0.25/s). */
-export type NumberStyle = 'whole' | 'rate';
+/**
+ * 'whole' shows small numbers as whole numbers (coins, citizens); 'rate' keeps up to three digits (0.25/s);
+ * 'price' is 'whole' rounded up instead of cut, so a price never reads less than it is and the player who sees
+ * enough coins can always pay.
+ */
+export type NumberStyle = 'whole' | 'rate' | 'price';
 
 /** Where scientific notation takes over: after the last suffix. */
 const SCIENTIFIC_FROM = 36;
@@ -23,6 +27,12 @@ const cut = (v: number, decimals: number): string => {
 export function formatNumber(value: DecimalSource, suffixes: readonly string[], style: NumberStyle = 'whole'): string {
   const d = D(value);
   if (d.lt(0)) return `-${formatNumber(d.neg(), suffixes, style)}`;
+  if (style === 'price') {
+    if (d.lt(1000)) return String(Math.ceil(d.toNumber() - 1e-9));
+    // Up to the next number that three significant digits can show, then shown as usual.
+    const step = D(10).pow(d.exponent - 2);
+    return formatNumber(step.times(Math.ceil(d.div(step).toNumber() - 1e-9)), suffixes, 'whole');
+  }
   if (d.lt(1000)) {
     const n = d.toNumber();
     if (style === 'whole') return String(Math.floor(n + 1e-9));

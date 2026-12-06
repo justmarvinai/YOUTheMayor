@@ -4,6 +4,7 @@ import type { BuildingDef } from '.';
 export const POWER: readonly BuildingDef[] = [
   {
     id: 'power.wind-turbine',
+    mini: 'turbine',
     family: 'power',
     theme: 'classic',
     rank: 3,

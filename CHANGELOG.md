@@ -85,6 +85,12 @@ Milestone M4, "First playable loop" (in progress):
 - **Bonuses that multiply.** Ten, 25, 50 and more of one type double that type; type upgrades double it again; every City Rank doubles everything.
 - **Crops grow.** A field shows its crop: wheat, pumpkins or lavender. It grows through four stages in a minute and starts again, drawn by the graphics card, so a thousand fields cost nothing. A ripe field can be harvested by hand for a second helping.
 - **Saves of the last version still load.** The save format is now version 2; a version 1 town comes back with 60 coins and its fields planted at their own times. The stored version 1 sample save is tested for this.
+- **The HUD.** The temporary build bar of M3 is gone. A top bar shows the city's name and rank, the coins with the income per second, the citizens and, once the city has fields or stalls, its Food. Hovering a number says what it means. Under it sits the next City Rank: what it still needs, a segmented progress bar, what it will open, and a gold "Become a Village!" button once the city is ready. Claiming the rank doubles everything the city earns.
+- **The build bar.** Tabs for Roads, Homes, Shops and Farms, with more as ranks open them. Each item is a slot with its miniature, its price and how many the city has. Prices are rounded up, so a price you can see is one you can pay, and they turn red when the coins are not there yet. Hovering a slot says what the building does with the city's bonuses as they are now, and when its next ×2 comes. Bulldoze, Move, Land (from Village) and Undo sit at the end of the tabs.
+- **The selection card.** A click on a building opens a card beside it: what it earns, and where that number comes from, layer by layer: its base, every building of its type (upgrades, milestones, the next ×2), this spot (road, beauty, customers), Food for a stall, and the city's rank. Buttons for the next look, Move, and Demolish with the coins it gives back. The Town Hall's card has no Demolish button.
+- **Harvest with a click.** Clicking a ripe field harvests it on the spot; the status line says how much Food it gave.
+- The Land tool's hint says what the next plot costs.
+- Crops are drawn at exactly the stage the economy counts, even at the very edge of a stage: planting times are now whole milliseconds, like the graphics card's clock.
 
 ### Changed
 

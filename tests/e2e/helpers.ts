@@ -57,6 +57,7 @@ export interface WorldHandle {
       x: ArrayLike<number>;
       y: ArrayLike<number>;
       variant: ArrayLike<number>;
+      planted: Float64Array;
     };
   };
   renderer: {
@@ -67,7 +68,12 @@ export interface WorldHandle {
   };
   camera: { x: number; y: number; zoom: number };
   state: { day: number; time: number; clock: boolean; animate: boolean };
-  city: { name: string; test: boolean; land: { count: number; owns(tx: number, ty: number): boolean } };
+  city: {
+    name: string;
+    test: boolean;
+    land: { count: number; owns(tx: number, ty: number): boolean };
+    economy: { coins: { plus(n: number): unknown }; rank: number; setRank(rank: number): void };
+  };
   tools: { tool: { kind: string }; selected: number; history: { size: number } };
   settled(): Promise<void>;
   timings(): { frame: number[]; cpu: number[] };
@@ -88,13 +94,55 @@ export interface SceneInfo {
   zoom: number;
 }
 
+/**
+ * Give the city on screen coins and a City Rank, so a test can build what it needs without playing for it. The
+ * economy's own tests cover earning; these test the interface.
+ */
+export function grant(page: Page, coins: number, rank = 1): Promise<void> {
+  return page.evaluate(
+    ([c, r]) => {
+      const eco = (window as unknown as { mm: WorldHandle }).mm.city.economy;
+      eco.coins = eco.coins.plus(c as number) as typeof eco.coins;
+      eco.setRank(r as number);
+    },
+    [coins, rank],
+  );
+}
+
+/**
+ * Take an item of the build bar or one of its tools by its name. An item is on one tab of the bar, so the tabs are
+ * tried in turn until it shows.
+ */
+export async function pick(page: Page, name: string, how: 'click' | 'tap' = 'click'): Promise<void> {
+  const bar = page.locator('.buildbar');
+  const item = bar.getByRole('button', { name, exact: true });
+  if (!(await item.isVisible()))
+    for (const tab of await bar.locator('.bar-tabs > .btn').all()) {
+      await (how === 'tap' ? tab.tap() : tab.click());
+      if (await item.isVisible()) break;
+    }
+  await (how === 'tap' ? item.tap() : item.click());
+}
+
 /** Open the world view with the test handle and wait until the first view is complete. */
 export function openWorld(page: Page, query = ''): Promise<Opened> {
   return openGame(page, `?test=1${query ? `&${query}` : ''}`);
 }
 
+/** What the page drew, and the clock and planting times it drew the crops by. */
+export interface Grabbed {
+  view: SceneInfo;
+  pixels: Uint8Array;
+  /** The world's clock when the scene was drawn. */
+  now: number;
+  /** Every building's planting time, by id (NaN for those that do not grow). */
+  planted: number[];
+  /** Whether the scene was put together from the pictures of far zooms. */
+  far: boolean;
+}
+
 /** Wait until nothing is loading, draw one more frame and read the scene back from the GPU. */
-export async function grabScene(page: Page): Promise<{ view: SceneInfo; pixels: Uint8Array }> {
+export async function grabScene(page: Page): Promise<Grabbed> {
   const r = await page.evaluate(async () => {
     const mm = (window as unknown as { mm: WorldHandle }).mm;
     await mm.settled();
@@ -103,7 +151,16 @@ export async function grabScene(page: Page): Promise<{ view: SceneInfo; pixels: 
     let binary = '';
     for (let i = 0; i < scene.pixels.length; i += 0x8000)
       binary += String.fromCharCode(...scene.pixels.subarray(i, i + 0x8000));
-    return { view: { ...view }, data: btoa(binary) };
+    const e = mm.world.entities;
+    // NaN does not survive the trip out of the page, so it travels as null.
+    const planted = Array.from(e.planted.subarray(0, e.span), (p) => (Number.isFinite(p) ? p : null));
+    return { view: { ...view }, data: btoa(binary), now: mm.world.now, planted, far: mm.renderer.stats.far === true };
   });
-  return { view: r.view, pixels: new Uint8Array(Buffer.from(r.data, 'base64')) };
+  return {
+    view: r.view,
+    pixels: new Uint8Array(Buffer.from(r.data, 'base64')),
+    now: r.now,
+    planted: r.planted.map((p) => p ?? Number.NaN),
+    far: r.far,
+  };
 }

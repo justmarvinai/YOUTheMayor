@@ -21,6 +21,7 @@ import { lampPost, roadTile } from './sprites/roads';
 import { bank, market } from './sprites/shops';
 import { birdFrames, cloudShadow } from './sprites/sky';
 import { barSegment, button9, frame9 } from './sprites/ui';
+import { SLOT, SLOT_HOVER, SLOT_SELECTED, slot9 } from './sprites/uikit';
 import { type CarSet, carSprites } from './sprites/vehicles';
 
 export type BubbleName = 'coin' | 'wheat' | 'wrench' | 'wrench2' | 'wind' | 'vault';
@@ -37,6 +38,8 @@ export interface UiArt {
   button: Record<ButtonRamp, { up: Sprite; down: Sprite }>;
   /** 6×8 progress-bar segments. */
   bar: Record<BarRamp, Sprite>;
+  /** 12×12 inset nine-slices for the build bar's slots. */
+  slot: { up: Sprite; hover: Sprite; selected: Sprite };
 }
 
 export interface SpriteSet {
@@ -200,6 +203,7 @@ function buildSprites(): SpriteSet {
         return { up: spr(button9(ramp, false)), down: spr(button9(ramp, true)) };
       }),
       bar: record(['gold', 'teal', 'blue', 'red'] as const, (k) => spr(barSegment(PAL[k]))),
+      slot: { up: spr(slot9(SLOT)), hover: spr(slot9(SLOT_HOVER)), selected: spr(slot9(SLOT_SELECTED)) },
     },
     path: Array.from({ length: 16 }, (_, m) => gravelPath(m)),
   };
@@ -266,6 +270,9 @@ function indexSprites(S: SpriteSet): { sprites: Map<string, Sprite>; glows: Map<
     add(`ui.button.${k}.pressed`, b.down);
   }
   for (const [k, s] of Object.entries(S.ui.bar)) add(`ui.bar.${k}`, s);
+  add('ui.slot', S.ui.slot.up);
+  add('ui.slot.hover', S.ui.slot.hover);
+  add('ui.slot.selected', S.ui.slot.selected);
 
   return { sprites, glows };
 }

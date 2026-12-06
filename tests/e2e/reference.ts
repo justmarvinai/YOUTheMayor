@@ -8,7 +8,7 @@ import { SHADOW_INK } from '../../src/art/sprite';
 import { cell } from '../../src/core/grid';
 import { CHUNK_PX, REGION_CHUNKS, REGION_PX } from '../../src/core/units';
 import { paintGround } from '../../src/render/groundpaint';
-import { FLAG_DETAIL, INSTANCE_BYTES, InstanceList } from '../../src/render/instances';
+import { FLAG_DETAIL, FLAG_GROW, INSTANCE_BYTES, InstanceList } from '../../src/render/instances';
 import { buildRegion, type RegionLists } from '../../src/render/regionbuild';
 import { buildSpriteMap, type SpriteMap } from '../../src/render/spritemap';
 import { worldAtlasInputs } from '../../src/render/worldatlas';
@@ -51,6 +51,7 @@ interface Instance {
   cycle: number;
   fps10: number;
   phase: number;
+  birth: number;
 }
 
 function read(list: InstanceList): Instance[] {
@@ -69,6 +70,7 @@ function read(list: InstanceList): Instance[] {
       cycle: view.getUint8(o + 13),
       fps10: view.getUint8(o + 14),
       phase: view.getUint8(o + 15),
+      birth: view.getUint32(o + 16, true),
     };
   });
 }
@@ -82,9 +84,10 @@ export interface Composed {
 
 /**
  * The scene as it must look by day, without clouds and gulls. `detail` is what the renderer shows from zoom 2:
- * lamps, water sparkle and the shadows of trees. `time` is the animation time in seconds.
+ * lamps, water sparkle and the shadows of trees. `time` is the animation time in seconds. Crops grow by the
+ * world's clock, like on the GPU, and are drawn ripe when `still` (the pictures of far zooms).
  */
-export function compose(world: World, k: Kit, view: SceneView, detail: boolean, time = 0): Composed {
+export function compose(world: World, k: Kit, view: SceneView, detail: boolean, time = 0, still = false): Composed {
   const { atlas, sprites } = k;
   const { width, height, level } = view;
   const step = 1 << level;
@@ -126,7 +129,11 @@ export function compose(world: World, k: Kit, view: SceneView, detail: boolean, 
   const draw = (rx: number, ry: number, it: Instance, put: (at: number, colour: number) => void): void => {
     if (it.flags & FLAG_DETAIL && !detail) return;
     let entry = it.entry;
-    if (it.frames > 1) {
+    if (it.flags & FLAG_GROW) {
+      // The shader's sum, in the same 32-bit whole numbers.
+      const age = ((world.now >>> 0) - it.birth) >>> 0;
+      entry += still ? it.frames - 1 : Math.floor(age / (it.cycle * 1000)) % it.frames;
+    } else if (it.frames > 1) {
       const frame = Math.floor((time * it.fps10 * 0.1 + (it.phase * it.cycle) / 256) % it.cycle);
       if (frame >= it.frames) return;
       entry += frame;

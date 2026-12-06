@@ -11,6 +11,7 @@ import { hash2, type Stream } from '../core/rng';
 import { BUILDINGS, type BuildingDef, produces } from '../data/buildings';
 import { ROAD_BONUS } from '../data/covers';
 import { ECONOMY } from '../data/economy';
+import { type RankDef, rankDef } from '../data/ranks';
 import { UPGRADES, type UpgradeDef, upgradeDef } from '../data/upgrades';
 import { PointGrid } from './auras';
 import { Modifiers } from './modifiers';
@@ -18,6 +19,7 @@ import { Scheduler, type Timer } from './scheduler';
 import type { World, WorldListener } from './world/world';
 
 const N = BUILDINGS.length;
+const BUILDING_INDEX = new Map(BUILDINGS.map((d, i) => [d.id, i]));
 const TPS = ECONOMY.ticksPerSecond;
 const MS_PER_TICK = 1000 / TPS;
 /** Tiles around a footprint whose decorations count for its Beauty. */
@@ -74,7 +76,17 @@ export type EconomyEvent =
   | { readonly kind: 'pop' | 'burst'; readonly entity: number; readonly coins: Decimal }
   | { readonly kind: 'harvest'; readonly entity: number; readonly food: Decimal }
   | { readonly kind: 'milestone'; readonly def: number; readonly count: number }
-  | { readonly kind: 'upgrade'; readonly upgrade: string };
+  | { readonly kind: 'upgrade'; readonly upgrade: string }
+  | { readonly kind: 'rank'; readonly rank: number };
+
+/** How far a city is from its next rank. */
+export interface RankGoal {
+  readonly rank: number;
+  readonly def: RankDef;
+  readonly population: number;
+  readonly needs: readonly { readonly building: string; readonly count: number; readonly have: number }[];
+  readonly ready: boolean;
+}
 
 /** What a city earned while nobody was at it. */
 export interface AwayEarnings {
@@ -337,13 +349,14 @@ export class Economy implements WorldListener {
   /**
    * When a field without a planting time was sown. One just put up is sown now. One that was there already (put
    * back by undo, read from a save of before fields grew, built by a test scene) gets a time of its own within its
-   * cycle, so the fields of a town do not all ripen together.
+   * cycle, so the fields of a town do not all ripen together. Planting times are whole milliseconds, like the clock
+   * the GPU counts growth with, so that the stage drawn is the stage the economy sees, even at a stage's edge.
    */
   private sown(id: number, grow: { frames: number; stageSeconds: number }): number {
     const e = this.world.entities;
-    const now = this.world.now;
+    const now = Math.floor(this.world.now);
     if (Number.isFinite(e.born[id] as number)) return now;
-    return now - hash2(e.x[id] as number, e.y[id] as number, 51) * grow.frames * grow.stageSeconds * 1000;
+    return now - Math.floor(hash2(e.x[id] as number, e.y[id] as number, 51) * grow.frames * grow.stageSeconds * 1000);
   }
 
   /** The tile a building's residents or Beauty count on: the middle of its footprint. */
@@ -484,6 +497,23 @@ export class Economy implements WorldListener {
 
   // ── rank and upgrades ────────────────────────────────────────────────────────────────────
 
+  /** The next City Rank and how far the city is from it, or null at the top. */
+  nextRank(): RankGoal | null {
+    const def = rankDef(this.rank + 1);
+    if (!def) return null;
+    const needs = def.needs.map((n) => ({ ...n, have: this.count[BUILDING_INDEX.get(n.building) ?? -1] ?? 0 }));
+    const ready = this.population >= def.population && needs.every((n) => n.have >= n.count);
+    return { rank: this.rank + 1, def, population: this.population, needs, ready };
+  }
+
+  /** Rise to the next rank, if the city has everything it needs. True if it did. */
+  claimRank(): boolean {
+    if (!this.nextRank()?.ready) return false;
+    this.setRank(this.rank + 1);
+    this.events.push({ kind: 'rank', rank: this.rank });
+    return true;
+  }
+
   setRank(rank: number): void {
     this.rank = rank;
     this.mods.set('rank', rank > 1 ? [{ stat: 'output', op: 'mul', value: ECONOMY.rankFactor ** (rank - 1) }] : []);
@@ -501,7 +531,7 @@ export class Economy implements WorldListener {
     for (const u of UPGRADES) {
       if (this.upgrades.has(u.id)) continue;
       if (u.tier > 1 && !this.upgrades.has(`${u.building}.${u.tier - 1}`)) continue;
-      const d = BUILDINGS.findIndex((b) => b.id === u.building);
+      const d = BUILDING_INDEX.get(u.building) ?? -1;
       if (d < 0 || (this.count[d] as number) < u.own) continue;
       out.push(u);
     }
@@ -637,7 +667,7 @@ export class Economy implements WorldListener {
     if (!this.stage(id).ripe) return null;
     const food = this.harvestOf(id).times(ECONOMY.handHarvest - 1);
     this.food = this.food.plus(food);
-    this.world.entities.planted[id] = this.world.now;
+    this.world.entities.planted[id] = Math.floor(this.world.now);
     this.world.redraw(id);
     this.events.push({ kind: 'harvest', entity: id, food });
     return food;
