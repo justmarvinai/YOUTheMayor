@@ -7,6 +7,11 @@ export interface Opened {
   requests: [type: string, url: string][];
 }
 
+/** Open the art page (the sprite sheets and interface kit of milestone M1). */
+export function openArt(page: Page, query = ''): Promise<Opened> {
+  return openGame(page, `?view=art${query ? `&${query.replace(/^\?/, '')}` : ''}`);
+}
+
 /** Open the page and wait until the art is drawn and the first frame is on screen. */
 export async function openGame(page: Page, query = ''): Promise<Opened> {
   const errors: string[] = [];

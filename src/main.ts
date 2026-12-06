@@ -1,7 +1,7 @@
-// Boot sequence. For now: draw every sprite, hand the interface art to CSS, and show the development page.
+// Boot sequence: draw every sprite, hand the interface art to CSS, then show the world.
+// `?view=art` shows the art page of milestone M1 instead (sprite sheets and the interface kit).
 import './ui/style.css';
 import { buildArt } from './art/registry';
-import { mountDevPage } from './ui/devpage';
 import { applyTheme } from './ui/theme';
 
 async function boot(): Promise<void> {
@@ -14,9 +14,17 @@ async function boot(): Promise<void> {
     document.fonts.load('18.667px "Jersey 10"'),
     new Promise((resolve) => setTimeout(resolve, 1500)),
   ]);
-  mountDevPage(document.getElementById('app') as HTMLElement, art, { artMs });
-  // Lets screenshot tools and tests know the first frame is on screen.
-  document.documentElement.dataset.ready = '1';
+  const app = document.getElementById('app') as HTMLElement;
+  if (new URLSearchParams(location.search).get('view') === 'art') {
+    const { mountDevPage } = await import('./ui/devpage');
+    mountDevPage(app, art, { artMs });
+    // Lets screenshot tools and tests know the first frame is on screen.
+    document.documentElement.dataset.ready = '1';
+  } else {
+    // The world page sets the ready flag itself, once its first view is complete.
+    const { mountWorldPage } = await import('./ui/worldpage');
+    mountWorldPage(app, art);
+  }
 }
 
 void boot();

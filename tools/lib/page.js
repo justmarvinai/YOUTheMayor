@@ -30,7 +30,7 @@ export async function openPage(target, viewport = {}) {
     });
     await page.goto(`http://127.0.0.1:${address.port}/${target.replace(/^\.?\//, '')}`);
     // Every tool page sets this flag once its art is drawn.
-    await page.waitForFunction(() => document.documentElement.dataset.ready === '1', undefined, { timeout: 15000 });
+    await page.waitForFunction(() => document.documentElement.dataset.ready === '1', undefined, { timeout: 120000 });
     return { page, errors, close };
   } catch (e) {
     await close();

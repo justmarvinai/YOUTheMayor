@@ -191,6 +191,7 @@ export function mountDevPage(root: HTMLElement, art: Art, info: { artMs: number 
             el('h1', {}, t('app.title')),
             el('p', { class: 'accent' }, `${t('dev.build', { version: __APP_VERSION__ })}  ·  ${t('dev.milestone')}`),
             el('p', {}, t('dev.intro')),
+            el('p', {}, el('a', { class: 'hud-link', href: './' }, t('dev.world'))),
           ),
           el(
             'p',

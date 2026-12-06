@@ -3,7 +3,7 @@
 // compares the finished sheet, through the real canvas path.
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { openGame } from './helpers';
+import { openArt } from './helpers';
 
 const REFERENCE_JS = new URL('../../docs/art/art-reference.js', import.meta.url);
 const REFERENCE_PNG = new URL('../../docs/art/reference-sheet.png', import.meta.url);
@@ -18,7 +18,7 @@ function referenceArtCode(): string {
 
 for (const zoom of [2, 3]) {
   test(`the prototype's own code paints the same sheet at ${zoom}x`, async ({ page }) => {
-    const { errors } = await openGame(page, `?zoom=${zoom}`);
+    const { errors } = await openArt(page, `?zoom=${zoom}`);
     // Run the untouched reference next to the game. Its top-level names become page globals; the game's own
     // code is in modules and cannot collide with them. The last line hands over the two functions needed here.
     await page.addScriptTag({ content: `${referenceArtCode()}\n;window.mmReference = { buildArt, spriteSheet };` });
@@ -44,7 +44,7 @@ for (const zoom of [2, 3]) {
 
 test('the sheet is identical to docs/art/reference-sheet.png', async ({ page }) => {
   // The stored image is the prototype's sheet at 4x (1680 x 2084) on a slightly larger grass-coloured page.
-  await openGame(page, '?zoom=4');
+  await openArt(page, '?zoom=4');
   const png = readFileSync(REFERENCE_PNG).toString('base64');
   const result = await page.evaluate(async (b64) => {
     const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${b64}`)).blob());

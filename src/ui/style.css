@@ -330,3 +330,63 @@ canvas,
 .icons canvas {
   display: block;
 }
+
+/* ── The world view: a canvas that fills the window, with panels laid over it ── */
+.world {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+.world-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+
+.world-canvas.is-tool {
+  cursor: crosshair;
+}
+
+.world-message {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+}
+
+.hud {
+  position: absolute;
+  left: 8px;
+}
+
+.hud-debug {
+  top: 8px;
+  min-width: 300px;
+  white-space: pre;
+  pointer-events: none;
+}
+
+.hud-controls {
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hud-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.hud-label {
+  min-width: 76px;
+}
+
+.hud-link {
+  color: var(--info);
+}

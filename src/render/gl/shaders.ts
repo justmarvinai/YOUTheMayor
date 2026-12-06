@@ -1,0 +1,168 @@
+// The shader programs. All positions are whole numbers of scene texels and all texture reads are texelFetch,
+// so a sprite pixel lands on exactly one texel and nothing is ever filtered.
+
+const HEAD = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2DArray;
+precision highp isampler2D;
+`;
+
+/**
+ * Sprites, one instance each. The vertex shader looks the sprite up in the table texture (rectangle in the atlas
+ * and offset from the anchor, per zoom level), picks the animation frame, plays the placement pop-in and turns
+ * the sort key into a depth value, so the GPU does the back-to-front sorting.
+ */
+export const SPRITE_VS = `${HEAD}
+layout(location = 0) in ivec2 a_pos;   // anchor in art pixels, relative to the region
+layout(location = 1) in ivec2 a_sort;  // sort line in art pixels relative to the region; tie-break
+layout(location = 2) in uvec2 a_spr;   // atlas entry; flags (1 light variant, 2 detail, 4 pop-in, high byte strength)
+layout(location = 3) in uvec4 a_anim;  // frames, cycle length, frames per second times ten, phase
+layout(location = 4) in uint a_birth;  // world time of placement in milliseconds
+uniform isampler2D u_table;
+uniform ivec2 u_offset;    // region origin minus view origin, in scene texels
+uniform int u_sortBase;    // region origin minus view top plus a margin, in art pixels
+uniform int u_shift;       // log2 of art pixels per texel
+uniform int u_level;
+uniform vec2 u_view;       // scene size in texels
+uniform float u_time;      // seconds
+uniform uint u_now;        // milliseconds
+uniform int u_detail;      // 0 hides instances flagged as detail
+out vec2 v_uv;
+flat out vec4 v_rect;
+flat out vec2 v_extra;     // light variant, strength
+const vec4 HIDDEN = vec4(2.0, 2.0, 2.0, 1.0);
+void main() {
+  uint flags = a_spr.y;
+  int entry = int(a_spr.x);
+  if ((flags & 2u) != 0u && u_detail == 0) { gl_Position = HIDDEN; return; }
+  if (a_anim.x > 1u) {
+    float cycle = float(a_anim.y);
+    int frame = int(mod(u_time * float(a_anim.z) * 0.1 + float(a_anim.w) * cycle / 256.0, cycle));
+    if (frame >= int(a_anim.x)) { gl_Position = HIDDEN; return; }
+    entry += frame;
+  }
+  ivec4 rect = texelFetch(u_table, ivec2(entry, u_level * 2), 0);
+  ivec2 off = texelFetch(u_table, ivec2(entry, u_level * 2 + 1), 0).xy;
+  ivec2 size = rect.zw;
+  ivec2 p = (a_pos >> u_shift) + off + u_offset;
+  ivec2 q = size;
+  if ((flags & 4u) != 0u) {
+    uint age = u_now - a_birth;
+    if (age < 400u) {
+      // Ease-out-back from 55% height and 112% width, standing on its bottom edge.
+      float k = float(age) / 400.0 - 1.0;
+      float e = 1.0 + 2.70158 * k * k * k + 1.70158 * k * k;
+      q = ivec2(floor(vec2(size) * vec2(1.12 - 0.12 * e, 0.55 + 0.45 * e) + 0.5));
+      p += ivec2((size.x - q.x) >> 1, size.y - q.y);
+    }
+  }
+  ivec2 corner = ivec2(gl_VertexID & 1, gl_VertexID >> 1);
+  v_uv = vec2(rect.xy + corner * size);
+  v_rect = vec4(rect.xy, rect.xy + size - 1);
+  v_extra = vec2(float(flags & 1u), float(flags >> 8u) / 255.0);
+  // 14 bits of sort line, 9 bits of tie-break: 23 bits, which a 24-bit depth buffer keeps apart exactly.
+  int idx = clamp((a_sort.x + u_sortBase) * 512 + a_sort.y, 0, 8388607);
+  gl_Position = vec4(vec2(p + corner * q) / u_view * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 1.0 - float(idx + 1) / 4194304.0, 1.0);
+}`;
+
+export const SPRITE_FS = `${HEAD}
+uniform sampler2D u_atlas;
+uniform sampler2DArray u_night;
+uniform int u_mode;     // 0 sprite, 1 flat colour through the sprite's shape, 2 night lights, 3 glow
+uniform vec4 u_color;
+in vec2 v_uv;
+flat in vec4 v_rect;
+flat in vec2 v_extra;
+out vec4 o;
+void main() {
+  ivec2 t = ivec2(clamp(floor(v_uv), v_rect.xy, v_rect.zw));
+  if (u_mode == 2) {
+    vec4 c = texelFetch(u_night, ivec3(t, int(v_extra.x)), 0);
+    if (c.a < 0.5) discard;
+    o = vec4(c.rgb, u_color.a);
+    return;
+  }
+  vec4 c = texelFetch(u_atlas, t, 0);
+  if (u_mode == 3) { o = vec4(c.rgb * (c.a * v_extra.y * u_color.a), 0.0); return; }
+  if (c.a < 0.5) discard;
+  if (u_mode == 1) { o = vec4(u_color.rgb, u_color.a * (v_extra.y > 0.0 ? v_extra.y : 1.0)); return; }
+  o = vec4(c.rgb, u_color.a);
+}`;
+
+/** Square pictures from an array texture: ground chunks and the far-zoom pictures of regions. */
+export const TILE_VS = `${HEAD}
+layout(location = 0) in ivec4 a_tile;  // x, y in scene texels; layer
+uniform int u_size;
+uniform vec2 u_view;
+out vec2 v_uv;
+flat out int v_layer;
+void main() {
+  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  v_uv = corner * float(u_size);
+  v_layer = a_tile.z;
+  gl_Position = vec4((vec2(a_tile.xy) + v_uv) / u_view * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
+}`;
+
+export const TILE_FS = `${HEAD}
+uniform sampler2DArray u_tiles;
+uniform int u_size;
+uniform int u_mode;    // 0 as stored, 1 far-zoom day picture (alpha 0 marks shadow), 2 far-zoom night picture
+uniform vec4 u_color;  // mode 1: shadow colour and strength; mode 2: strength in alpha
+in vec2 v_uv;
+flat in int v_layer;
+out vec4 o;
+void main() {
+  ivec2 t = ivec2(v_uv);
+  // Far-zoom pictures were rendered into, so their first row is the bottom one.
+  if (u_mode != 0) t.y = u_size - 1 - t.y;
+  vec4 c = texelFetch(u_tiles, ivec3(t, v_layer), 0);
+  if (u_mode == 1) c.rgb = mix(c.rgb, u_color.rgb, u_color.a * (1.0 - c.a));
+  if (u_mode == 2) { o = c * u_color.a; return; }
+  o = vec4(c.rgb, 1.0);
+}`;
+
+/** One colour over the whole target: the shadow layer, the day and night grade. */
+export const FILL_VS = `${HEAD}
+void main() {
+  gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0);
+}`;
+
+export const FILL_FS = `${HEAD}
+uniform vec4 u_color;
+out vec4 o;
+void main() { o = u_color; }`;
+
+/**
+ * Traffic seen from far away: dots that run along a straight piece of road and start again at its beginning.
+ * An instance is one dot; the whole movement happens here, so a million of them cost the CPU nothing.
+ */
+export const DOT_VS = `${HEAD}
+layout(location = 0) in ivec2 a_pos;   // start of the run in art pixels, relative to the region
+layout(location = 1) in ivec2 a_sort;  // length of the run in art pixels; direction 0 east, 1 west, 2 south, 3 north
+layout(location = 3) in uvec4 a_anim;  // speed in art pixels per second, phase, colour
+uniform ivec2 u_offset;
+uniform int u_shift;
+uniform vec2 u_view;
+uniform float u_time;
+uniform float u_dot;       // size of a dot in texels
+uniform vec3 u_palette[8];
+uniform int u_lights;      // 1 at night: every dot is a headlight
+flat out vec3 v_color;
+void main() {
+  float len = float(a_sort.x);
+  float along = mod(u_time * float(a_anim.x) + float(a_anim.y) / 256.0 * len, len);
+  int dir = a_sort.y;
+  if (dir == 1 || dir == 3) along = len - along;
+  ivec2 w = a_pos + (dir < 2 ? ivec2(int(along), 0) : ivec2(0, int(along)));
+  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  vec2 p = vec2((w >> u_shift) + u_offset) + corner * u_dot;
+  v_color = u_lights == 1 ? u_palette[7] : u_palette[int(a_anim.z) % 7];
+  gl_Position = vec4(p / u_view * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
+}`;
+
+export const DOT_FS = `${HEAD}
+uniform float u_alpha;
+flat in vec3 v_color;
+out vec4 o;
+void main() { o = vec4(v_color * u_alpha, u_alpha); }`;

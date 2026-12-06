@@ -1,4 +1,4 @@
-// Runs the art reference (docs/art/art-reference.js, parts 1 to 4) as it is, outside a browser, so tests can
+// Runs the art reference (docs/art/art-reference.js, parts 1 to 5) as it is, outside a browser, so tests can
 // compare the TypeScript port with it. The reference only uses the DOM to copy finished pixels into canvases,
 // so a small stand-in canvas that keeps those pixels is enough.
 import { readFileSync } from 'node:fs';
@@ -100,6 +100,14 @@ export interface Reference {
   button9(R: readonly string[], pressed?: boolean): RefPix;
   barSegment(R: readonly string[]): RefPix;
   Pix: RefPixClass;
+  /** Part 5: the prototype's terrain. */
+  heightAt(tx: number, ty: number): number;
+  forestAt(tx: number, ty: number): number;
+  genTerrain(): void;
+  /** Tile classes and natural objects of the 128×128 map, filled by genTerrain(). */
+  terr: Uint8Array;
+  tree: Uint8Array;
+  renderChunk(cx: number, cy: number): FakeCanvas;
 }
 
 const EXPORTS = [
@@ -118,6 +126,12 @@ const EXPORTS = [
   'button9',
   'barSegment',
   'Pix',
+  'heightAt',
+  'forestAt',
+  'genTerrain',
+  'terr',
+  'tree',
+  'renderChunk',
 ];
 
 let cached: Reference | undefined;
@@ -127,12 +141,12 @@ export function loadReference(): Reference {
   if (cached) return cached;
   const file = new URL('../../docs/art/art-reference.js', import.meta.url);
   const text = readFileSync(file, 'utf8');
-  // Parts 5 and 6 (terrain and renderer) need the prototype's game state, so stop before them.
-  const cut = text.indexOf('Part 5: terrain', text.indexOf("'use strict'"));
-  if (cut < 0) throw new Error('Could not find the start of part 5 in the art reference');
-  const parts1to4 = text.slice(0, text.lastIndexOf('\n', cut));
+  // Part 6 (the renderer) needs the prototype's page and game state, so stop before it.
+  const cut = text.indexOf('Part 6: renderer', text.indexOf("'use strict'"));
+  if (cut < 0) throw new Error('Could not find the start of part 6 in the art reference');
+  const parts1to5 = text.slice(0, text.lastIndexOf('\n', cut));
   const document = { createElement: (): FakeCanvas => new FakeCanvas() };
-  const run = new Function('document', `${parts1to4}\n;return { ${EXPORTS.join(', ')} };`) as (
+  const run = new Function('document', `${parts1to5}\n;return { ${EXPORTS.join(', ')} };`) as (
     doc: typeof document,
   ) => Reference;
   const ref = run(document);

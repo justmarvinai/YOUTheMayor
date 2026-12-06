@@ -9,6 +9,7 @@ export interface Props {
   title?: string;
   disabled?: boolean;
   type?: string;
+  href?: string;
   onclick?: (e: MouseEvent) => void;
 }
 
@@ -23,6 +24,7 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   if (props.style) node.setAttribute('style', props.style);
   if (props.title) node.title = props.title;
   if (props.type) node.setAttribute('type', props.type);
+  if (props.href) node.setAttribute('href', props.href);
   if (props.disabled) node.setAttribute('disabled', '');
   if (props.onclick) (node as HTMLElement).addEventListener('click', props.onclick);
   for (const child of children) if (child) node.append(child);

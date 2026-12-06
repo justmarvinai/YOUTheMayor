@@ -1,10 +1,10 @@
 // The development page in a real browser, against the production build.
 import { expect, test } from '@playwright/test';
 import { t } from '../../src/data/strings';
-import { canvasPixels, openGame } from './helpers';
+import { canvasPixels, openArt } from './helpers';
 
 test('boots without errors and makes no outside requests', async ({ page, baseURL }) => {
-  const { errors, requests } = await openGame(page);
+  const { errors, requests } = await openArt(page);
   expect(errors).toEqual([]);
   await expect(page.locator('h1')).toHaveText(t('app.title'));
   await expect(page.locator('#stats')).toContainText(/\d+ sprites/);
@@ -15,7 +15,7 @@ test('boots without errors and makes no outside requests', async ({ page, baseUR
 });
 
 test('all art is drawn in code: no image files are requested', async ({ page }) => {
-  const { requests } = await openGame(page);
+  const { requests } = await openArt(page);
   const imageFiles = requests.filter(([type, url]) => type === 'image' && !url.startsWith('data:'));
   expect(imageFiles).toEqual([]);
   expect(await page.locator('img, svg').count()).toBe(0);
@@ -26,7 +26,7 @@ test('all art is drawn in code: no image files are requested', async ({ page }) 
 });
 
 test('the pixel font is self-hosted and loaded', async ({ page, baseURL }) => {
-  const { requests } = await openGame(page);
+  const { requests } = await openArt(page);
   const fonts = requests.filter(([type]) => type === 'font').map(([, url]) => url);
   expect(fonts.length).toBeGreaterThan(0);
   for (const url of fonts) expect(url.startsWith(baseURL as string)).toBe(true);
@@ -36,7 +36,7 @@ test('the pixel font is self-hosted and loaded', async ({ page, baseURL }) => {
 });
 
 test('zoom buttons redraw the sheets at whole multiples', async ({ page }) => {
-  await openGame(page);
+  await openArt(page);
   const sheet = page.locator('#sheet-reference');
   await expect(sheet).toHaveJSProperty('width', 420 * 2);
   await page
@@ -54,7 +54,7 @@ test('zoom buttons redraw the sheets at whole multiples', async ({ page }) => {
 });
 
 test('night lights the windows, and pointing at a sprite names it', async ({ page }) => {
-  await openGame(page);
+  await openArt(page);
   const day = await canvasPixels(page, '#sheet-registry');
   await page.getByRole('button', { name: t('dev.night') }).click();
   await expect(page.locator('.sheet.is-night')).toHaveCount(1);
@@ -80,7 +80,7 @@ test('night lights the windows, and pointing at a sprite names it', async ({ pag
 });
 
 test('buttons show their pressed art while held', async ({ page }) => {
-  await openGame(page);
+  await openArt(page);
   const button = page.getByRole('button', { name: t('kit.button.primary') });
   const source = (): Promise<string> => button.evaluate((n) => getComputedStyle(n).borderImageSource);
   const up = await source();
