@@ -5,9 +5,8 @@ import { GRASS, natureAt, SAND, T_SAND, T_SHORE, type Terrain, WATER } from './t
 
 export const CHUNK_AREA = CHUNK_TILES * CHUNK_TILES;
 
-/** Ground cover: what the player has laid on a tile. */
-export const COVER_NONE = 0;
-export const COVER_ROAD = 1;
+/** Ground cover is what the player has laid on a tile: a code from src/data/covers.ts, or 0 for none. */
+export { COVER_NONE } from '../../data/covers';
 
 export interface Chunk {
   readonly cx: number;
@@ -16,7 +15,7 @@ export interface Chunk {
   readonly terr: Uint8Array;
   /** Natural object per tile: a NATURE_ code, 0 for none. */
   readonly nature: Uint8Array;
-  /** Ground cover per tile: a COVER_ code. */
+  /** Ground cover per tile: a cover code (src/data/covers.ts), 0 for none. */
   readonly cover: Uint8Array;
   /** The entity standing on the tile, as its id plus one, or 0. */
   readonly occ: Int32Array;

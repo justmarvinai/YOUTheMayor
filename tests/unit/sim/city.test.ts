@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { mulberry32, Stream } from '../../../src/core/rng';
 import { BUILDINGS, buildingIndex } from '../../../src/data/buildings';
+import { coverCode } from '../../../src/data/covers';
 import { LAND } from '../../../src/data/land';
 import { en } from '../../../src/data/strings/en';
 import { City, cityName, foundCity } from '../../../src/sim/city';
 import { Land, plotOf, plotStart } from '../../../src/sim/land';
-import { COVER_ROAD } from '../../../src/sim/world/chunk';
 import { EntityTable } from '../../../src/sim/world/entities';
 import { mainland, NATURE_ROCK, WATER } from '../../../src/sim/world/terrain';
 import { World } from '../../../src/sim/world/world';
@@ -98,7 +98,7 @@ describe('edits to the ground', () => {
   it('are noted per chunk, and a world rebuilt from the noted chunks has the same ground', () => {
     const a = new World(mainland(4242));
     expect(a.editedCount).toBe(0);
-    for (let x = -3; x < 20; x++) a.setCover(x, 5, COVER_ROAD);
+    for (let x = -3; x < 20; x++) a.setCover(x, 5, coverCode('road.asphalt'));
     a.setNature(2, 30, NATURE_ROCK);
     // Find a tree and build on it: the tree goes, and that is an edit too.
     let tree: [number, number] | undefined;

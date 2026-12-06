@@ -9,7 +9,8 @@
 import { cell, mod, packXY } from '../../core/grid';
 import { CHUNK_TILES, REGION_TILES } from '../../core/units';
 import { BUILDINGS, type BuildingDef } from '../../data/buildings';
-import { type Chunk, type ChunkTiles, COVER_NONE, COVER_ROAD, generateTiles, makeChunk } from './chunk';
+import { COVER_NONE, coverJoins } from '../../data/covers';
+import { type Chunk, type ChunkTiles, generateTiles, makeChunk } from './chunk';
 import { COND_NORMAL, EntityTable } from './entities';
 import { NATURE_NONE, type Terrain, WATER } from './terrain';
 
@@ -75,7 +76,7 @@ export class World {
     this.edited.add(packXY(cx, cy));
     const x = cx * CHUNK_TILES;
     const y = cy * CHUNK_TILES;
-    // Road pieces at the border depend on this chunk, and they may lie in the neighbouring regions.
+    // Auto-tiles at the border depend on this chunk, and they may lie in the neighbouring regions.
     for (const [tx, ty] of [
       [x, y],
       [x - 1, y],
@@ -123,13 +124,14 @@ export class World {
     return (this.at(tx, ty).occ[mod(ty, CHUNK_TILES) * CHUNK_TILES + mod(tx, CHUNK_TILES)] as number) - 1;
   }
 
-  /** Which sides of a road tile continue as road: N=1, E=2, S=4, W=8. */
-  roadMask(tx: number, ty: number): number {
+  /** The sides on which a tile's cover runs into its neighbours' (N=1, E=2, S=4, W=8): its auto-tile. */
+  coverMask(tx: number, ty: number): number {
+    const c = this.cover(tx, ty);
     return (
-      (this.cover(tx, ty - 1) === COVER_ROAD ? 1 : 0) |
-      (this.cover(tx + 1, ty) === COVER_ROAD ? 2 : 0) |
-      (this.cover(tx, ty + 1) === COVER_ROAD ? 4 : 0) |
-      (this.cover(tx - 1, ty) === COVER_ROAD ? 8 : 0)
+      (coverJoins(c, this.cover(tx, ty - 1)) ? 1 : 0) |
+      (coverJoins(c, this.cover(tx + 1, ty)) ? 2 : 0) |
+      (coverJoins(c, this.cover(tx, ty + 1)) ? 4 : 0) |
+      (coverJoins(c, this.cover(tx - 1, ty)) ? 8 : 0)
     );
   }
 
@@ -143,7 +145,7 @@ export class World {
     this.touch(tx, ty);
   }
 
-  /** True if a road may be laid here: dry, free ground. */
+  /** True if a road or path may be laid here: dry, free ground. */
   canPave(tx: number, ty: number): boolean {
     return this.terr(tx, ty) !== WATER && this.occupant(tx, ty) < 0;
   }
@@ -157,7 +159,7 @@ export class World {
     c.cover[k] = cover;
     if (cover !== COVER_NONE) c.nature[k] = NATURE_NONE;
     this.edited.add(packXY(c.cx, c.cy));
-    // The four neighbours change their road piece too, and they may lie in another region.
+    // The four neighbours change their auto-tile too, and they may lie in another region.
     this.touch(tx, ty);
     this.touch(tx - 1, ty);
     this.touch(tx + 1, ty);

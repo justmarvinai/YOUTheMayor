@@ -4,7 +4,7 @@
 
 import { mulberry32 } from '../../core/rng';
 import { BUILDINGS, type BuildingDef, buildingIndex } from '../../data/buildings';
-import { COVER_ROAD } from './chunk';
+import { coverCode } from '../../data/covers';
 import type { World } from './world';
 
 // A city block: 12×8 tiles of lots with a street on every side.
@@ -95,6 +95,7 @@ function pick(p: Picker, r: number): number {
 export function* stressCity(world: World, target: number, seed = 1): Generator<number, number> {
   const rand = mulberry32(seed);
   const hall = buildingIndex('civic.town-hall');
+  const road = coverCode('road.asphalt');
   const cottage = buildingIndex('home.cottage');
   // Radius of the town in blocks, if all of it were dry land.
   const radius = Math.sqrt(target / PER_BLOCK / Math.PI);
@@ -120,12 +121,12 @@ export function* stressCity(world: World, target: number, seed = 1): Generator<n
         const x0 = bx * PITCH_X;
         const y0 = by * PITCH_Y;
         for (let i = 0; i <= PITCH_X; i++) {
-          world.setCover(x0 + i, y0, COVER_ROAD);
-          world.setCover(x0 + i, y0 + PITCH_Y, COVER_ROAD);
+          world.setCover(x0 + i, y0, road);
+          world.setCover(x0 + i, y0 + PITCH_Y, road);
         }
         for (let j = 1; j < PITCH_Y; j++) {
-          world.setCover(x0, y0 + j, COVER_ROAD);
-          world.setCover(x0 + PITCH_X, y0 + j, COVER_ROAD);
+          world.setCover(x0, y0 + j, road);
+          world.setCover(x0 + PITCH_X, y0 + j, road);
         }
         if (bx === 0 && by === 0) {
           // The town hall, with an open square in front of it.

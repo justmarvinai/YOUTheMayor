@@ -1,5 +1,6 @@
 // The sprite registry: every finished sprite, built once at boot and addressed two ways.
-//   SPR       the structured set from the art reference (SPR.house[level][variant], SPR.trees[i], SPR.road[mask])
+//   SPR       the structured set from the art reference (SPR.house[level][variant], SPR.trees[i], SPR.road[mask]),
+//             followed by the game's own new art (SPR.path[mask])
 //   sprites   the same records by stable string id ('home.cottage.v2'), which is what content data refers to
 // The order and arguments of the build are ported unchanged from buildArt() in docs/art/art-reference.js, part 4.
 import { lit } from './night';
@@ -13,6 +14,7 @@ import { bubble, ICON_MAPS, type IconName, icon } from './sprites/icons';
 import { CROPS, farm, workshop } from './sprites/industry';
 import { MINI_KINDS, type MiniKind, mini } from './sprites/minis';
 import { bush, rock, treePine, treeRound } from './sprites/nature';
+import { gravelPath } from './sprites/paths';
 import { citizen } from './sprites/people';
 import { rotor, turbineBase } from './sprites/power';
 import { lampPost, roadTile } from './sprites/roads';
@@ -68,6 +70,9 @@ export interface SpriteSet {
   glow: Record<GlowName, Glow>;
   mini: Record<MiniKind, Sprite>;
   ui: UiArt;
+  // New art, not in the reference.
+  /** 16 gravel path auto-tiles, indexed like the roads. */
+  path: Sprite[];
 }
 
 export interface Art {
@@ -196,6 +201,7 @@ function buildSprites(): SpriteSet {
       }),
       bar: record(['gold', 'teal', 'blue', 'red'] as const, (k) => spr(barSegment(PAL[k]))),
     },
+    path: Array.from({ length: 16 }, (_, m) => gravelPath(m)),
   };
 }
 
@@ -235,6 +241,7 @@ function indexSprites(S: SpriteSet): { sprites: Map<string, Sprite>; glows: Map<
   each('nature.bush.v', S.bush);
   add('nature.rock', S.rock);
   each('road.asphalt.m', S.road, 2);
+  each('path.gravel.m', S.path, 2);
   add('decor.lamp-post', S.lamp);
 
   S.people.forEach((frames, i) => {

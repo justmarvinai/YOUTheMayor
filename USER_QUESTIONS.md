@@ -2,7 +2,7 @@
 
 ## Status
 
-**No question is open.**
+**One question is open: 60, the look of the gravel path.** Work on M3 goes on with the recommended default (★) until you answer.
 
 - 2026-12-06: you answered questions 2, 3, 4 and 5 and accepted the recommended default (★) for everything else.
 - 2026-12-06: you accepted the defaults for all six follow-up questions (5a and 53 to 57) and gave permission to start coding milestone M1.
@@ -21,6 +21,16 @@ New questions that come up during development are added at the top of this file,
 ---
 
 # Part 0. Questions from development
+
+### 60. The gravel path (art, milestone M3)
+Milestone M3 lets you paint roads and paths, so the game needed its first path. The content list has a Gravel Path (rank 2, people only), so that is the one I drew: a new sprite family, not a change to your reference art. The sheet is `docs/art/review/m3-gravel-path.png`: the 16 auto-tiles at 8× by day and night, and a little square with a fountain, cottages and a lane to the road at zoom 1, 3 and 5.
+
+How it is made: 8 pixels wide inside the 16 pixel tile, so grass shows on both sides. It looks worn into the ground: the edge under the grass on the north and west is in shade, the far edge catches the light. Light and dark grains, and now and then a small grey stone. Only existing ramps (lime for the gravel, stone for the pebbles), so no new ramp. A path runs right up to a road, and the road keeps its pavement on that side. Paths get no street lamps and no cars.
+
+- ★ **A.** Keep it.
+- **B.** Make it wider: 10 pixels, as wide as the asphalt of a road.
+- **C.** Change the colour: warmer and more yellow (closer to sand) or cooler and greyer (closer to the pavement).
+- **D.** Something else (tell me what you see).
 
 ### 59. The far-zoom look (decision gate of milestone M2)
 When you zoom out past 1×, the game shows small versions of every sprite: half size at 1/2, then quarter, eighth and sixteenth. They are generated from the full-size art, in the same palette, with hard pixels. The one open choice is what happens to the dark outline. The renders are in `docs/art/review/`: `m2-far-zoom-true-size.png` (as the game shows it), `m2-far-zoom-enlarged.png` (the same, enlarged 3×) and `m2-far-zoom-night.png`. In the running game the "Far look" buttons switch between the two.

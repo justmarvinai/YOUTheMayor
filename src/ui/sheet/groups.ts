@@ -49,6 +49,7 @@ const FAMILIES = [
   'power',
   'nature',
   'road',
+  'path',
   'decor',
   'people',
   'vehicle',

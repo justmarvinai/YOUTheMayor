@@ -151,7 +151,8 @@ describe('world atlas', () => {
   it('gives the renderer an entry for everything it draws', () => {
     const atlas = buildAtlas(inputs);
     const map = buildSpriteMap(art, atlas);
-    expect(map.road).toHaveLength(16);
+    expect(map.cover[0]).toBeUndefined();
+    for (const tiles of map.cover.slice(1)) expect(tiles).toHaveLength(16);
     expect(map.nature.slice(1).every((n) => n !== undefined)).toBe(true);
     for (const looks of map.buildings) for (const look of looks) expect(look.sprite).toBeGreaterThanOrEqual(0);
     // The town hall carries a flag, the turbine a rotor.

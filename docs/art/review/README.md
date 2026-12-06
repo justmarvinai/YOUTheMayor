@@ -2,6 +2,14 @@
 
 One set of sheets per batch of art, for the owner to look at. Sprites are shown enlarged on the grass colour, the way they are judged while drawing. Newest batch first.
 
+## M3: the gravel path (2026-12-06)
+
+The first new sprites of the game: 16 auto-tiles of a gravel path (question 60).
+
+| Sheet | Shows |
+|---|---|
+| `m3-gravel-path.png` | The 16 tiles at 8× by day and by night, next to three road pieces, and a small square with paths at zoom 3 (day and night), 1 and 5 |
+
 ## M2: the world view and the far-zoom looks (2026-12-06)
 
 No sprite was drawn or changed in this milestone. These sheets show the new renderer, and the small sprites that are generated for far zoom. The town is the test city: random buildings on a street grid, denser towards the middle. The owner chose look A, "bold" (question 59); the game has only that look now, and `npm run review:world` renders only it (into `shots/review/`, so these sheets stay as they were shown).

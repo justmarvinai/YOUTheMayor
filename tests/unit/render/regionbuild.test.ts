@@ -3,14 +3,16 @@ import { atlasRect, buildAtlas } from '../../../src/art/atlas';
 import { buildArt } from '../../../src/art/registry';
 import { REGION_TILES, TS } from '../../../src/core/units';
 import { BUILDINGS, buildingIndex } from '../../../src/data/buildings';
+import { coverCode } from '../../../src/data/covers';
 import { FLAG_DETAIL, FLAG_POP, INSTANCE_BYTES, InstanceList } from '../../../src/render/instances';
 import { buildRegion, REACH, REACH_UP, type RegionLists } from '../../../src/render/regionbuild';
 import { buildSpriteMap } from '../../../src/render/spritemap';
 import { worldAtlasInputs } from '../../../src/render/worldatlas';
-import { COVER_ROAD } from '../../../src/sim/world/chunk';
 import { mainland } from '../../../src/sim/world/terrain';
 import { World } from '../../../src/sim/world/world';
 
+const ROAD = coverCode('road.asphalt');
+const PATH = coverCode('path.gravel');
 const art = buildArt();
 const atlas = buildAtlas(worldAtlasInputs(art));
 const sprites = buildSpriteMap(art, atlas);
@@ -101,15 +103,16 @@ describe('region builder', () => {
     const w = new World(mainland(4242));
     loadRegion(w, 0, 0);
     loadRegion(w, 1, 0);
-    for (let tx = 40; tx < 70; tx++) expect(w.setCover(tx, 8, COVER_ROAD)).toBe(true);
+    for (let tx = 40; tx < 70; tx++) expect(w.setCover(tx, 8, ROAD)).toBe(true);
     const out = lists();
     buildRegion(w, 0, 0, sprites, out);
-    const roads = read(out.flat).filter((f) => sprites.road.includes(f.entry));
+    const tiles = sprites.cover[ROAD] as number[];
+    const roads = read(out.flat).filter((f) => tiles.includes(f.entry));
     expect(roads).toHaveLength(24);
     // The last tile of this region continues into the next one: an east-west piece, not a dead end.
     const last = roads.find((r) => r.x === 63 * TS);
-    expect(last?.entry).toBe(sprites.road[10]);
-    expect(roads.find((r) => r.x === 40 * TS)?.entry).toBe(sprites.road[2]);
+    expect(last?.entry).toBe(tiles[10]);
+    expect(roads.find((r) => r.x === 40 * TS)?.entry).toBe(tiles[2]);
     const lamps = read(out.objects).filter((o) => o.entry === sprites.lamp.sprite);
     expect(lamps.length).toBeGreaterThanOrEqual(5);
     expect(lamps.every((l) => l.flags & FLAG_DETAIL)).toBe(true);
@@ -118,6 +121,31 @@ describe('region builder', () => {
     const dirs = new Set(read(out.dots).map((d) => d.tie));
     expect([...dirs].sort()).toEqual([0, 1]);
     expect(read(out.dots).every((d) => d.sort === 24 * TS)).toBe(true);
+  });
+
+  it('runs a path into a road, while the road keeps its pavement; no lamps and no cars on a path', () => {
+    const w = new World(mainland(4242));
+    loadRegion(w, 0, 0);
+    for (let tx = 10; tx < 30; tx++) w.setCover(tx, 8, ROAD);
+    for (let ty = 9; ty < 30; ty++) expect(w.setCover(20, ty, PATH)).toBe(true);
+    for (let tx = 21; tx < 40; tx++) w.setCover(tx, 20, PATH);
+    expect(w.coverMask(20, 9)).toBe(1 | 4);
+    expect(w.coverMask(20, 8)).toBe(2 | 8);
+    expect(w.coverMask(20, 20)).toBe(1 | 2 | 4);
+    const out = lists();
+    buildRegion(w, 0, 0, sprites, out);
+    const flat = read(out.flat);
+    const paths = sprites.cover[PATH] as number[];
+    const at = (tx: number, ty: number) => flat.find((f) => f.x === tx * TS && f.y === ty * TS)?.entry;
+    expect(at(20, 9)).toBe(paths[5]);
+    expect(at(20, 8)).toBe((sprites.cover[ROAD] as number[])[10]);
+    expect(at(20, 29)).toBe(paths[1]);
+    expect(at(39, 20)).toBe(paths[8]);
+    expect(flat.filter((f) => paths.includes(f.entry))).toHaveLength(21 + 19);
+    // Lamps and traffic belong to the road alone: its 20 tiles give at most 5 lamps and one run of dots.
+    const lamps = read(out.objects).filter((o) => o.entry === sprites.lamp.sprite);
+    expect(lamps.every((l) => l.y < 10 * TS)).toBe(true);
+    expect(read(out.dots).every((d) => d.y < 9 * TS)).toBe(true);
   });
 
   it('puts sparkle on about a fifth of the water tiles', () => {

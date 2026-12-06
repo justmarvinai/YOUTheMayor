@@ -89,6 +89,7 @@ export const en = {
   'registry.family.power': 'Power',
   'registry.family.nature': 'Nature',
   'registry.family.road': 'Roads',
+  'registry.family.path': 'Paths',
   'registry.family.decor': 'Decorations',
   'registry.family.people': 'Citizens',
   'registry.family.vehicle': 'Vehicles',

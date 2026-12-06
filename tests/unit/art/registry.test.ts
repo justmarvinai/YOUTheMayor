@@ -7,12 +7,14 @@ const art = buildArt();
 const all = [...art.sprites.entries()];
 
 describe('the sprite registry', () => {
-  it('holds every sprite of the prototype under a stable, well-formed id', () => {
-    expect(all.length).toBe(224);
+  it('holds every sprite of the prototype, and the new art, under a stable, well-formed id', () => {
+    // 224 from the prototype, then the 16 gravel path tiles.
+    expect(all.length).toBe(224 + 16);
     for (const [id] of all) expect(id).toMatch(SPRITE_ID);
     for (const id of ['home.cottage.v0', 'home.glass-tower.v2', 'industry.farm-field.lavender.s3', 'civic.town-hall'])
       expect(art.sprites.has(id), id).toBe(true);
     expect(art.sprites.get('road.asphalt.m15')).toBe(art.SPR.road[15]);
+    expect(art.sprites.get('path.gravel.m05')).toBe(art.SPR.path[5]);
     expect([...art.glows.keys()]).toEqual(['fx.glow.s', 'fx.glow.m', 'fx.glow.l', 'fx.glow.red']);
   });
 

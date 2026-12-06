@@ -4,10 +4,10 @@
 import type { Art } from '../art/registry';
 import { TS } from '../core/units';
 import { BUILDINGS, type BuildingDef, buildingIndex } from '../data/buildings';
+import { COVER_NONE, coverCode } from '../data/covers';
 import { type StringKey, t } from '../data/strings';
 import { type Camera, pan, screenToWorld, ZOOMS, zoomAt, zoomIndex } from '../render/camera';
 import { Renderer } from '../render/renderer';
-import { COVER_NONE, COVER_ROAD } from '../sim/world/chunk';
 import { stressCity } from '../sim/world/stress';
 import { mainland } from '../sim/world/terrain';
 import { World } from '../sim/world/world';
@@ -129,7 +129,7 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
       return;
     }
     const [tx, ty] = tileAt(e);
-    if (state.tool === 'road') world.setCover(tx, ty, COVER_ROAD);
+    if (state.tool === 'road') world.setCover(tx, ty, coverCode('road.asphalt'));
     else if (state.tool === 'erase') {
       const id = world.occupant(tx, ty);
       if (id >= 0) world.remove(id);

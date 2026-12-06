@@ -4,14 +4,15 @@ import { mod } from '../core/grid';
 import { hash2 } from '../core/rng';
 import { CHUNK_TILES, REGION_CHUNKS, REGION_TILES, TS } from '../core/units';
 import { BUILDINGS, type BuildingDef } from '../data/buildings';
-import { CHUNK_AREA, COVER_ROAD } from '../sim/world/chunk';
+import { COVERS, coverDef, coverJoins } from '../data/covers';
+import { CHUNK_AREA } from '../sim/world/chunk';
 import { WATER } from '../sim/world/terrain';
 import type { World } from '../sim/world/world';
 import { FLAG_DETAIL, FLAG_POP, FLAG_VARIANT, type InstanceList, strength } from './instances';
 import type { SpriteMap } from './spritemap';
 
 export interface RegionLists {
-  /** Roads and water sparkle: flat on the ground, never overlapping, drawn without sorting. */
+  /** Roads, paths and water sparkle: flat on the ground, never overlapping, drawn without sorting. */
   flat: InstanceList;
   /** Shadow shapes. They are merged into one layer before they darken the ground. */
   shadows: InstanceList;
@@ -37,10 +38,12 @@ const tie = (left: number, layer: number): number => (((left >> 3) & 127) << 2) 
 
 const WAVE_FPS10 = 9;
 const SPEEDS = [22, 26, 30, 34, 38];
+/** 1 for the cover codes cars drive on. */
+const TRAFFIC = Uint8Array.from([0, ...COVERS.map((d) => (d.traffic ? 1 : 0))]);
 
 /**
  * Fill `out` with the instances of region (rx, ry). All its chunks must exist; neighbouring chunks that do not
- * exist count as empty, which is true: a chunk without changes has no roads.
+ * exist count as empty, which is true: a chunk without changes has no roads or paths.
  */
 export function buildRegion(world: World, rx: number, ry: number, sprites: SpriteMap, out: RegionLists): void {
   out.flat.reset();
@@ -51,18 +54,19 @@ export function buildRegion(world: World, rx: number, ry: number, sprites: Sprit
   const tx0 = rx * REGION_TILES;
   const ty0 = ry * REGION_TILES;
 
-  // Road flags of the region with a one-tile border, so masks and runs need no further lookups.
+  // Cover codes of the region with a one-tile border, so masks and runs need no further lookups.
   const W = REGION_TILES + 2;
-  const road = new Uint8Array(W * W);
+  const cover = new Uint8Array(W * W);
   for (let cj = -1; cj <= REGION_CHUNKS; cj++)
     for (let ci = -1; ci <= REGION_CHUNKS; ci++) {
       const c = world.peek(rx * REGION_CHUNKS + ci, ry * REGION_CHUNKS + cj);
       if (!c) continue;
       for (let k = 0; k < CHUNK_AREA; k++) {
-        if (c.cover[k] !== COVER_ROAD) continue;
+        const code = c.cover[k] as number;
+        if (code === 0) continue;
         const x = ci * CHUNK_TILES + (k % CHUNK_TILES) + 1;
         const y = cj * CHUNK_TILES + ((k / CHUNK_TILES) | 0) + 1;
-        if (x >= 0 && y >= 0 && x < W && y < W) road[y * W + x] = 1;
+        if (x >= 0 && y >= 0 && x < W && y < W) cover[y * W + x] = code;
       }
     }
 
@@ -100,11 +104,17 @@ export function buildRegion(world: World, rx: number, ry: number, sprites: Sprit
         }
 
         const r = (ly + 1) * W + lx + 1;
-        if (road[r]) {
-          const m = (road[r - W] ? 1 : 0) | (road[r + 1] ? 2 : 0) | (road[r + W] ? 4 : 0) | (road[r - 1] ? 8 : 0);
-          out.flat.push(px, py, 0, 0, sprites.road[m] as number);
+        const code = cover[r] as number;
+        if (code) {
+          const m =
+            (coverJoins(code, cover[r - W] as number) ? 1 : 0) |
+            (coverJoins(code, cover[r + 1] as number) ? 2 : 0) |
+            (coverJoins(code, cover[r + W] as number) ? 4 : 0) |
+            (coverJoins(code, cover[r - 1] as number) ? 8 : 0);
+          const tiles = sprites.cover[code];
+          if (tiles) out.flat.push(px, py, 0, 0, tiles[m] as number);
           // A lamp on every fourth tile of a straight street.
-          if ((m === 5 || m === 10) && mod(tx * 3 + ty * 5, 4) === 0) {
+          if (coverDef(code)?.lamps && (m === 5 || m === 10) && mod(tx * 3 + ty * 5, 4) === 0) {
             const lampX = m === 5 ? px + 1 : px + 8;
             const lampY = m === 5 ? py + 9 : py + 2;
             const lamp = sprites.lamp;
@@ -188,12 +198,13 @@ export function buildRegion(world: World, rx: number, ry: number, sprites: Sprit
     }
   }
 
-  // Traffic for far zoom: dots along every straight run of road, one lane each way.
+  // Traffic for far zoom: dots along every straight run of a cover that cars drive on, one lane each way.
   const runs = (vertical: boolean): void => {
     for (let a = 0; a < REGION_TILES; a++) {
       let start = -1;
       for (let b = 0; b <= REGION_TILES; b++) {
-        const on = b < REGION_TILES && road[vertical ? (b + 1) * W + a + 1 : (a + 1) * W + b + 1] === 1;
+        const on =
+          b < REGION_TILES && TRAFFIC[cover[vertical ? (b + 1) * W + a + 1 : (a + 1) * W + b + 1] as number] === 1;
         if (on && start < 0) start = b;
         if (on || start < 0) continue;
         const len = b - start;

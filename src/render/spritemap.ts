@@ -4,6 +4,7 @@ import type { Atlas } from '../art/atlas';
 import type { Art } from '../art/registry';
 import type { Sprite } from '../art/sprite';
 import { BUILDINGS } from '../data/buildings';
+import { COVERS } from '../data/covers';
 
 export interface FreeLook {
   sprite: number;
@@ -44,8 +45,8 @@ export interface BuildingLook {
 }
 
 export interface SpriteMap {
-  /** By auto-tile mask. */
-  road: readonly number[];
+  /** [cover code][auto-tile mask]. Index 0 (bare ground) is unused. */
+  cover: readonly (readonly number[] | undefined)[];
   /** First frame of the water sparkle. */
   wave: number;
   lamp: FreeLook;
@@ -125,7 +126,7 @@ export function buildSpriteMap(art: Art, atlas: Atlas): SpriteMap {
   );
 
   return {
-    road: Array.from({ length: 16 }, (_, m) => entry(`road.asphalt.m${pad(m)}`)),
+    cover: [undefined, ...COVERS.map((d) => Array.from({ length: 16 }, (_, m) => entry(`${d.tiles}${pad(m)}`)))],
     wave: entry('fx.wave.f0'),
     lamp: free('decor.lamp-post'),
     nature: [undefined, ...natureIds.map(free)],

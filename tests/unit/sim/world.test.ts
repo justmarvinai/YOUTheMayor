@@ -2,11 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { buildArt } from '../../../src/art/registry';
 import { REGION_TILES } from '../../../src/core/units';
 import { BUILDINGS, buildingIndex } from '../../../src/data/buildings';
-import { COVER_NONE, COVER_ROAD, generateTiles } from '../../../src/sim/world/chunk';
+import { COVER_NONE, coverCode } from '../../../src/data/covers';
+import { generateTiles } from '../../../src/sim/world/chunk';
 import { EntityTable } from '../../../src/sim/world/entities';
 import { buildStressCity } from '../../../src/sim/world/stress';
 import { GRASS, mainland, natureAt, tileClass, WATER } from '../../../src/sim/world/terrain';
 import { World } from '../../../src/sim/world/world';
+
+const ROAD = coverCode('road.asphalt');
 
 describe('building definitions', () => {
   it('name sprites that exist and agree with their footprints', () => {
@@ -86,20 +89,20 @@ describe('world', () => {
     // The bay south-west of the town is water.
     expect(w.terr(-19, 15)).toBe(WATER);
     expect(w.place(cottage, -19, 15)).toBe(-1);
-    expect(w.setCover(-19, 15, COVER_ROAD)).toBe(false);
+    expect(w.setCover(-19, 15, ROAD)).toBe(false);
   });
 
   it('joins road pieces and tells the neighbouring region when a road reaches its border', () => {
     const w = new World(mainland(4242));
     const y = 3;
-    expect(w.setCover(REGION_TILES - 1, y, COVER_ROAD)).toBe(true);
+    expect(w.setCover(REGION_TILES - 1, y, ROAD)).toBe(true);
     const neighbour = w.revision(1, 0);
-    expect(w.setCover(REGION_TILES, y, COVER_ROAD)).toBe(true);
-    expect(w.roadMask(REGION_TILES - 1, y)).toBe(2);
-    expect(w.roadMask(REGION_TILES, y)).toBe(8);
+    expect(w.setCover(REGION_TILES, y, ROAD)).toBe(true);
+    expect(w.coverMask(REGION_TILES - 1, y)).toBe(2);
+    expect(w.coverMask(REGION_TILES, y)).toBe(8);
     expect(w.revision(1, 0)).toBeGreaterThan(neighbour);
     w.setCover(REGION_TILES, y, COVER_NONE);
-    expect(w.roadMask(REGION_TILES - 1, y)).toBe(0);
+    expect(w.coverMask(REGION_TILES - 1, y)).toBe(0);
   });
 
   it('works the same at negative coordinates', () => {
