@@ -1,0 +1,275 @@
+// The sprite registry: every finished sprite, built once at boot and addressed two ways.
+//   SPR       the structured set from the art reference (SPR.house[level][variant], SPR.trees[i], SPR.road[mask])
+//   sprites   the same records by stable string id ('home.cottage.v2'), which is what content data refers to
+// The order and arguments of the build are ported unchanged from buildArt() in docs/art/art-reference.js, part 4.
+import { lit } from './night';
+import { LEAF2, PAL, type Ramp } from './palette';
+import type { Pix } from './pix';
+import { ellShadow, type Sprite, spr } from './sprite';
+import { flagFrame, fountain, townHall } from './sprites/civic';
+import { type Glow, glowSprite, waveFrames } from './sprites/fx';
+import { apartment, cottage, HOUSE_VARIANTS, tower, townhouse } from './sprites/homes';
+import { bubble, ICON_MAPS, type IconName, icon } from './sprites/icons';
+import { CROPS, farm, workshop } from './sprites/industry';
+import { MINI_KINDS, type MiniKind, mini } from './sprites/minis';
+import { bush, rock, treePine, treeRound } from './sprites/nature';
+import { citizen } from './sprites/people';
+import { rotor, turbineBase } from './sprites/power';
+import { lampPost, roadTile } from './sprites/roads';
+import { bank, market } from './sprites/shops';
+import { birdFrames, cloudShadow } from './sprites/sky';
+import { barSegment, button9, frame9 } from './sprites/ui';
+import { type CarSet, carSprites } from './sprites/vehicles';
+
+export type BubbleName = 'coin' | 'wheat' | 'wrench' | 'wrench2' | 'wind' | 'vault';
+export type GlowName = 's' | 'm' | 'l' | 'red';
+export type ButtonRamp = 'slate' | 'gold' | 'teal' | 'red' | 'disabled';
+export type BarRamp = 'gold' | 'teal' | 'blue' | 'red';
+
+/** UI art. Section 14 of the art bible gives the sizes and colours. */
+export interface UiArt {
+  /** 16×16 nine-slice panels with a 4 px border. */
+  panel: Sprite;
+  panelGold: Sprite;
+  /** 12×13 nine-slice buttons, raised and pressed. */
+  button: Record<ButtonRamp, { up: Sprite; down: Sprite }>;
+  /** 6×8 progress-bar segments. */
+  bar: Record<BarRamp, Sprite>;
+}
+
+export interface SpriteSet {
+  trees: Sprite[];
+  bush: Sprite[];
+  rock: Sprite;
+  /** 16 auto-tiles, indexed by the 4-neighbour mask (N=1, E=2, S=4, W=8). */
+  road: Sprite[];
+  lamp: Sprite;
+  /** 20 citizens, three walk frames each. */
+  people: Sprite[][];
+  cars: CarSet[];
+  /** Home tiers 1 to 4, each with its colour variants. */
+  house: { 1: Sprite[]; 2: Sprite[]; 3: Sprite[]; 4: Sprite[] };
+  /** farm[crop][stage]: three crops, four growth stages. */
+  farm: Sprite[][];
+  workshop: Sprite;
+  workshopBroken: Sprite;
+  market: Sprite;
+  fountain: Sprite[];
+  turbine: Sprite;
+  rotor: Sprite[];
+  bank: Sprite;
+  hall: Sprite;
+  flag: Sprite[];
+  bubble: Record<BubbleName, Sprite>;
+  icon: Record<IconName, Sprite>;
+  wave: Sprite[];
+  cloud: Sprite[];
+  bird: Sprite[];
+  glow: Record<GlowName, Glow>;
+  mini: Record<MiniKind, Sprite>;
+  ui: UiArt;
+}
+
+export interface Art {
+  SPR: SpriteSet;
+  /** Every sprite by stable id. */
+  sprites: ReadonlyMap<string, Sprite>;
+  /** The glows by stable id. They are not sprites: they have partial alpha. */
+  glows: ReadonlyMap<string, Glow>;
+}
+
+// Panel colours from section 14 of the art bible: [outline, light, mid, dark, inner, fill].
+const PANEL = ['#14111f', '#6f6a9c', '#4d4a78', '#3a3760', '#1b192b', '#27243a'];
+const PANEL_GOLD = ['#14111f', '#ffe680', '#e39a26', '#b56a1c', '#1b192b', '#27243a'];
+// The "grey ramp for disabled" buttons: the panel's own indigo-greys, so a disabled button sinks into its panel.
+const UI_GREY: Ramp = ['#1f1d2e', '#2c2a40', '#353349', '#434159', '#55536c', '#6a6883'];
+
+const CAR_COLOURS = ['red', 'blue', 'mustard', 'teal', 'white', 'purple', 'slate'] as const;
+const TREE_IDS = ['round.v0', 'round.v1', 'pine.v0', 'pine.v1', 'blossom', 'autumn', 'fruit'] as const;
+const HOME_IDS = { 1: 'cottage', 2: 'townhouse', 3: 'apartments', 4: 'glass-tower' } as const;
+
+const fromPix = (p: Pix): Sprite => spr(p);
+const record = <K extends string, V>(keys: readonly K[], make: (k: K) => V): Record<K, V> =>
+  Object.fromEntries(keys.map((k) => [k, make(k)])) as Record<K, V>;
+
+function buildSprites(): SpriteSet {
+  const trees = [
+    treeRound(PAL.leaf),
+    treeRound(LEAF2),
+    treePine(PAL.pine),
+    treePine(PAL.pine),
+    treeRound(PAL.pink, { dots: [PAL.pink[5], '#ffffff'] }),
+    treeRound(PAL.autumn),
+    treeRound(PAL.leaf, { dots: [PAL.red[3], PAL.red[4]] }),
+  ].map(ellShadow);
+  const bushes = [bush(PAL.leaf), bush(LEAF2, PAL.pink[3]), bush(PAL.leaf, PAL.mustard[4])].map(ellShadow);
+  const road: Sprite[] = [];
+  for (let m = 0; m < 16; m++) road.push(roadTile(m));
+
+  const skins = ['#f6d2b0', '#e8b58c', '#c98d67', '#99613f'];
+  const hairs = ['#3a2a36', '#6b4337', '#c9954f', '#f0d38a', '#8c2a3e', '#d9dce8', '#232846'];
+  const shirts = [
+    PAL.red[3],
+    PAL.blue[3],
+    PAL.teal[3],
+    PAL.mustard[3],
+    PAL.purple[3],
+    PAL.pink[3],
+    PAL.white[3],
+    PAL.leaf[4],
+    PAL.autumn[2],
+    PAL.slate[4],
+  ];
+  const pants = [PAL.blue[1], PAL.inkSoft, PAL.wood[1], PAL.metal[1], PAL.slate[2]];
+  const people: Sprite[][] = [];
+  for (let i = 0; i < 20; i++)
+    people.push(
+      citizen(
+        skins[i % 4] as string,
+        hairs[(i * 3 + 1) % 7] as string,
+        shirts[i % 10] as string,
+        pants[(i * 2) % 5] as string,
+      ),
+    );
+  const carRamps: Ramp[] = [
+    PAL.red,
+    PAL.blue,
+    PAL.mustard,
+    PAL.teal,
+    PAL.white.concat('#ffffff'),
+    PAL.purple,
+    PAL.slate,
+  ];
+
+  const rotors: Sprite[] = [];
+  for (let i = 0; i < 12; i++) rotors.push(rotor((i * Math.PI * 2) / 36 - Math.PI / 2));
+
+  return {
+    trees,
+    bush: bushes,
+    rock: ellShadow(rock()),
+    road,
+    lamp: ellShadow(lampPost()),
+    people,
+    cars: carRamps.map(carSprites),
+    house: {
+      1: HOUSE_VARIANTS[1].map((v) => lit(cottage(v))),
+      2: HOUSE_VARIANTS[2].map((v) => lit(townhouse(v))),
+      3: HOUSE_VARIANTS[3].map((v) => lit(apartment(v))),
+      4: HOUSE_VARIANTS[4].map((v) => lit(tower(v))),
+    },
+    farm: CROPS.map((_, c) => [0, 1, 2, 3].map((s) => farm(c, s))),
+    workshop: lit(workshop(false)),
+    workshopBroken: workshop(true),
+    market: market(),
+    fountain: [0, 1, 2].map(fountain),
+    turbine: lit(turbineBase()),
+    rotor: rotors,
+    bank: lit(bank()),
+    hall: lit(townHall()),
+    flag: [0, 1, 2, 3].map(flagFrame),
+    bubble: {
+      coin: bubble('coin', '#fff8e6', '#e6cf9c'),
+      wheat: bubble('wheat', '#f1fbe4', '#bfe0a0'),
+      wrench: bubble('wrench', '#ffd9d2', '#e08a80'),
+      wrench2: bubble('wrench', '#ff8a78', '#c2453f'),
+      wind: bubble('wind', '#e8f6ff', '#a9cfe8'),
+      vault: bubble('vault', '#fff3c4', '#f0c860'),
+    },
+    icon: record(Object.keys(ICON_MAPS) as IconName[], (k) => spr(icon(k, true))),
+    wave: waveFrames().map(fromPix),
+    cloud: [11, 23, 37].map((seed) => spr(cloudShadow(seed))),
+    bird: birdFrames().map(fromPix),
+    glow: {
+      s: glowSprite(7, '#ffd27a'),
+      m: glowSprite(13, '#ffcf70'),
+      l: glowSprite(22, '#ffc868'),
+      red: glowSprite(5, '#ff6a5a'),
+    },
+    mini: record(MINI_KINDS, (k) => spr(mini(k))),
+    ui: {
+      panel: spr(frame9(PANEL)),
+      panelGold: spr(frame9(PANEL_GOLD)),
+      button: record(['slate', 'gold', 'teal', 'red', 'disabled'] as const, (k) => {
+        const ramp = k === 'disabled' ? UI_GREY : PAL[k];
+        return { up: spr(button9(ramp, false)), down: spr(button9(ramp, true)) };
+      }),
+      bar: record(['gold', 'teal', 'blue', 'red'] as const, (k) => spr(barSegment(PAL[k]))),
+    },
+  };
+}
+
+/** Ids are lowercase words joined by dots; a word may contain hyphens: 'home.glass-tower.v0'. */
+export const SPRITE_ID = /^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)+$/;
+
+function indexSprites(S: SpriteSet): { sprites: Map<string, Sprite>; glows: Map<string, Glow> } {
+  const sprites = new Map<string, Sprite>();
+  const glows = new Map<string, Glow>();
+  const add = (id: string, s: Sprite): void => {
+    if (!SPRITE_ID.test(id)) throw new Error(`Bad sprite id: ${id}`);
+    if (sprites.has(id)) throw new Error(`Duplicate sprite id: ${id}`);
+    sprites.set(id, s);
+  };
+  const each = (prefix: string, list: readonly Sprite[], pad = 1): void =>
+    list.forEach((s, i) => {
+      add(`${prefix}${String(i).padStart(pad, '0')}`, s);
+    });
+
+  for (const level of [1, 2, 3, 4] as const) each(`home.${HOME_IDS[level]}.v`, S.house[level]);
+  S.farm.forEach((stages, c) => {
+    each(`industry.farm-field.${(CROPS[c] as (typeof CROPS)[number]).id}.s`, stages);
+  });
+  add('industry.workshop', S.workshop);
+  add('industry.workshop.broken', S.workshopBroken);
+  add('shop.market-stall', S.market);
+  add('shop.bank', S.bank);
+  add('civic.town-hall', S.hall);
+  each('civic.town-hall.flag.f', S.flag);
+  each('civic.fountain.f', S.fountain);
+  add('power.wind-turbine', S.turbine);
+  each('power.wind-turbine.rotor.f', S.rotor, 2);
+
+  S.trees.forEach((s, i) => {
+    add(`nature.tree.${TREE_IDS[i]}`, s);
+  });
+  each('nature.bush.v', S.bush);
+  add('nature.rock', S.rock);
+  each('road.asphalt.m', S.road, 2);
+  add('decor.lamp-post', S.lamp);
+
+  S.people.forEach((frames, i) => {
+    each(`people.citizen.v${String(i).padStart(2, '0')}.f`, frames);
+  });
+  S.cars.forEach((car, i) => {
+    for (const dir of ['r', 'l', 'd', 'u'] as const) add(`vehicle.car.${CAR_COLOURS[i]}.${dir}`, car[dir]);
+  });
+
+  for (const [k, s] of Object.entries(S.bubble)) add(`bubble.${k}`, s);
+  for (const [k, s] of Object.entries(S.icon)) add(`icon.${k}`, s);
+  for (const [k, s] of Object.entries(S.mini)) add(`mini.${k}`, s);
+  each('fx.wave.f', S.wave);
+  each('sky.cloud-shadow.v', S.cloud);
+  each('sky.gull.f', S.bird);
+  for (const [k, g] of Object.entries(S.glow)) glows.set(`fx.glow.${k}`, g);
+
+  add('ui.panel', S.ui.panel);
+  add('ui.panel.gold', S.ui.panelGold);
+  for (const [k, b] of Object.entries(S.ui.button)) {
+    add(`ui.button.${k}`, b.up);
+    add(`ui.button.${k}.pressed`, b.down);
+  }
+  for (const [k, s] of Object.entries(S.ui.bar)) add(`ui.bar.${k}`, s);
+
+  return { sprites, glows };
+}
+
+let art: Art | undefined;
+
+/** Draw every sprite. Runs once; later calls return the same registry. Needs no DOM. */
+export function buildArt(): Art {
+  if (!art) {
+    const SPR = buildSprites();
+    art = { SPR, ...indexSprites(SPR) };
+  }
+  return art;
+}
