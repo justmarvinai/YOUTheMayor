@@ -1,0 +1,332 @@
+/* Interface styles. Section 14 of the art bible is the specification for everything in this file.
+   Interface art is drawn at 2 CSS px per art pixel; Jersey 10 is used at exactly 56/3 px, where one font
+   pixel is one CSS pixel, and at exactly double that for titles and big numbers. Other sizes blur. */
+
+@font-face {
+  font-family: "Jersey 10";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("./fonts/jersey-10-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Jersey 10";
+  font-style: normal;
+  font-weight: 400;
+  font-display: block;
+  src: url("./fonts/jersey-10-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
+    U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --font-size: calc(56px / 3);
+  --line: 20px;
+
+  --ink: #14111f;
+  --trough: #1b192b;
+  --panel-fill: #27243a;
+  --frame-dark: #3a3760;
+
+  --text: #f6ecd6;
+  --title: #fff8c9;
+  --dim: #a9a4c9;
+  --good: #8fe0a8;
+  --bad: #ff8a78;
+  --accent: #f9c846;
+  --info: #7ccdec;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  background: var(--trough);
+}
+
+body {
+  margin: 0;
+  color: var(--text);
+  font-family: "Jersey 10", ui-monospace, monospace;
+  font-size: var(--font-size);
+  line-height: var(--line);
+  -webkit-font-smoothing: none;
+  text-rendering: optimizeSpeed;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+  font-weight: 400;
+}
+
+h1,
+.display {
+  color: var(--title);
+  font-size: calc(var(--font-size) * 2);
+  line-height: 40px;
+}
+
+h2 {
+  color: var(--title);
+}
+
+h3 {
+  color: var(--accent);
+}
+
+.dim {
+  color: var(--dim);
+}
+.good {
+  color: var(--good);
+}
+.bad {
+  color: var(--bad);
+}
+.accent {
+  color: var(--accent);
+}
+.info {
+  color: var(--info);
+}
+.title {
+  color: var(--title);
+}
+
+canvas,
+.pixel {
+  image-rendering: pixelated;
+}
+
+/* ── Panels: a 16×16 nine-slice with a 4 px border, drawn at 2× ── */
+.panel {
+  border: 8px solid transparent;
+  border-image: var(--p9) 8 fill / 8px;
+  image-rendering: pixelated;
+  padding: 6px 10px 10px;
+}
+
+.panel.gold {
+  border-image-source: var(--p9-gold);
+}
+
+/* ── Buttons: a 12×13 nine-slice, slices 6 4 8 4 at 2×. The art is 26 px tall and is never stretched in
+      height, so the bevel and the lip keep their pixel rows. ── */
+.btn {
+  --img: var(--btn-slate);
+  --img-down: var(--btn-slate-down);
+  display: inline-block;
+  height: 26px;
+  min-width: 40px;
+  padding: 0 8px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 6px 4px 8px;
+  border-image: var(--img) 6 4 8 4 fill / 6px 4px 8px;
+  image-rendering: pixelated;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  line-height: 12px;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* The label sits on the button's face, which is above the lip: capitals on face rows 0 to 9 of 12, so that
+   descenders stay on the face. Pressing moves the label down 2 art pixels, with the button's top edge. */
+.btn > span {
+  position: relative;
+  top: -1px;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.btn.gold {
+  --img: var(--btn-gold);
+  --img-down: var(--btn-gold-down);
+  color: #3f2832;
+}
+.btn.teal {
+  --img: var(--btn-teal);
+  --img-down: var(--btn-teal-down);
+}
+.btn.red {
+  --img: var(--btn-red);
+  --img-down: var(--btn-red-down);
+}
+.btn:disabled {
+  --img: var(--btn-disabled);
+  --img-down: var(--btn-disabled-down);
+  color: var(--dim);
+  cursor: default;
+}
+
+/* Pressed: while held, or kept down with .is-down for a selected option. */
+.btn.is-down,
+.btn:active:not(:disabled) {
+  border-image-source: var(--img-down);
+}
+
+.btn.is-down > span,
+.btn:active:not(:disabled) > span {
+  top: 3px;
+}
+
+/* ── Progress bars: a dark trough with a 2 px frame, filled with whole 6×8 segments ── */
+.bar {
+  --img: var(--bar-gold);
+  display: block;
+  height: 20px;
+  border: 2px solid var(--ink);
+  background: var(--trough);
+}
+
+.bar > i {
+  display: block;
+  height: 16px;
+  background: var(--img) left top / 12px 16px repeat-x;
+  image-rendering: pixelated;
+}
+
+.bar.teal {
+  --img: var(--bar-teal);
+}
+.bar.blue {
+  --img: var(--bar-blue);
+}
+.bar.red {
+  --img: var(--bar-red);
+}
+
+/* ── The development page of milestone M1 ── */
+.dev {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: max-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+.dev-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.dev-head p {
+  max-width: 560px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.row.top {
+  align-items: flex-start;
+}
+
+.spread {
+  justify-content: space-between;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sheet {
+  position: relative;
+  width: max-content;
+  max-width: 100%;
+  margin-top: 8px;
+  border: 2px solid var(--ink);
+  line-height: 0;
+  overflow-x: auto;
+}
+
+.sheet canvas {
+  display: block;
+}
+
+/* Group titles sit on the grass, just above their rule line. */
+.sheet .sheet-title {
+  position: absolute;
+  left: 0;
+  color: #1d4a47;
+  line-height: 16px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.sheet.is-night .sheet-title {
+  color: #7ccdec;
+}
+
+.readout {
+  min-height: var(--line);
+}
+
+/* The page is as wide as its sprite sheet. `width: 0; min-width: 100%` keeps the kit and the icon strip from
+   widening it: they fill the width the sheet sets instead of asking for their own. */
+.kit {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+  width: 0;
+  min-width: 100%;
+  margin-top: 8px;
+}
+
+.kit .panel {
+  min-width: 180px;
+}
+
+.bars {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 0 24px;
+}
+
+.icons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
+  width: 0;
+  min-width: 100%;
+  padding: 8px;
+  border: 2px solid var(--ink);
+  background: #58a34f;
+}
+
+.icons canvas {
+  display: block;
+}

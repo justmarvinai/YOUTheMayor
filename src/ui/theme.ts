@@ -1,0 +1,29 @@
+// Hands the code-drawn UI art to CSS. Section 14 of the art bible: frames and buttons are generated with the
+// same toolkit as the world and passed to CSS as data URLs, at 2 CSS px per art pixel.
+import type { Art } from '../art/registry';
+
+/** CSS pixels per art pixel for interface art. An integer; the window size will choose it later. */
+export const UI_SCALE = 2;
+
+export function applyTheme(art: Art, root: HTMLElement = document.documentElement): void {
+  const { ui, mini } = art.SPR;
+  const set = (name: string, url: string): void => root.style.setProperty(name, `url(${url})`);
+
+  set('--p9', ui.panel.p.url(UI_SCALE));
+  set('--p9-gold', ui.panelGold.p.url(UI_SCALE));
+  for (const [name, b] of Object.entries(ui.button)) {
+    set(`--btn-${name}`, b.up.p.url(UI_SCALE));
+    set(`--btn-${name}-down`, b.down.p.url(UI_SCALE));
+  }
+  for (const [name, s] of Object.entries(ui.bar)) set(`--bar-${name}`, s.p.url(UI_SCALE));
+
+  // The favicon is drawn by code as well: the build-bar miniature of a house.
+  let icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  if (!icon) {
+    icon = document.createElement('link');
+    icon.rel = 'icon';
+    document.head.append(icon);
+  }
+  icon.type = 'image/png';
+  icon.href = mini.house.p.url(4);
+}

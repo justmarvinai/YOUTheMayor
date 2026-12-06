@@ -1,0 +1,52 @@
+<!doctype html>
+<!--
+  The contact sheet from appendix E of the art bible: the sprites under review, enlarged, on the grass colour.
+  Served by the Vite dev server (npm run dev, or through tools/shot.js). Not part of the built game.
+
+    tools/sheet.html#8                          every sprite at 8x
+    tools/sheet.html?ids=home.*,shop.bank#6     only ids matching these patterns (* is a wildcard)
+    tools/sheet.html?ids=home.*&night=1#6       by night: graded, with lit windows and glows
+    tools/sheet.html?width=1500#8               sheet width in screen pixels (default 1500)
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Contact sheet</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #58a34f;
+      }
+      canvas {
+        display: block;
+        image-rendering: pixelated;
+      }
+    </style>
+  </head>
+  <body>
+    <script type="module">
+      import { buildArt } from '/src/art/registry.ts';
+      import { layoutSheet, paintSheet } from '/src/ui/sheet/contact.ts';
+      import { registryItems } from '/src/ui/sheet/groups.ts';
+
+      const art = buildArt();
+      const query = new URLSearchParams(location.search);
+      const scale = Math.max(1, Math.round(+(location.hash.slice(1) || 6)));
+      const width = +(query.get('width') || 1500);
+      const patterns = (query.get('ids') || '*').split(',').map((p) => p.trim()).filter(Boolean);
+      const matches = (id) =>
+        patterns.some((p) => new RegExp(`^${p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`).test(id));
+
+      const items = registryItems(art).filter((item) => matches(item.id));
+      if (!items.length) throw new Error(`No sprite id matches: ${patterns.join(', ')}`);
+
+      const layout = layoutSheet([{ items }], Math.floor(width / scale));
+      document.body.append(paintSheet(layout, scale, { night: query.get('night') === '1', SPR: art.SPR }));
+
+      // For tools/export-png.js, and for poking at sprites from the browser console.
+      window.mmArt = art;
+      document.documentElement.dataset.ready = '1';
+    </script>
+  </body>
+</html>
