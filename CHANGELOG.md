@@ -72,6 +72,11 @@ Milestone M3, "Building and saving" (2026-12-06):
 - **The acceptance check of M3 is a browser test** that runs on every push: build a small town with the build bar, reload, everything is where it was and seen from the same place; export, delete and import, and the town is back. Other tests refuse a file that is not a save, and check that a second tab does not save.
 - M3 is finished. M4 waits for the owner's permission; `AGENTS.md` now says "WAITING FOR THE OWNER".
 
+After M3 (2026-12-06):
+
+- The owner confirmed the 2× zoom step and that the frame rate is fine on a real machine, even in the 100,000-building test city, and took the recommended default for every open question: the gravel path stays as it is (question 60).
+- The owner gave permission to start milestone M4 (first playable loop). `AGENTS.md` now says "IN DEVELOPMENT, milestone M4".
+
 ### Changed
 
 The plan was updated on 2026-12-06 with the owner's answers to questions 2, 3, 4 and 5. Every other question keeps its recommended default.

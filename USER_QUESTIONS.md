@@ -2,7 +2,7 @@
 
 ## Status
 
-**One question is open: 60, the look of the gravel path.** M3 is finished with the recommended default (★); it stays until you answer.
+**No question is open.** Milestone M4 (first playable loop) is in development.
 
 - 2026-12-06: you answered questions 2, 3, 4 and 5 and accepted the recommended default (★) for everything else.
 - 2026-12-06: you accepted the defaults for all six follow-up questions (5a and 53 to 57) and gave permission to start coding milestone M1.
@@ -10,6 +10,7 @@
 - 2026-12-06: milestone M2 ends with question 59.
 - 2026-12-06: you answered question 59 ("whatever you recommend": the bold look), asked for a zoom step between the views at 1× and 3×, and gave permission to start milestone M3. The step was there already (2×), but one notch of the wheel jumped over it; now every notch is exactly one step.
 - 2026-12-06: milestone M3 is finished. Question 60 is still open. M4 waits for your permission.
+- 2026-12-06: you confirmed the 2× zoom step and that the frame rate is fine on your machine, even with "Build 100,000", took the recommended default for every open question (60: the gravel path stays as it is), and gave permission to start milestone M4.
 
 Your answers changed the plan in three big ways:
 
@@ -32,6 +33,8 @@ How it is made: 8 pixels wide inside the 16 pixel tile, so grass shows on both s
 - **B.** Make it wider: 10 pixels, as wide as the asphalt of a road.
 - **C.** Change the colour: warmer and more yellow (closer to sand) or cooler and greyer (closer to the pavement).
 - **D.** Something else (tell me what you see).
+
+**Answer (2026-12-06):** "Go with your recommended default": A, the gravel path stays as it is.
 
 ### 59. The far-zoom look (decision gate of milestone M2)
 When you zoom out past 1×, the game shows small versions of every sprite: half size at 1/2, then quarter, eighth and sixteenth. They are generated from the full-size art, in the same palette, with hard pixels. The one open choice is what happens to the dark outline. The renders are in `docs/art/review/`: `m2-far-zoom-true-size.png` (as the game shows it), `m2-far-zoom-enlarged.png` (the same, enlarged 3×) and `m2-far-zoom-night.png`. In the running game the "Far look" buttons switch between the two.

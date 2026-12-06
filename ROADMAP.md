@@ -6,12 +6,12 @@ Version **0.0.1 is the first full release.** Everything before it is a developme
 
 | | |
 |---|---|
-| **Current milestone** | M3 Building and saving: finished (2026-12-06). M4 waits for the owner's permission. |
-| **Status** | M3 is finished. A city of your own with its Town Hall and starting land; a temporary build bar with every building, roads and a new gravel path, bulldoze, move, undo and land; touch at a basic level; saving every 30 seconds and on leaving, three slots with three saves each, export and import, a migration framework with its first stored sample save. The acceptance check (build, reload, everything is there; export, delete, import brings it back) is a browser test. |
-| **Open with the owner** | 1. Question 60, the look of the gravel path. 2. Whether 2× is the right zoom for managing the city, now that the wheel reaches it. 3. A look at the frame rate on a real machine: open the deployed page, press "Build 100,000" (it opens a test city of its own) and read the debug panel (the Debug button or F3) at 2× and at 1/8. 4. Permission to start M4. |
-| **Next action** | Wait for the owner. Until M4 is allowed, only documents, answers and fixes the owner asks for. |
+| **Current milestone** | M4 First playable loop: in development (allowed 2026-12-06). |
+| **Status** | M3 is finished and confirmed by the owner (2× zoom, frame rate on a real machine, the gravel path). M4 has started: the simulation core, coins, the first economy and the HUD come first. |
+| **Open with the owner** | Nothing. |
+| **Next action** | Build M4 item by item, in the order of the list below. When M4 is finished, stop and ask before M5. |
 
-Permission is given milestone by milestone. M4 does not start until the owner says so.
+Permission is given milestone by milestone. M5 does not start until the owner says so.
 
 ## How to use this file
 
