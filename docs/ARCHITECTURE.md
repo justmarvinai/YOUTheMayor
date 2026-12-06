@@ -42,32 +42,44 @@ src/
     sprites/             one file per family: homes, shops, industry, civic, power, landmarks,
                          nature, decor, roads, people, vehicles, sky, fx, icons, minis, portraits, ui
     registry.ts          buildArt(): every finished sprite, addressed by id
-    atlas.ts             packs sprites into GPU atlases (colour, night, shadow), builds LOD sets (M2)
+    lod.ts               small versions of sprites for far zoom, in the two candidate looks
+    atlas.ts             packs sprites and their small versions into one colour image and two night images,
+                         with a table of rectangles
   data/                  pure content definitions, no logic
     buildings/           one file per family
     decor.ts  resources.ts  ranks.ts  upgrades.ts  skilltree/  advisors.ts  policies.ts
     requests.ts  events.ts  troubles.ts  dilemmas.ts  achievements.ts  minigames.ts
     tutorial.ts  themes/  strings/en.ts
   sim/                   the game rules. No DOM, no rendering, deterministic.
-    world/               chunks, tiles, terrain generation, land plots, entity table
+    world/               terrain.ts (the shape of the land), chunk.ts, entities.ts (the entity table),
+                         world.ts (chunks, tiles, placing and removing, change tracking per region),
+                         stress.ts (the test city generator); land plots from M3
     placement.ts  economy.ts  auras.ts  needs.ts  power.ts  materials.ts  breakdowns.ts
     trouble.ts  requests.ts  events.ts  progression.ts  skills.ts  automation.ts  idle.ts
     scheduler.ts
   render/
-    gl/                  context, shaders, buffers, framebuffers
-    ground.ts            terrain chunk painter (runs in a worker)
-    sprites.ts           instanced sprite batches per region
-    lod.ts               region impostors for far zoom
-    passes.ts            the frame: ground, roads, shadows, objects, particles, sky, grade, lights, overlays
-    camera.ts  particles.ts  text.ts  overlays.ts  pick.ts
+    gl/                  gl.ts (context, programs, render targets), shaders.ts, layers.ts (a texture array
+                         used as a least-recently-used cache of pictures)
+    camera.ts            zoom levels, the view snapped to whole pixels, pan, zoom at the pointer
+    groundpaint.ts       the ground painter, a pure function
+    terrain.worker.ts    runs the painter and the tile generator off the main thread
+    terrainclient.ts     hands jobs to the workers, nearest first
+    worldatlas.ts        which sprites go into the atlas
+    spritemap.ts         where the renderer finds each sprite in it
+    instances.ts         the 20-byte instance format, lists and GPU batches
+    regionbuild.ts       turns one region of the world into instance lists
+    skylife.ts  sky.ts   clouds and gulls; the colour of the day and the amount of night
+    renderer.ts          the frame: close zoom drawn live, far zoom from region pictures
+    particles.ts  text.ts  overlays.ts  pick.ts   (later milestones)
   agents/                cosmetic citizens, vehicles, boats, sky life
   ui/                    Preact components: hud, buildbar, panels, tooltips, dialogs, skilltree,
-                         minigames, title, tutorial, settings
+                         minigames, title, tutorial, settings. Until M4: worldpage.ts (the world view with
+                         its test controls) and devpage.ts (the sprite sheets, at `?view=art`)
   audio/                 sound synthesiser, music, ambience
   save/                  serialise, migrate, IndexedDB, import and export
   platform/              web implementation of storage, fullscreen, achievements. Electron and Steam later.
-tools/                   sheet.html, shot.js, export-png.js, update-hashes.js, balance simulator,
-                         stress-city generator
+tools/                   sheet.html, shot.js, export-png.js, update-hashes.js, terrain-map.js, lod-sheet.js,
+                         review-world.js, balance simulator (M8)
 tests/
   unit/                  Vitest. Mirrors src/. Runs in Node, without a browser.
   e2e/                   Playwright, against the production build
@@ -100,17 +112,21 @@ The world is unbounded. Chunks exist only where the player has been or built. Th
 
 ### Terrain
 
-Generated from a seed with the same height-field method as the reference (`heightAt`, thresholds for deep water, water, shallows, sand, grass), made unbounded: continents and lakes come from low-frequency noise, rivers from a ridge function, forests and meadow tones from separate noise fields, biomes from a very low-frequency temperature and moisture pair. Deposits are placed by hash. The same function serves the simulation (tile class) and the painter (pixels), so they always agree.
+A terrain is a handful of pure functions of position and seed (`src/sim/world/terrain.ts`): height, forest density, grass tone, meadow and pine fields. Any part of the endless world can be generated at any time, in any order, on any thread, and always comes out the same. The simulation asks for tile classes and natural objects, the painter for pixels, and they always agree because they read the same height field with the reference's thresholds (deep water, water, shallows, sand, grass).
 
-Ground pixels are painted per chunk by `renderChunk` from the reference, in a Web Worker, and uploaded as a texture. Painted chunks are cached with a least-recently-used limit and can be repainted at any time from the seed.
+The mainland is rolling ground with water carved into it: seas from the low end of a very slow noise field, lakes from the peaks of a medium field, rivers along the line where a slow field crosses its middle value (such lines never end, so rivers wander until they meet a lake or a sea). The water fields are read at a bent position so coasts do not follow the noise grid. Around the town centre the land is guaranteed: rivers start 30 tiles out, lakes 45, seas 170, and the bay and pond of the prototype are where they were. Biomes and deposits come with their milestones (M10, M6).
+
+Ground pixels are painted per chunk by the reference's method (`paintGround`, proven identical to `renderChunk` by a test) in Web Workers and uploaded into a texture array, which doubles as a least-recently-used cache with a memory limit (96 MB by default). A painted chunk can be thrown away at any time and repainted from the seed. The same workers generate the tiles of regions that come into view; a chunk costs about 0.45 ms. If workers cannot start, the page says the world cannot be shown; there is no main-thread fallback.
 
 ### Tiles
 
-Per chunk, typed arrays of 256 entries: terrain class, ground cover (road, path or plaza type plus its auto-tile mask), natural object (tree, bush, rock, deposit), and occupant (entity id or 0). Player changes to nature (a felled tree, a planted tree) are stored as a small per-chunk diff over the generated default.
+Per chunk, typed arrays of 256 entries: terrain class, ground cover (road now; path and plaza types later), natural object (tree, bush, rock; deposits later), and occupant (entity id plus one, or 0). Auto-tile masks are not stored; they are computed when a region's draw lists are built. Player changes to nature (a felled tree, a planted tree) will be stored as a small per-chunk diff over the generated default when saving arrives in M3.
+
+Every change bumps a revision number of the region it lies in (and of the neighbour, when it touches a border). The renderer compares revisions to know what to rebuild; nothing is rebuilt per frame.
 
 ### Entities
 
-Buildings and decorations share one table in struct-of-arrays form: type, x, y, variant, level, flags, birth time, local multiplier, a condition (normal, broken down, in trouble, Damaged, on strike) and a few state fields. Ids are array indices, recycled through a free list. 600,000 entities take about 20 MB. Nothing in the frame loop iterates this table.
+Buildings and decorations share one table in struct-of-arrays form: type, x, y, variant and birth time today; level, flags, local multiplier, a condition (normal, broken down, in trouble, Damaged, on strike) and a few state fields are added by the milestones that need them. A building belongs to the region of its top-left tile. Ids are array indices, recycled through a free list. 600,000 entities take about 20 MB. Nothing in the frame loop iterates this table.
 
 ### Aura grids
 
@@ -122,47 +138,65 @@ The same grids answer "is this building protected against fire, crime, illness, 
 
 ### Why WebGL2 and how the art survives the move
 
-Sprites are still drawn by `Pix` at boot. Instead of becoming one canvas each, they are packed into texture atlases: one for colour, one with the same layout for night lights, one for ground shadows. Drawing a sprite is then one instance (position, atlas rectangle, a few flags) in a GPU buffer. Every art-bible rule holds: integer zoom, nearest-neighbour sampling, snapped camera, opaque-or-empty pixels, shadows composited once.
+Sprites are still drawn by `Pix` at boot. Instead of becoming one canvas each, they are packed into one colour image (1024×512 today, half full) and two night images with the same layout, one per window pattern. Shadows are entries of the colour image. A table texture tells the shader each sprite's rectangle and its offset from the anchor, per zoom level. Drawing a sprite is then one instance of 20 bytes: anchor, sort line, atlas entry, flags, animation, birth time. Every art-bible rule holds: integer zoom, nearest-neighbour sampling, snapped camera, opaque-or-empty pixels, shadows composited once.
 
 Two properties of the art make the fast path possible:
 
-- **Sprite pixels are either opaque or empty.** So the depth buffer can do the y-sort. Each instance writes a depth derived from its sort line (the bottom of its footprint or its feet), the fragment shader discards empty pixels, and draw order no longer matters. No per-frame sorting on the CPU.
-- **Most of the city is static.** Each region keeps one instance buffer for its buildings, decorations and nature. It is rebuilt only when something in that region changes. A frame draws a few dozen region buffers.
+- **Sprite pixels are either opaque or empty.** So the depth buffer can do the y-sort. Each instance writes a depth derived from its sort line (the bottom of its footprint or its feet) and a tie-break (left to right, moving parts after their building); the fragment shader discards empty pixels, and draw order no longer matters. No per-frame sorting on the CPU. The key has 23 bits, which a 24-bit depth buffer keeps apart exactly.
+- **Most of the city is static.** Each region keeps instance buffers for its roads, shadows, standing objects and glows. They are rebuilt only when something in that region changes, inside a budget of 4 ms per frame, nearest region first. A frame draws a few dozen region buffers.
 
-Animation is done in the vertex shader. An animated sprite's frames sit side by side in the atlas, and the instance carries frame count, speed and a phase from its position hash. Fountains, flags, rotors and crops animate with no per-frame CPU work. The placement pop-in is also a shader effect driven by the instance's birth time.
+Animation is done in the vertex shader. An animated sprite's frames are neighbours in the atlas table, and the instance carries frame count, cycle length, speed and a phase. Fountains, flags, rotors and water sparkle animate with no per-frame CPU work. The placement pop-in is also a shader effect driven by the instance's birth time: 0.4 s, ease-out-back from 55% of the height.
 
-### The frame at normal zoom (1× and closer)
+**Pixel exactness by construction.** The scene is not drawn to the screen. It is drawn into an off-screen target with one texel per art pixel (per 2, 4, 8 or 16 art pixels at far zoom), at whole-number positions, with `texelFetch` only. Then the target is copied to the screen enlarged by the zoom factor, nearest neighbour. A sprite pixel is therefore always a square of whole screen pixels, at every zoom, and the cost of a frame depends on the scene's size in art pixels, not on the zoom.
 
-In the order required by the art bible's renderer contract:
+### The frame at close zoom (1/2 and closer)
 
-1. Ground chunk textures.
-2. Water sparkle.
-3. Roads, paths and plazas (instanced tiles from per-region buffers).
-4. Ground shadows drawn opaque into a separate target, then composited once at 27% (less at night).
-5. Depth-tested objects: region buffers, then moving agents.
-6. Particles (smoke, dust, coins, confetti), budgeted.
-7. Cloud shadows, gulls, blimp, weather.
-8. Day and night grade as a full-screen multiply.
-9. Night: the lit-window atlas at night opacity with the same depth test, then stepped additive glows.
-10. Overlays: selection brackets, ghost, coverage and synergy overlays, bubbles, floating numbers.
+1. Ground: one picture per chunk from the cache.
+2. Roads and water sparkle (flat, never overlapping, no sorting).
+3. Ground shadows: every shadow shape marks the stencil buffer, then one fill darkens the marked texels by 27% (less at night). Overlapping shadows count once, as the art bible requires.
+4. Standing objects with the depth test: trees, lamps, buildings, their moving parts.
+5. Cloud shadows at 8.5%, gulls and their shadows.
+6. Day and night grade as a full-screen multiply.
+7. Night: lit windows through the same depth test, at night opacity; then stepped additive glows.
 
-Picking uses the tile grid first and then the real sprite pixels (kept from `Pix`), as the reference does, so clicking a tower picks the tower.
+Details that the prototype also hides at zoom 1 (lamps, sparkle, the shadows of trees) carry a flag and are skipped below zoom 2. Moving agents, particles, weather and overlays join this list in the milestones that bring them (M3 to M5).
+
+Picking will use the tile grid first and then the real sprite pixels (kept from `Pix`), as the reference does, so clicking a tower picks the tower (M3).
 
 ### Far zoom
 
-The art bible requires integer zoom. Below 1× that is impossible, and seeing the whole megacity is a core promise, so far zoom is a deliberate, separately designed mode. The owner agreed to this; the exact look is chosen from rendered examples in M2.
+The art bible requires integer zoom. Below 1× that is impossible, and seeing the whole megacity is a core promise, so far zoom is a deliberate, separately designed mode. The owner agreed to this; the exact look is chosen from rendered examples (question 59).
 
 | Zoom | Technique | What is shown |
 |---|---|---|
-| 8× to 1× | Full pipeline | Everything |
-| 1/2 | Full pipeline with an automatically generated half-size sprite set | Buildings, nature, cars as light dots, smoke. No pedestrians. |
-| 1/4 and beyond | **Region impostors.** Each region's static content is rendered once into a small texture at that zoom and reused until the region changes. | One quad per region, plus traffic dots, beacons, night lights, cloud shadows, sky life. |
+| 16× to 1× | Live pipeline | Everything |
+| 1/2 | Live pipeline with half-size sprites | Buildings, nature, roads, shadows, lights. No lamps, no sparkle. |
+| 1/4, 1/8, 1/16 | **Region pictures.** Each region is drawn once into a picture at that zoom and reused until the region, or a neighbour that reaches into it, changes. | One quad per region, traffic dots by day, headlights by night, cloud shadows. |
 
-The half-size sprites are produced at boot by a palette-preserving reduction (each 2×2 block becomes its most important colour, outline pixels take priority), so far views keep the palette and the crisp look instead of turning into a blurred photo. This will be rendered both ways and shown to the user before it is locked.
+Small sprites are produced at boot (`src/art/lod.ts`): at level n every block of 2ⁿ×2ⁿ pixels becomes one pixel, chosen by majority from the block's own colours, so far views keep the palette and the crisp look. Every level is reduced directly from the full-size sprite, and the block grid is tied to the sprite's anchor, so a building reduces the same way wherever it stands. The two candidate looks differ in how they treat the outline: "bold" lets it win at half size, "clean" drops it at every level.
 
-Impostors are baked a few per frame and cached with a memory budget. At 1/16 zoom on a 1080p screen the view is 1,920×1,080 tiles: an entire late-game megacity on one screen, drawn with a few hundred quads.
+A region picture is baked on the GPU from the same instance lists as the live path: painted ground, roads, the shadows and objects of the region and its eight neighbours (so nothing is cut at the border). Its alpha channel marks shadow, and the frame darkens those texels, so the strength of shadows still follows the time of day. A second picture holds lit windows and glows for the night. Pictures are baked inside the frame's budget, nearest first, and cached in texture arrays with a memory limit.
 
-Far-zoom traffic needs no simulation: each road tile draws a small light whose position along the tile is a function of time and a position hash.
+Far-zoom traffic needs no simulation: every straight run of road carries dots whose position is a function of time and a hash. All dots on screen are one draw call.
+
+### What M2 measured
+
+A stress city of 100,000 buildings (generated in about 2 s) at 1280×900:
+
+| Zoom | Main thread per frame | Draw calls | Sprites sent |
+|---|---|---|---|
+| 2× | 0.2 ms | 27 | 11,000 |
+| 1× | 0.3 ms | 27 | 11,000 |
+| 1/2 | 0.3 ms | 51 | 31,000 |
+| 1/4 | 0.4 ms | 7 | 4,500 (traffic dots) |
+| 1/8 | 0.5 ms | 19 | 16,000 (traffic dots) |
+| 1/16 | 1.0 ms | 40 | 32,000 (traffic dots) |
+
+Flying across the city at 2× keeps the main thread under 1 ms in 95% of frames. These numbers do not grow with the size of the city, only with the size of the screen. `npm run perf` repeats the measurement and fails if the main thread needs more than 4 ms or a view more than 120 draw calls.
+
+The development and test machines have no graphics card: Chromium draws with a software renderer there, at 10 to 30 fps. So the frame rate on real hardware is not proven by the tests. The test enforces 60 fps only when it finds a real GPU; the debug overlay shows the rate on any machine. Until the owner or a tester confirms it on the reference machine, the 60 fps target counts as expected, not as verified.
+
+Known limits: positions inside a region are 16-bit, and the sort key covers views up to 16,000 art pixels high at close zoom, which is more than an 8K screen shows at 1/2. Shaders only ever see positions relative to the view, so distance from the centre costs no precision; the world ends half a billion tiles out in every direction, where two chunk coordinates no longer fit into one exact number. Touch pinch-zoom is not implemented yet (it belongs to the input work of M3).
 
 ### Budgets
 
@@ -175,7 +209,7 @@ Far-zoom traffic needs no simulation: each road tile draws a small light whose p
 | Simulation | Under 1 ms per tick on average |
 | Autosave | In the background, no visible hitch |
 
-A **stress city generator** is built in milestone M2, before any content, to prove these numbers early.
+The **stress city generator** (`src/sim/world/stress.ts`, the "Stress city" button of the world page, or `?stress=100000`) was built in milestone M2, before any content, to prove these numbers early. See "What M2 measured" above.
 
 ## 5. Simulation
 

@@ -152,3 +152,34 @@ The bible's section 14 fixes the frames, the button shape, the bar segment, the 
 - **Label on gold.** Gold buttons use the darkest wood tone (`#3f2832`) for their label; the cream text colour is too weak on gold.
 - **Button height.** Buttons are never stretched in height (26 CSS px at 2×), so the bevel and lip keep their pixel rows. Only the width follows the label.
 
+### 28. The scene is drawn at whole art pixels into an off-screen target, then enlarged
+**Decision.** The renderer never draws to the screen at zoom. It draws the visible world into a target with one texel per art pixel (per 2, 4, 8 or 16 art pixels at far zoom), with whole-number positions and unfiltered texture reads, and copies that to the screen enlarged by the zoom factor with nearest-neighbour sampling.
+**Why.** The art bible's rules (integer zoom, snapped positions, no filtering) become properties of the pipeline instead of things every shader has to get right. A sprite pixel cannot land between screen pixels. As a bonus, the cost of a frame depends on how much world is visible, not on the zoom, and a 4K screen at 4× costs the same as a 1080p screen at 2×.
+**How it is checked.** `tests/e2e/world.spec.ts` compares the scene with a painter's algorithm written for the test, texel by texel, and compares the screen with the scene at several zooms.
+**Cost.** One extra full-screen copy per frame, and effects that want sub-pixel motion (none are planned) would need their own pass.
+
+### 29. Ground shadows use the stencil buffer
+**Decision.** Shadow shapes are drawn with colour writes off and mark the stencil buffer; one full-screen fill then darkens the marked texels. `ARCHITECTURE.md` used to plan a separate shadow target.
+**Why.** The effect required by the art bible is "all shadows are one layer; overlaps do not get darker". A stencil mark is exactly that, needs no second target and no extra texture read.
+**Cost.** None found. Far-zoom pictures cannot keep a stencil, so they store the same mark in their alpha channel.
+
+### 30. Far zoom from 1/4 outwards shows pictures of regions
+**Decision.** At 1/2 the normal pipeline runs with half-size sprites. From 1/4 outwards each region of 64×64 tiles is drawn once into a picture and reused until the region or a neighbour changes. Traffic, cloud shadows and the time of day are added per frame; shadows are stored as a mark in the picture's alpha, so their strength still follows the time of day, and lit windows are a second picture.
+**Why.** At 1/16 a screen shows about a million tiles. Drawing every building there each frame is the one thing that cannot scale. A picture per region makes the frame cost a few hundred quads whatever stands in them.
+**Cost.** The first look at a new far view fills in over a moment (pictures are baked inside the frame budget, nearest first), and animated buildings stand still from 1/4 outwards. Life at that distance comes from traffic dots, cloud shadows and the lights.
+
+### 31. Small sprites are reduced from the full-size art by majority vote, aligned to the anchor
+**Decision.** See `ART_PIPELINE.md` section 3b. Every level is derived directly from the full-size sprite; the colour of a block is its most frequent colour, ties go to the darker one; the block grid starts at the sprite's anchor.
+**Why.** Tried first and rejected after looking at renders: halving step by step with ties to the lighter colour. By 1/8 every roof had turned cream, and the bold look at 1/4 was a dark blob. Majority vote from the original keeps the roof colour to the end. Anchor alignment is what makes a building look the same on every tile and keeps the reduced ground and the reduced sprites in register.
+**Open.** Which of the two outline treatments is used is the owner's choice (question 59). Both stay switchable until then.
+
+### 32. The world is endless mainland, with water kept away from the town centre
+**Decision.** The terrain is rolling land with rivers, lakes and seas carved in by separate noise fields, read at a bent position so coasts look natural. Around tile (0, 0) land is guaranteed: rivers begin 30 tiles out, lakes 45, seas 170. The prototype's bay and pond are kept where they were.
+**Why.** The prototype was an island, which contradicts "no size limit". An endless ocean with islands would make the first expansion a bridge problem. A mainland lets a city grow in every direction and still meets water often enough to be pretty and to give harbours and bridges a place later.
+**Cost.** Free placement means a player can still be boxed in by a lake at some point; bridges and land reclamation (content of later milestones) are the answer, and nothing is ever blocked for good.
+
+### 33. Tests compare the renderer with a second, plain implementation
+**Decision.** `tests/e2e/reference.ts` is a painter's algorithm of about 150 lines: ground, flat sprites, one shadow layer, standing sprites sorted back to front. Browser tests build the same world in Node, ask the page for its scene and require equality (shadowed texels may differ by one step of rounding).
+**Why.** "Pixel-perfect" is the milestone's acceptance criterion and cannot be judged by eye across a whole screen. Screenshots stored in the repository would break with every art change; a second implementation does not.
+**Limit.** Both sides share the region builder (which sprite stands where) and the atlas. Those are covered by their own unit tests and by looking at renders.
+

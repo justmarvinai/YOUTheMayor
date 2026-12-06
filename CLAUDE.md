@@ -6,7 +6,7 @@ The file above holds the project rules. Everything in it applies. The notes belo
 
 ## Start of every session
 
-1. Check the development gate in `AGENTS.md` section 0. If it says PLANNING, write documents only.
+1. Check the development gate in `AGENTS.md` section 0. If it says PLANNING or WAITING FOR THE OWNER, write documents only.
 2. Read "Where we are" in `ROADMAP.md` and any new answers in `USER_QUESTIONS.md`.
 3. Tell the owner in one or two sentences what you are about to do.
 

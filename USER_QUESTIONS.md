@@ -2,11 +2,12 @@
 
 ## Status
 
-**Everything is answered. There are no open questions.**
+**One question is open: 59, the far-zoom look.** It is the first one below, with renders to look at. Nothing waits for it; milestone M3 can start either way.
 
 - 2026-12-06: you answered questions 2, 3, 4 and 5 and accepted the recommended default (★) for everything else.
 - 2026-12-06: you accepted the defaults for all six follow-up questions (5a and 53 to 57) and gave permission to start coding milestone M1.
 - 2026-12-06: after M1 you answered question 58 ("whatever you recommend"), connected the repository to Vercel, and gave permission to start milestone M2.
+- 2026-12-06: milestone M2 ends with question 59.
 
 Your answers changed the plan in three big ways:
 
@@ -18,7 +19,17 @@ New questions that come up during development are added at the top of this file,
 
 ---
 
-# Part 0. Questions from development (answered)
+# Part 0. Questions from development
+
+### 59. The far-zoom look (decision gate of milestone M2)
+When you zoom out past 1×, the game shows small versions of every sprite: half size at 1/2, then quarter, eighth and sixteenth. They are generated from the full-size art, in the same palette, with hard pixels. The one open choice is what happens to the dark outline. The renders are in `docs/art/review/`: `m2-far-zoom-true-size.png` (as the game shows it), `m2-far-zoom-enlarged.png` (the same, enlarged 3×) and `m2-far-zoom-night.png`. In the running game the "Far look" buttons switch between the two.
+
+- ★ **A. Bold.** At 1/2 every building keeps a full dark outline, like a tiny icon of itself. The view one step out looks like the close view, only smaller: same contrast, buildings clearly separated. At 1/4 the pavements of the streets show as light lines, which makes the street grid very easy to read.
+- **B. Clean.** No outlines at any distance, only the bodies of the sprites. Lighter and softer, a little like a model of the city. At 1/4 the streets are dark lines and the picture is calmer, but buildings blend into each other more at 1/2.
+
+At 1/8 and 1/16 the two are nearly the same. I recommend A because the outline is the signature of this art style, and the step from 1× to 1/2 is the one players will use most. If you like A but find the light street lines at 1/4 too bright, say so; that is a small change. If you would like to see a third variant (for example A at 1/2 and B from 1/4), I can render it.
+
+**Answer:** open. M3 does not depend on it; both looks stay switchable until you choose.
 
 ### 58. The grey for disabled buttons
 The art bible says disabled buttons use "a grey ramp" but does not list its colours, and new ramps need your agreement. For milestone M1 I chose six muted violet-greys that sit between the panel colours: `#1f1d2e`, `#2c2a40`, `#353349`, `#434159`, `#55536c`, `#6a6883`. You can see the result as the "Disabled" button in `docs/art/review/m1-interface-kit.png`, next to the four other button styles.

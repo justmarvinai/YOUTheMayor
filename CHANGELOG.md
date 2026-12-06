@@ -28,6 +28,21 @@ Milestone M1, "Skeleton and art toolkit" (2026-12-06), the first code:
 - The owner connected the repository to Vercel; the M1 build is deployed.
 - The owner gave permission to start milestone M2 (world and renderer). `AGENTS.md` now says "IN DEVELOPMENT, milestone M2".
 
+Milestone M2, "World and renderer" (2026-12-06):
+
+- **An endless world.** The land is generated from a seed and has no edge: meadows, forests of pine and broadleaf trees, rivers that wander into lakes and seas, beaches. Around the town centre the ground is always dry; the prototype's bay and pond are where they were.
+- **The world view is now what the page shows.** Drag to move, wheel or + and - to zoom, WASD or the arrow keys to fly. Fourteen zoom steps from 16× down to 1/16. The sprite sheets of M1 moved to `?view=art` (there is a link in the corner).
+- **A new renderer on the graphics card**, built so that a pixel of the art is always a whole number of screen pixels: one layer of shadows, correct overlap of everything that stands, water sparkle, drifting cloud shadows, gulls, street lamps, a day that turns to dusk and night, lit windows and soft glows, animated flags, rotors and fountains, and the little pop when something is placed.
+- **Far zoom.** From 1/2 outwards the city is shown with small versions of every sprite, generated from the full-size art in the same palette. From 1/4 outwards each part of the map is drawn once into a picture and reused, with moving traffic dots by day and headlights and lit windows by night. That is what lets the whole city fit on one screen.
+- **A test city of 100,000 buildings** behind the "Stress city" button. It is built in about two seconds. With it, a frame keeps the main thread busy for 0.2 to 1 ms and needs 7 to 51 draw calls at any zoom; the cost depends on the size of the screen, not of the city.
+- **Temporary tools** to try things out: place a road, a cottage, a tower or a turbine, bulldoze, stop the clock at noon, dusk or night, switch between the two far-zoom looks. They are test controls, not the game's interface.
+- **A debug panel** with frame rate, worst frame, main-thread time, draw calls, sprites, chunks, regions and worker jobs.
+- **Proof of pixel exactness.** A browser test builds the same town a second time with the simplest possible drawing method and compares it with the graphics card's picture, pixel by pixel, at 2×, 1×, 1/2 and 1/4. Another checks that every whole zoom is the same picture enlarged.
+- New tools: `npm run perf` (the 100,000-building measurement), `npm run review:world` (review sheets of the world view), `tools/terrain-map.js` (a map of the generated land), `tools/lod-sheet.js` (the small sprites side by side).
+- Review sheets of this milestone are in `docs/art/review/`: both far-zoom looks by day, enlarged and by night, and close zoom by day, dusk and night.
+- **One new question for the owner: 59**, the far-zoom look (bold or clean), with a recommendation.
+- Not confirmed yet: 60 frames per second on real hardware. The machines this was built and tested on have no graphics card, so the frame rate could only be measured with a software renderer. The debug panel shows it on any machine.
+
 ### Changed
 
 The plan was updated on 2026-12-06 with the owner's answers to questions 2, 3, 4 and 5. Every other question keeps its recommended default.

@@ -6,10 +6,10 @@ Version **0.0.1 is the first full release.** Everything before it is a developme
 
 | | |
 |---|---|
-| **Current milestone** | M2 World and renderer |
-| **Status** | In progress. The owner gave permission to code M2 on 2026-12-06. M1 is finished and deployed. |
-| **Open with the owner** | Nothing right now. M2 ends with a decision for the owner: the far-zoom look, chosen from renders. |
-| **Next action** | Finish M2, report, and ask for permission before M3. |
+| **Current milestone** | M2 World and renderer: finished, waiting for the owner |
+| **Status** | M2 is built, tested and pushed (2026-12-06). M3 has not been started and will not be without the owner's permission. |
+| **Open with the owner** | 1. Permission to start M3. 2. Question 59 in `USER_QUESTIONS.md`: the far-zoom look (renders in `docs/art/review/`). 3. A look at the frame rate on a real machine: open the deployed page, press "Build 100,000" and read the debug panel at 2× and at 1/8. |
+| **Next action** | Wait for the owner. Then M3: building and saving. |
 
 Permission is given milestone by milestone. M3 does not start until the owner says so.
 
@@ -79,25 +79,33 @@ State of the acceptance check: met. Build and tests pass in CI, the site is depl
 
 Goal: prove the hardest technical promise first.
 
-- [ ] WebGL2 context, shader and buffer utilities, atlas packer (colour, night, shadow)
-- [ ] Camera: integer zoom levels, snapped origin, pan, zoom toward the cursor, keyboard and mouse
-- [ ] Infinite seeded terrain: height field, water classes, sand, grass tones, forests, rivers and lakes
-- [ ] Ground chunk painter in a worker, texture cache with a memory limit
-- [ ] Nature objects from the terrain (trees, bushes, rocks) with jitter and variants
-- [ ] Instanced sprite batches per region with depth-buffer sorting
-- [ ] Shadow pass composited once; water sparkle; cloud shadows; gulls
-- [ ] Day and night grade; night light layer; stepped glows; street lamps
-- [ ] Shader-driven frame animation and placement pop-in
-- [ ] Stress city generator and a performance scene with an automated frame-time check
-- [ ] Far zoom: half-size sprite generation in two candidate styles, region impostors, traffic dots
-- [ ] Debug overlay: frame time, draw calls, instances, chunks
-- [ ] **Decision gate:** show the owner far-zoom renders in both styles and close zoom by day and night; lock the far-zoom look
+- [x] WebGL2 context, shader and buffer utilities, atlas packer (colour, night, shadow)
+- [x] Camera: integer zoom levels, snapped origin, pan, zoom toward the cursor, keyboard and mouse
+- [x] Infinite seeded terrain: height field, water classes, sand, grass tones, forests, rivers and lakes
+- [x] Ground chunk painter in a worker, texture cache with a memory limit
+- [x] Nature objects from the terrain (trees, bushes, rocks) with jitter and variants
+- [x] Instanced sprite batches per region with depth-buffer sorting
+- [x] Shadow pass composited once; water sparkle; cloud shadows; gulls
+- [x] Day and night grade; night light layer; stepped glows; street lamps
+- [x] Shader-driven frame animation and placement pop-in
+- [x] Stress city generator and a performance scene with an automated frame-time check
+- [x] Far zoom: half-size sprite generation in two candidate styles, region impostors, traffic dots
+- [x] Debug overlay: frame time, draw calls, instances, chunks
+- [ ] **Decision gate:** show the owner far-zoom renders in both styles and close zoom by day and night; lock the far-zoom look. *Renders shown on 2026-12-06 (question 59); waiting for the owner's choice.*
 
 Acceptance: 100,000 synthetic buildings; 60 fps at 2× zoom and at 1/8 zoom on the reference machine; pixel-perfect at every integer zoom (screenshots compared with the reference look).
 
+How the acceptance stands:
+
+- **100,000 buildings: met.** Generated in about 2 seconds; the renderer's cost per frame does not depend on the size of the city (0.2 ms of main-thread time at 2×, 0.5 ms at 1/8, 7 to 51 draw calls).
+- **Pixel-perfect: met and tested.** A browser test compares the GPU's picture with a plain painter's algorithm, texel by texel, at 2×, 1×, 1/2 and 1/4, and checks that every whole zoom is the same scene enlarged by whole pixels.
+- **60 fps on the reference machine: not yet confirmed.** The development machine has no graphics card, so the frame rate itself could not be measured here. Everything the game controls is far inside the budget, and the test enforces 60 fps whenever it runs on a machine with a GPU. The owner's look at the debug panel settles it.
+
+Not in M2, on purpose: touch pinch-zoom (with the input work of M3), particles and moving agents (M5), biomes (M10).
+
 ## M3. Building and saving
 
-- [ ] World data: chunks, tile arrays, entity table (with a condition field), land plots
+- [ ] World data: land plots, the condition field of the entity table, nature changes as a per-chunk diff (chunks, tile arrays and the basic entity table exist since M2)
 - [ ] Placement rules, ghost with validity, pixel-accurate picking, selection brackets
 - [ ] Roads and paths with auto-tiling, drag to paint, lamp posts
 - [ ] Bulldoze, move, undo
@@ -105,6 +113,7 @@ Acceptance: 100,000 synthetic buildings; 60 fps at 2× zoom and at 1/8 zoom on t
 - [ ] Save and load: format v1 (a mayor's career holding a list of cities; one city in 0.0.1), IndexedDB, compression in a worker, autosave, three slots, export and import, rolling backups
 - [ ] Migration framework with its first test
 - [ ] Temporary build bar
+- [ ] Touch input: one finger pans, two fingers zoom in whole steps
 
 Acceptance: build a small town, reload the page, everything is where it was; export, wipe and import restores it.
 

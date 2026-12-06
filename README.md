@@ -8,7 +8,9 @@ You inherit a sleepy hamlet from the eccentric former mayor, Dindelflute, and gr
 
 ## Status
 
-**Milestone M1 is finished: the skeleton and the art toolkit.** The project builds, tests and is ready to deploy, and all of the prototype's art is ported to the game's code and proven pixel-identical. What you see when you run it is a development page with every sprite and the interface kit; the game itself starts with M2 (the world and the renderer), once the owner allows it. See `ROADMAP.md` for the path to version 0.0.1 (the first full release) and `USER_QUESTIONS.md` for the answers so far and any open question.
+**Milestone M2 is finished: the world and the renderer.** The page shows an endless generated landscape that you can fly over at fourteen zoom steps, by day and by night, drawn by a WebGL2 renderer that keeps every art pixel a whole number of screen pixels. A "Stress city" button builds 100,000 test buildings to prove the scale. There is no game yet: the buttons on the page are test controls. Building and saving come with M3, once the owner allows it. See `ROADMAP.md` for the path to version 0.0.1 (the first full release) and `USER_QUESTIONS.md` for the answers so far and the open question.
+
+The sprite sheets and the interface kit of M1 are at `?view=art`.
 
 ## Run it
 
@@ -24,10 +26,11 @@ npm run dev
 
 | Command | Does |
 |---|---|
-| `npm run dev` | Dev server with the development page |
+| `npm run dev` | Dev server with the world view |
 | `npm run build` | Production build into `dist/` |
 | `npm test` | Unit tests, including the comparison of every sprite with the prototype |
 | `npm run test:e2e` | Browser tests against the production build |
+| `npm run perf` | The performance scene alone: 100,000 buildings at every zoom |
 | `npm run typecheck`, `npm run lint` | TypeScript and Biome checks |
 | `npm run sheet` | Render the art contact sheet to `shots/sheet.png` |
 
