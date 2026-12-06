@@ -1,11 +1,13 @@
 // What the HUD shows, worked out from the city a few times a second. It only reads the city and the tool in hand
 // and returns plain data, so the components just lay it out and tests can check it without a browser. Nothing
 // here goes through all buildings: it reads the economy's totals, the list of building types and one building.
-import { BUILDINGS, type BuildingDef, FAMILIES, type Family } from '../../data/buildings';
+import { type Decimal, ZERO } from '../../core/decimal';
+import { BUILDINGS, type BuildingDef, buildingIndex, FAMILIES, type Family } from '../../data/buildings';
 import { COVERS, type CoverDef, coverCode } from '../../data/covers';
 import { ECONOMY } from '../../data/economy';
 import { rankDef } from '../../data/ranks';
 import { t } from '../../data/strings';
+import { upgradeDef } from '../../data/upgrades';
 import { canBuild, canDemolish, opened } from '../../sim/actions';
 import type { City } from '../../sim/city';
 import { coinBase, type Economy, milestonesAt, nextMilestone } from '../../sim/economy';
@@ -54,6 +56,18 @@ export interface Goal {
   readonly ready: boolean;
 }
 
+/** An upgrade on offer in the upgrades panel. */
+export interface UpgradeOffer {
+  readonly id: string;
+  readonly name: string;
+  /** What it does, as a sentence. */
+  readonly effect: string;
+  readonly price: string;
+  readonly affordable: boolean;
+  /** The miniature of the type it improves. */
+  readonly mini: string | null;
+}
+
 export interface HudModel {
   /** "Maplebrook, a Hamlet". */
   readonly title: string;
@@ -75,18 +89,29 @@ export interface HudModel {
   /** The key of the tool in hand (toolKey). */
   readonly active: string;
   readonly canUndo: boolean;
+  /** The upgrades on offer, cheapest first. */
+  readonly upgrades: readonly UpgradeOffer[];
+  /** The Upgrades button shows once anything has been on offer. */
+  readonly upgradesShown: boolean;
+  /** How many on offer the city can pay for now: the button's badge. */
+  readonly upgradesReady: number;
 }
 
 const BUILDING_NAMES = BUILDINGS.map((d) => named(`building.${d.id}`));
 const COVER_NAMES = COVERS.map((d) => named(`cover.${d.id}`));
 
-export function hudModel(city: City, tool: Tool, canUndo: boolean): HudModel {
+/**
+ * Everything the HUD shows. `held` is coins already earned that are still flying to the counter: the counter
+ * shows them when they land.
+ */
+export function hudModel(city: City, tool: Tool, canUndo: boolean, held: Decimal = ZERO): HudModel {
   const eco = city.economy;
   const food = eco.foodRates();
   const tabs = TABS.map((tab) => ({ tab, slots: slotsOf(city, tab) })).filter((g) => g.slots.length > 0);
+  const upgrades = offersOf(eco);
   return {
     title: t('hud.city', { city: city.name, rank: rankName(eco.rank) }),
-    coins: fmt(eco.coins),
+    coins: fmt(eco.coins.minus(held).max(0)),
     income: small(eco.income()),
     population: fmt(eco.population),
     showFood: food.made.gt(0) || food.used > 0 || eco.food.gt(0),
@@ -99,11 +124,64 @@ export function hudModel(city: City, tool: Tool, canUndo: boolean): HudModel {
     land: opened(city, 'land'),
     active: toolKey(tool),
     canUndo,
+    upgrades,
+    upgradesShown: upgrades.length > 0 || eco.upgrades.size > 0,
+    upgradesReady: upgrades.filter((u) => u.affordable).length,
   };
 }
 
+function offersOf(eco: Economy): UpgradeOffer[] {
+  return eco
+    .offered()
+    .sort((a, b) => a.cost - b.cost)
+    .map((u) => {
+      const d = buildingIndex(u.building);
+      const def = BUILDINGS[d] as BuildingDef;
+      const effect = def.makes ? 'upgrades.effect.makes' : 'upgrades.effect.coins';
+      return {
+        id: u.id,
+        name: named(`upgrade.${u.id}`),
+        effect: t(effect, { name: BUILDING_NAMES[d] as string, factor: u.factor }),
+        price: price(u.cost),
+        affordable: eco.coins.gte(u.cost),
+        mini: def.mini ?? null,
+      };
+    });
+}
+
+/** An upgrade's name, from its id. */
+export const upgradeName = (id: string): string => (upgradeDef(id) ? named(`upgrade.${id}`) : id);
+
 /** The name of a City Rank, counted from 1. */
 export const rankName = (rank: number): string => named(`rank.${rankDef(rank)?.id ?? 'hamlet'}`);
+
+/** What a City Rank opens: the buildings and roads of that rank, then the rest by name. */
+function opensAt(rank: number): string[] {
+  return [
+    ...BUILDINGS.filter((d) => d.rank === rank && d.cost).map((d) => named(`building.${d.id}`)),
+    ...COVERS.filter((d) => d.rank === rank).map((d) => named(`cover.${d.id}`)),
+    ...(rankDef(rank)?.opens ?? []).map((k) => named(`unlock.${k}`)),
+  ];
+}
+
+/** The banner of a new City Rank. */
+export interface RankBanner {
+  /** "Maplebrook is now a Village!" */
+  readonly title: string;
+  /** What the rank multiplies. */
+  readonly boost: string;
+  /** What it opens, or '' when nothing new opens. */
+  readonly opens: string;
+}
+
+export function rankBanner(city: City, rank: number): RankBanner {
+  const opens = opensAt(rank);
+  return {
+    title: t('banner.rank', { city: city.name, rank: rankName(rank) }),
+    boost: t('banner.rank.boost', { factor: ECONOMY.rankFactor }),
+    opens: opens.length ? t('banner.rank.opens', { list: listOf(opens) }) : '',
+  };
+}
 
 function goalOf(eco: Economy): Goal | null {
   const next = eco.nextRank();
@@ -119,12 +197,7 @@ function goalOf(eco: Economy): Goal | null {
   }));
   const parts = [Math.min(1, next.population / Math.max(1, def.population))];
   for (const n of next.needs) parts.push(Math.min(1, n.have / n.count));
-  // What opens: the buildings and roads of that rank, then the rest by name.
-  const opens = [
-    ...BUILDINGS.filter((d) => d.rank === next.rank && d.cost).map((d) => named(`building.${d.id}`)),
-    ...COVERS.filter((d) => d.rank === next.rank).map((d) => named(`cover.${d.id}`)),
-    ...def.opens.map((k) => named(`unlock.${k}`)),
-  ];
+  const opens = opensAt(next.rank);
   return {
     name: named(`rank.${def.id}`),
     citizens: {

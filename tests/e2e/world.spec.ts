@@ -223,7 +223,7 @@ test('a new building pops in from 55% of its height and settles on its exact pix
 test('the build bar builds, lays roads, bulldozes, undoes and buys land; wheel and drag move the view', async ({
   page,
 }) => {
-  const { errors } = await openWorld(page, 'day=0.3&t=0&x=12&y=4');
+  const { errors } = await openWorld(page, 'day=0.3&t=0&x=12&y=4&bubbles=0');
   const handle = <T>(fn: (mm: WorldHandle) => T): Promise<T> =>
     page.evaluate(`(${fn.toString()})(window.mm)`) as Promise<T>;
   const bar = (name: string): Promise<void> => pick(page, name);
@@ -360,7 +360,7 @@ test('touch: a tap builds, two taps lay a road, one finger pans and two fingers 
 }) => {
   const context = await browser.newContext({ hasTouch: true, viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
-  const { errors } = await openWorld(page, 'day=0.3&t=0&x=4&y=4');
+  const { errors } = await openWorld(page, 'day=0.3&t=0&x=4&y=4&bubbles=0');
   const handle = <T>(fn: (mm: WorldHandle) => T): Promise<T> =>
     page.evaluate(`(${fn.toString()})(window.mm)`) as Promise<T>;
   const bar = (name: string): Promise<void> => pick(page, name, 'tap');

@@ -1,9 +1,10 @@
 // The game page: a city on a full-window canvas with the HUD (top bar, rank, build bar, status line, the card of
-// the selected building), the save panel, and the development panel (debug lines, zoom, time of day, the stress
-// city).
+// the selected building, upgrades), the effects over the city (bubbles, numbers, coins, celebrations), the save
+// panel, and the development panel (debug lines, zoom, time of day, the stress city).
 // One city is shown at a time. A renderer belongs to one world, so another city gets a canvas and a renderer of
 // its own.
 import type { Art } from '../art/registry';
+import { ZERO } from '../core/decimal';
 import { randomSeed } from '../core/ids';
 import { TS } from '../core/units';
 import { BUILDINGS, type BuildingDef } from '../data/buildings';
@@ -16,6 +17,7 @@ import { stressCity } from '../sim/world/stress';
 import type { World } from '../sim/world/world';
 import { el } from './dom';
 import { Hud, type ScreenBox } from './hud/hud';
+import { Juice } from './juice';
 import { attachPointer } from './pointer';
 import { SavePanel } from './savepanel';
 import { Saving } from './saving';
@@ -31,6 +33,8 @@ const VISIBLE_MAX = 2000;
 const TEST_SEED = 4242;
 /** How often the HUD works out its numbers again, in milliseconds: ten times a second, like the simulation. */
 const HUD_MS = 100;
+/** How long the camera takes to glide to the Town Hall for a new rank, in milliseconds. */
+const GLIDE_MS = 1200;
 
 /** What tests and tools may reach when the page is opened with ?test=1. */
 export interface TestHandle {
@@ -41,6 +45,7 @@ export interface TestHandle {
   readonly state: { day: number; time: number; clock: boolean; animate: boolean };
   readonly tools: Tools;
   readonly hud: Hud;
+  readonly juice: Juice;
   /** Resolves when nothing is being loaded, built or painted any more. */
   settled(): Promise<void>;
   /** Frame times of the last frames in milliseconds: time between frames, and main-thread time in the renderer. */
@@ -62,7 +67,8 @@ function button(label: string, onclick: () => void, cls = '', title?: string): H
 /**
  * Query parameters, all optional, for screenshots and tests:
  *   seed, x, y (tiles), zoom, day (0..1, stops the clock), t (seconds, stops animation), sky=0,
- *   stress (number of buildings, in a test city where all land is open), hud=0, test=1, debug=1
+ *   stress (number of buildings, in a test city where all land is open), hud=0, test=1, debug=1,
+ *   bubbles=0 (the economy is not told what is on screen, so no bubble ever comes between a click and the map)
  * Without them the page continues the city played last, or founds one (with ?test=1 always the same one). With
  * `seed` or `stress` it shows the city asked for and does not touch the saves.
  */
@@ -118,6 +124,9 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
   const ratio = (): number => (canvas ? canvas.width / Math.max(1, canvas.clientWidth) : devicePixelRatio);
 
   let hud: Hud | undefined;
+  let juice: Juice | undefined;
+  /** When the HUD last worked out its numbers; 0 makes the next frame do it. */
+  let hudAt = 0;
   const tools = new Tools({
     city: () => city as City,
     art,
@@ -127,7 +136,26 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
       stage.classList.toggle('is-tool', tools.tool.kind !== 'select');
     },
   });
-  hud = new Hud({ city: () => city as City, tools, art });
+  hud = new Hud({
+    city: () => city as City,
+    tools,
+    art,
+    held: () => juice?.held ?? ZERO,
+    opening: () => savePanel.close(),
+  });
+  const effects = q.get('hud') !== '0';
+  const bubbles = q.get('bubbles') !== '0';
+  juice = new Juice({
+    art,
+    camera,
+    city: () => city as City,
+    ratio: () => ratio(),
+    counter: () => hud?.counterAt() ?? null,
+    landed: () => {
+      hud?.bump();
+      hudAt = 0;
+    },
+  });
 
   /** Show a city: a fresh canvas and renderer for its world. False if this browser cannot draw it. */
   const show = (next: City): boolean => {
@@ -140,7 +168,10 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     }
     renderer?.dispose();
     stopStress();
-    stage.replaceChildren(c);
+    juice?.reset();
+    glide = null;
+    if (effects && juice) stage.replaceChildren(c, juice.canvas);
+    else stage.replaceChildren(c);
     if (canvas) observer.unobserve(canvas);
     sizeTo(c, Math.round(stage.clientWidth * devicePixelRatio), Math.round(stage.clientHeight * devicePixelRatio));
     observer.observe(c);
@@ -198,9 +229,16 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     pan: (dx, dy) => pan(camera, dx, dy),
     zoom: zoomTo,
     ratio,
+    claim: (sx, sy) => effects && city !== undefined && (juice as Juice).claim(sx, sy),
   });
+  /** The camera's glide to the Town Hall for a new rank: from, to, and when it started. */
+  let glide: { x0: number; y0: number; x1: number; y1: number; at: number } | null = null;
   // Any input means the player is at the game: income stays full and bubbles keep coming (docs/ECONOMY.md 9).
-  const attend = (): void => city?.economy.attend(city.world.now);
+  // It also takes the camera back from a glide.
+  const attend = (): void => {
+    glide = null;
+    city?.economy.attend(city.world.now);
+  };
   page.addEventListener('pointerdown', attend, { capture: true });
   page.addEventListener('wheel', attend, { capture: true, passive: true });
   window.addEventListener('keydown', attend, { capture: true });
@@ -239,8 +277,9 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
       e.preventDefault();
       openDev(debug.hidden === true);
     } else if (key === 'escape') {
-      if (!tools.cancel() && savePanel.isOpen) savePanel.close();
-    } else if (key === 'r') tools.rotate();
+      if (!tools.cancel() && !hud?.closePanel() && savePanel.isOpen) savePanel.close();
+    } else if (key === 'u') hud?.togglePanel('upgrades');
+    else if (key === 'r') tools.rotate();
     else if (key === 'b') tools.toggle({ kind: 'bulldoze' });
     else if (key === 'v') tools.toggle({ kind: 'move' });
     else if (key === 'delete' || key === 'backspace') tools.demolishSelected();
@@ -249,6 +288,10 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     else keys.add(key);
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
+  // A hidden page draws no frames: coins in the air land at once, so the counter is never left short.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) juice?.finish();
+  });
   window.addEventListener('blur', () => keys.clear());
 
   // ── panels ──
@@ -319,7 +362,14 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     el(
       'div',
       { class: 'hud-row' },
-      button(t('save.open'), () => savePanel.toggle(), 'hud-saves'),
+      button(
+        t('save.open'),
+        () => {
+          hud?.closePanel();
+          savePanel.toggle();
+        },
+        'hud-saves',
+      ),
     ),
   );
   const showCity = (): void => {
@@ -337,6 +387,7 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
       hud.element,
       el('div', { class: 'hud-left' }, devButton, debug, controls),
       el('div', { class: 'hud-right' }, cityPanel, savePanel.element),
+      juice.top,
     );
   syncZoom();
 
@@ -410,7 +461,6 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
   const onScreen: number[] = [];
   let quiet = 0;
   let shownAt = 0;
-  let hudAt = 0;
   const cardBox: ScreenBox = { x0: 0, y0: 0, x1: 0, y1: 0 };
   /** Where the selected building's footprint is on screen, in CSS pixels, or null. */
   const selectedBox = (c: City, cv: HTMLCanvasElement): ScreenBox | null => {
@@ -429,6 +479,28 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     cardBox.y1 = y1 / k;
     return cardBox;
   };
+  /**
+   * A new City Rank: the camera glides to the Town Hall, fireworks go up over it, confetti falls and the banner
+   * comes. The Town Hall can stand anywhere, so it is looked for once, among all buildings.
+   */
+  const celebrate = (c: City, rank: number, now: number): void => {
+    const e = c.world.entities;
+    let hall = -1;
+    for (let id = 0; id < e.span && hall < 0; id++)
+      if (e.alive(id) && (BUILDINGS[e.def[id] as number] as BuildingDef).permanent) hall = id;
+    (juice as Juice).celebrate(c, hall);
+    hud?.celebrate(rank);
+    if (hall < 0) return;
+    const def = BUILDINGS[e.def[hall] as number] as BuildingDef;
+    // The Town Hall's front comes to 62% of the screen's height: under the banner, with sky over it for the
+    // fireworks.
+    const x1 = ((e.x[hall] as number) + def.fw / 2) * TS;
+    const y1 = ((e.y[hall] as number) + def.fh) * TS - (0.12 * (canvas?.height ?? 0)) / camera.zoom;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      camera.x = x1;
+      camera.y = y1;
+    } else glide = { x0: camera.x, y0: camera.y, x1, y1, at: now };
+  };
   const waiting: (() => void)[] = [];
   const frame = (now: number): void => {
     const c = city as City;
@@ -443,7 +515,7 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     c.day = state.day;
     c.advance(dt * 1000);
     // Bubbles come over buildings the player can see. A second is soon enough to notice where the camera went.
-    if (now - visibleAt > 1000) {
+    if (bubbles && now - visibleAt > 1000) {
       visibleAt = now;
       const v = viewOf(camera, cv.width, cv.height);
       const x0 = Math.floor(v.originX / TS);
@@ -457,6 +529,21 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
         VISIBLE_MAX,
       );
     }
+    // What the economy did: news for the status line, and effects in the city.
+    const events = c.economy.events;
+    if (events.length)
+      for (const e of events.splice(0)) {
+        hud?.news(c, e);
+        if (effects) (juice as Juice).event(c, e);
+        if (e.kind === 'rank') celebrate(c, e.rank, now);
+      }
+    if (glide) {
+      const q = Math.min(1, (now - glide.at) / GLIDE_MS);
+      const u = q < 0.5 ? 4 * q * q * q : 1 - (-2 * q + 2) ** 3 / 2;
+      camera.x = glide.x0 + (glide.x1 - glide.x0) * u;
+      camera.y = glide.y0 + (glide.y1 - glide.y0) * u;
+      if (q >= 1) glide = null;
+    }
     const speed = (700 * dt * ratio()) / camera.zoom;
     if (keys.has('a') || keys.has('arrowleft')) camera.x -= speed;
     if (keys.has('d') || keys.has('arrowright')) camera.x += speed;
@@ -469,6 +556,10 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     if (hover) tools.point(...toWorld(hover[0], hover[1]));
     tools.draw(r.overlay, viewOf(camera, cv.width, cv.height), state.time);
     r.render({ camera, day: state.day, time: state.time });
+    if (effects) {
+      (juice as Juice).frame(now, cv.width, cv.height);
+      stage.classList.toggle('is-bubble', hover !== null && (juice as Juice).hits(hover[0], hover[1]));
+    }
     const s = r.stats;
     cpuMs.push(s.cpuMs);
     if (cpuMs.length > 240) cpuMs.shift();
@@ -544,6 +635,7 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
       state,
       tools,
       hud: hud as Hud,
+      juice: juice as Juice,
       settled,
       timings: () => ({ frame: [...frameMs], cpu: [...cpuMs] }),
       stress,

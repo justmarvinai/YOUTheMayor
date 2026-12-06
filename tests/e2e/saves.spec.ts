@@ -34,7 +34,8 @@ function town(page: Page): Promise<unknown> {
 test('a town is all there after a reload, and comes back from an exported file after its slot is deleted', async ({
   page,
 }, info) => {
-  const { errors } = await openWorld(page);
+  // No bubbles: one could come between a click and the map.
+  const { errors } = await openWorld(page, 'bubbles=0');
   const bar = (name: string): Promise<void> => pick(page, name);
   const status = page.locator('.status');
   const slot1 = page.locator('.save-slot').first();

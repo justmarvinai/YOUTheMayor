@@ -7,7 +7,7 @@ Version **0.0.1 is the first full release.** Everything before it is a developme
 | | |
 |---|---|
 | **Current milestone** | M4 First playable loop: in development (allowed 2026-12-06). |
-| **Status** | M3 is finished and confirmed by the owner (2× zoom, frame rate on a real machine, the gravel path). M4 is under way: the economy (coins, rent, Food, shops, milestones, upgrades, ranks), the HUD, the build bar and the selection card are in. Next: bubbles and juice, upgrades and the rank-up celebration. |
+| **Status** | M3 is finished and confirmed by the owner (2× zoom, frame rate on a real machine, the gravel path). M4 is under way: the economy (coins, rent, Food, shops, milestones, upgrades, ranks), the HUD, the build bar, the selection card, bubbles with flying coins and floating numbers, the upgrades panel and the rank-up celebration are in. Next: idle income and "Welcome back", the temporary title screen, then the art of M4. |
 | **Open with the owner** | Nothing. |
 | **Next action** | Build M4 item by item, in the order of the list below. When M4 is finished, stop and ask before M5. |
 
@@ -124,11 +124,11 @@ Acceptance: build a small town, reload the page, everything is where it was; exp
 - [x] Homes and population; rent
 - [x] Farm fields with growth stages and harvest; Food
 - [x] Shops with the customer bonus
-- [ ] Bonus bubbles with a per-screen cap; coins flying to the counter; floating numbers
+- [x] Bonus bubbles with a per-screen cap; coins flying to the counter; floating numbers
 - [x] HUD v1: coins, income, population, rank bar; build bar v1 with mini icons, prices, counts
 - [x] Selection card with the multiplier breakdown
-- [ ] First type upgrades and count milestones
-- [ ] City Rank 1 → 2 with a celebration
+- [x] First type upgrades and count milestones
+- [x] City Rank 1 → 2 with a celebration
 - [ ] Idle income (1% of active income, starting after 2 hours away, counted for up to 7 days) and the "Welcome back" panel
 - [ ] Temporary title screen (Continue, New City)
 - Art: Lemonade Stand, Bakery, General Store, Well, Dirt Track, first 30 decorations

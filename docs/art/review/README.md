@@ -2,6 +2,14 @@
 
 One set of sheets per batch of art, for the owner to look at. Sprites are shown enlarged on the grass colour, the way they are judged while drawing. Newest batch first.
 
+## M4: the effects of play (2026-12-06)
+
+No sprite was drawn for these: they are the effects that the game paints over the world and the interface, made from the coin and wheat icons, the pixel font and the palette.
+
+| Sheet | Shows |
+|---|---|
+| `m4-play-effects.png` | A coin bubble popped (the amount floats up, the coins fly to the counter); a wheat bubble over a ripe field and its harvest, at night; the ×2 of a count milestone, enlarged 2×; the upgrades panel; a new rank by day and at night (banner, confetti, fireworks over the Town Hall). The world is at zoom 2, as in the game. |
+
 ## M3: the gravel path (2026-12-06)
 
 The first new sprites of the game: 16 auto-tiles of a gravel path (question 60).

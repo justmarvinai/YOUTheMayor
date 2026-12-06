@@ -4,9 +4,10 @@ import { BUILDINGS, buildingIndex, FAMILIES } from '../../../src/data/buildings'
 import { COVERS, coverCode } from '../../../src/data/covers';
 import { RANKS } from '../../../src/data/ranks';
 import { en } from '../../../src/data/strings/en';
+import { UPGRADES } from '../../../src/data/upgrades';
 import { type Change, isProblem, lay, type Problem, place } from '../../../src/sim/actions';
 import { City } from '../../../src/sim/city';
-import { cardModel, hudModel, TABS, toolKey } from '../../../src/ui/hud/model';
+import { cardModel, hudModel, rankBanner, TABS, toolKey } from '../../../src/ui/hud/model';
 
 const COTTAGE = buildingIndex('home.cottage');
 const STALL = buildingIndex('shop.market-stall');
@@ -136,6 +137,53 @@ describe('the HUD model', () => {
     expect(m.tabs.find((g) => g.tab === 'roads')?.slots.map((s) => s.name)).toEqual(['Road', 'Gravel Path']);
   });
 
+  it('offers upgrades cheapest first, says what each does, and counts those the city can pay for', () => {
+    const city = field();
+    let m = hudModel(city, SELECT, false);
+    // Nothing is on offer before the city owns any of an upgraded type, so the button stays away.
+    expect(m.upgrades).toEqual([]);
+    expect(m.upgradesShown).toBe(false);
+    city.economy.coins = D(1000);
+    ok(place(city, FARM, 10, 4, 0));
+    ok(place(city, COTTAGE, 4, 4, 0));
+    city.economy.coins = D(200);
+    m = hudModel(city, SELECT, false);
+    expect(m.upgrades.map((u) => u.name)).toEqual(['Window Boxes', 'Scarecrows']);
+    expect(m.upgrades[0]).toMatchObject({
+      id: 'home.cottage.1',
+      effect: 'Every Cottage earns ×2.',
+      price: '150',
+      affordable: true,
+      mini: 'house',
+    });
+    expect(m.upgrades[1]).toMatchObject({ effect: 'Every Farm Field grows ×2 the Food.', affordable: false });
+    expect(m.upgradesShown).toBe(true);
+    expect(m.upgradesReady).toBe(1);
+    // Bought, it goes; the next tier waits until there are five cottages. The button stays.
+    expect(city.economy.buyUpgrade('home.cottage.1')).toBeNull();
+    m = hudModel(city, SELECT, false);
+    expect(m.upgrades.map((u) => u.id)).toEqual(['industry.farm-field.1']);
+    expect(m.upgradesReady).toBe(0);
+    expect(m.upgradesShown).toBe(true);
+  });
+
+  it('holds back coins that are still flying to the counter', () => {
+    const city = field();
+    expect(hudModel(city, SELECT, false).coins).toBe('60');
+    expect(hudModel(city, SELECT, false, D(12)).coins).toBe('48');
+    expect(hudModel(city, SELECT, false, D(100)).coins).toBe('0');
+  });
+
+  it('celebrates a new rank with its name, what it multiplies and what it opens', () => {
+    const city = field();
+    const b = rankBanner(city, 2);
+    expect(b.title).toBe(`${city.name} is now a Village!`);
+    expect(b.boost).toBe('Everything the city earns and grows is now multiplied by 2.');
+    expect(b.opens).toMatch(/^New: .*Gravel Path.* and land plots\.$/);
+    // A rank that opens nothing new says nothing about it.
+    expect(rankBanner(city, 4).opens).toBe('');
+  });
+
   it('finds every name it builds at run time in the string table', () => {
     const keys = new Set(Object.keys(en));
     const missing = [
@@ -144,6 +192,7 @@ describe('the HUD model', () => {
       ...RANKS.map((r) => `rank.${r.id}`),
       ...RANKS.flatMap((r) => r.opens.map((k) => `unlock.${k}`)),
       ...TABS.map((tab) => `tab.${tab}`),
+      ...UPGRADES.map((u) => `upgrade.${u.id}`),
     ].filter((k) => !keys.has(k));
     expect(missing).toEqual([]);
     expect(TABS).toEqual(['roads', ...FAMILIES]);

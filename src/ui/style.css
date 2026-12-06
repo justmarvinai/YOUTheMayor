@@ -350,6 +350,21 @@ canvas,
   cursor: crosshair;
 }
 
+/* Over a bubble the pointer says it can be clicked, whatever the tool. */
+.world-stage.is-bubble {
+  cursor: pointer;
+}
+
+/* The effects (src/ui/juice.ts): one canvas over the city and under the HUD, one over everything. Neither takes
+   the pointer. */
+.fx-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 .world-canvas {
   display: block;
   width: 100%;
@@ -595,6 +610,23 @@ canvas,
   outline-offset: 2px;
 }
 
+/* An item that has just become affordable flashes its gold frame twice (docs/UI_UX.md section 6). */
+.slot.shine {
+  animation: slot-shine 900ms steps(1, end);
+}
+
+@keyframes slot-shine {
+  0%,
+  40% {
+    border-image-source: var(--slot-selected);
+  }
+  20%,
+  60%,
+  100% {
+    border-image-source: var(--slot);
+  }
+}
+
 .slot-art {
   display: block;
   width: 48px;
@@ -671,6 +703,92 @@ canvas,
   flex-wrap: wrap;
   gap: 4px;
   margin-top: 4px;
+}
+
+/* The counter's coin, which hops when a coin lands. */
+.topbar-coin {
+  display: block;
+}
+
+/* The panel buttons at the bottom right, with the open panel above them. */
+.hud-panels {
+  position: relative;
+  display: flex;
+  align-self: flex-end;
+  gap: 4px;
+}
+
+.panel-btn {
+  position: relative;
+}
+
+/* A count of what can be bought inside, like a slot's count. */
+.badge {
+  font: inherit;
+  position: absolute;
+  top: -14px;
+  right: -10px;
+  padding: 0 3px;
+  background: var(--ink);
+  color: var(--accent);
+  line-height: 16px;
+}
+
+.upgrades {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 540px;
+  max-width: calc(100vw - 16px);
+  max-height: 60vh;
+  margin-bottom: 8px;
+  overflow-y: auto;
+}
+
+.upgrade {
+  display: grid;
+  grid-template-columns: 48px 1fr max-content max-content;
+  align-items: center;
+  gap: 0 10px;
+}
+
+.upgrade-art {
+  display: block;
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+}
+
+.upgrade-text {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The banner of a new City Rank, under the top bar: it drops in by whole pixels and goes by itself. */
+.banner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 28px 14px;
+  text-align: center;
+  animation: banner-in 240ms steps(3, end);
+}
+
+.banner-ok {
+  margin-top: 6px;
+}
+
+@keyframes banner-in {
+  from {
+    transform: translateY(-24px);
+  }
+  to {
+    transform: none;
+  }
 }
 
 /* ── The city panel and the save panel, at the top right ── */

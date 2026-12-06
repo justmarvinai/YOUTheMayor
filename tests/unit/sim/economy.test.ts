@@ -101,7 +101,7 @@ describe('the economy', () => {
     eco.events.length = 0;
     ok(place(city, COTTAGE, 14, 6, 0));
     expect(eco.typeFactor(COTTAGE).toNumber()).toBe(2);
-    expect(eco.events).toEqual([{ kind: 'milestone', def: COTTAGE, count: 10 }]);
+    expect(eco.events).toEqual([{ kind: 'milestone', def: COTTAGE, count: 10, entity: expect.any(Number) }]);
     expect(eco.income().toNumber()).toBeCloseTo(10 * 0.16 * 2, 12);
     ok(bulldoze(city, 4, 4));
     expect(eco.typeFactor(COTTAGE).toNumber()).toBe(1);

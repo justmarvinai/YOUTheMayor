@@ -17,6 +17,8 @@ export interface PointerHost {
   zoom(dir: number, sx: number, sy: number): void;
   /** Canvas pixels per CSS pixel. */
   ratio(): number;
+  /** A press of the main button at a canvas point, before any tool sees it. True if something took it (a bubble). */
+  claim?(sx: number, sy: number): boolean;
 }
 
 export interface Pointer {
@@ -71,6 +73,11 @@ export function attachPointer(surface: HTMLElement, host: PointerHost): Pointer 
     } else {
       if (mode !== 'idle') return;
       pointer.hover = [sx, sy];
+    }
+    if (e.button === 0 && host.claim?.(sx, sy)) {
+      // Taken: this press is over. A finger that took it does not count as one of a pinch.
+      if (touch) touches.delete(e.pointerId);
+      return;
     }
     surface.setPointerCapture(e.pointerId);
     host.tools.usingTouch(touch);

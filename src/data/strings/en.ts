@@ -107,8 +107,34 @@ export const en = {
   'card.demolish': 'Demolish +{coins}',
   'done.harvest': 'Harvested {food} Food.',
   'news.milestone': '{name} number {count}! Every {name} now earns twice as much.',
+  'news.milestone.makes': '{name} number {count}! Every {name} now grows twice as much.',
   'news.upgrade': '{name} bought.',
   'news.rank': '{city} is now a {rank}!',
+
+  // The rank-up banner.
+  'banner.rank': '{city} is now a {rank}!',
+  'banner.rank.boost': 'Everything the city earns and grows is now multiplied by {factor}.',
+  'banner.rank.opens': 'New: {list}.',
+  'banner.ok': 'Hooray!',
+
+  // Upgrades (docs/GDD.md section 6.13): one name per tier of each type.
+  'panel.upgrades': 'Upgrades',
+  'panel.upgrades.key': 'U',
+  'upgrades.title': 'Upgrades',
+  'upgrades.note': 'One-time purchases. Each makes every building of its type better, for good.',
+  'upgrades.empty': 'Nothing on offer right now. More appear as the city grows.',
+  'upgrades.buy': 'Buy',
+  'upgrades.effect.coins': 'Every {name} earns ×{factor}.',
+  'upgrades.effect.makes': 'Every {name} grows ×{factor} the Food.',
+  'upgrade.home.cottage.1': 'Window Boxes',
+  'upgrade.home.cottage.2': 'Picket Fences',
+  'upgrade.home.cottage.3': 'Garden Gnomes',
+  'upgrade.shop.market-stall.1': 'Striped Awnings',
+  'upgrade.shop.market-stall.2': 'Free Samples',
+  'upgrade.shop.market-stall.3': 'Haggling Lessons',
+  'upgrade.industry.farm-field.1': 'Scarecrows',
+  'upgrade.industry.farm-field.2': 'Fancy Fertiliser',
+  'upgrade.industry.farm-field.3': 'Singing to the Crops',
 
   // The temporary build bar of milestone M3 and its status line.
   'bar.roads': 'Roads',

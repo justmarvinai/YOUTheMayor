@@ -75,7 +75,7 @@ export interface Bubble {
 export type EconomyEvent =
   | { readonly kind: 'pop' | 'burst'; readonly entity: number; readonly coins: Decimal }
   | { readonly kind: 'harvest'; readonly entity: number; readonly food: Decimal }
-  | { readonly kind: 'milestone'; readonly def: number; readonly count: number }
+  | { readonly kind: 'milestone'; readonly def: number; readonly count: number; readonly entity: number }
   | { readonly kind: 'upgrade'; readonly upgrade: string }
   | { readonly kind: 'rank'; readonly rank: number };
 
@@ -382,7 +382,7 @@ export class Economy implements WorldListener {
     const local = this.localOf(id);
     this.local[id] = local;
     this.sumLocal[d] = (this.sumLocal[d] as number) + local;
-    this.counted(d, 1);
+    this.counted(d, 1, id);
   }
 
   removing(id: number): void {
@@ -428,8 +428,8 @@ export class Economy implements WorldListener {
     }
   }
 
-  /** A type's count changed: its count milestones may have too. */
-  private counted(d: number, by: 1 | -1): void {
+  /** A type's count changed, by building `id` coming or going: its count milestones may have too. */
+  private counted(d: number, by: 1 | -1, id = -1): void {
     const before = this.count[d] as number;
     const after = before + by;
     this.count[d] = after;
@@ -438,7 +438,7 @@ export class Economy implements WorldListener {
     const k = milestonesAt(after);
     if (k !== milestonesAt(before)) {
       this.setMilestones(d, k);
-      if (by > 0) this.events.push({ kind: 'milestone', def: d, count: after });
+      if (by > 0) this.events.push({ kind: 'milestone', def: d, count: after, entity: id });
     }
   }
 

@@ -1,9 +1,11 @@
 // The HUD of milestone M4 (docs/UI_UX.md section 3): the top bar with coins, citizens and Food, the next City
-// Rank, the build bar with its tabs and slots, the status line, and the card of the selected building. Preact
-// lays out the plain data that ./model.ts works out a few times a second; the frame loop only moves the card.
+// Rank, the build bar with its tabs and slots, the status line, the card of the selected building, the upgrades
+// panel and the banner of a new rank. Preact lays out the plain data that ./model.ts works out a few times a
+// second; the frame loop only moves the card.
 import { signal } from '@preact/signals';
 import { type ComponentChildren, render } from 'preact';
 import type { Art } from '../../art/registry';
+import type { Decimal } from '../../core/decimal';
 import { BUILDINGS } from '../../data/buildings';
 import { type StringKey, t } from '../../data/strings';
 import type { City } from '../../sim/city';
@@ -11,7 +13,19 @@ import type { EconomyEvent } from '../../sim/economy';
 import { fmt, named } from '../fmt';
 import { UI_SCALE } from '../theme';
 import type { Tone, Tools } from '../tools';
-import { type CardModel, cardModel, type Goal, type HudModel, hudModel, rankName, type Slot, type Tab } from './model';
+import {
+  type CardModel,
+  cardModel,
+  type Goal,
+  type HudModel,
+  hudModel,
+  type RankBanner,
+  rankBanner,
+  rankName,
+  type Slot,
+  type Tab,
+  upgradeName,
+} from './model';
 
 /** How long news of something done, or of a problem, stays before the hint comes back, in milliseconds. */
 const NEWS_MS = 3500;
@@ -22,6 +36,9 @@ const RANK_SEGMENTS = 20;
 /** Space kept free around the card, in CSS pixels. */
 const MARGIN = 8;
 const CARD_GAP = 12;
+/** How long a slot shines when its item becomes affordable, and how long the banner of a new rank stays. */
+const SHINE_MS = 900;
+const BANNER_MS = 12_000;
 
 /** A rectangle on screen in CSS pixels. */
 export interface ScreenBox {
@@ -35,7 +52,14 @@ export interface HudHost {
   city(): City;
   readonly tools: Tools;
   readonly art: Art;
+  /** Coins on their way to the counter, which it does not show yet. */
+  held(): Decimal;
+  /** A panel of the HUD opens: others close. */
+  opening(): void;
 }
+
+/** The panels the HUD opens over the city. */
+export type HudPanel = 'upgrades';
 
 export class Hud {
   /** Lies over the city; only its panels take the pointer. */
@@ -45,7 +69,14 @@ export class Hud {
   private readonly card = signal<CardModel | null>(null);
   private readonly status = signal<{ text: string; tone: Tone }>({ text: '', tone: 'hint' });
   private readonly tab = signal<Tab>('home');
+  private readonly panel = signal<HudPanel | null>(null);
+  private readonly banner = signal<RankBanner | null>(null);
   private readonly urls = new Map<string, string>();
+  /** Whether each slot's item was affordable at the last refresh, and until when a slot shines. */
+  private readonly afford = new Map<string, boolean>();
+  private readonly shine = new Map<string, number>();
+  private bannerTimer = 0;
+  private coinEl: HTMLElement | null = null;
   private hint = '';
   private timer = 0;
   private cardEl: HTMLElement | null = null;
@@ -63,12 +94,19 @@ export class Hud {
     render(<this.View />, this.element);
   }
 
-  /** Work out everything shown again, and pass on what the economy has to tell. */
+  /** Work out everything shown again. */
   refresh(): void {
     const city = this.host.city();
     const tools = this.host.tools;
-    for (const e of city.economy.events.splice(0)) this.news(city, e);
-    this.model.value = hudModel(city, tools.tool, tools.history.size > 0);
+    const m = hudModel(city, tools.tool, tools.history.size > 0, this.host.held());
+    // An item the city could not pay for before shines once when it can (docs/UI_UX.md section 6).
+    const now = performance.now();
+    for (const g of m.tabs)
+      for (const s of g.slots) {
+        if (this.afford.get(s.key) === false && s.affordable) this.shine.set(s.key, now + SHINE_MS);
+        this.afford.set(s.key, s.affordable);
+      }
+    this.model.value = m;
     const id = tools.selected;
     this.card.value = id >= 0 && tools.holding < 0 ? cardModel(city, id) : null;
     const vh = this.element.clientHeight;
@@ -115,13 +153,58 @@ export class Hud {
     el.style.visibility = 'visible';
   }
 
-  private news(city: City, e: EconomyEvent): void {
+  /** Tell in the status line what the economy did. */
+  news(city: City, e: EconomyEvent): void {
     if (e.kind === 'harvest') this.say(t('done.harvest', { food: fmt(e.food, 'rate') }), 'done');
     else if (e.kind === 'milestone') {
-      const name = named(`building.${(BUILDINGS[e.def] as (typeof BUILDINGS)[number]).id}`);
-      this.say(t('news.milestone', { name, count: e.count }), 'done');
+      const def = BUILDINGS[e.def] as (typeof BUILDINGS)[number];
+      const name = named(`building.${def.id}`);
+      this.say(t(def.makes ? 'news.milestone.makes' : 'news.milestone', { name, count: e.count }), 'done');
     } else if (e.kind === 'rank') this.say(t('news.rank', { city: city.name, rank: rankName(e.rank) }), 'done');
-    else if (e.kind === 'upgrade') this.say(t('news.upgrade', { name: named(`upgrade.${e.upgrade}`) }), 'done');
+    else if (e.kind === 'upgrade') this.say(t('news.upgrade', { name: upgradeName(e.upgrade) }), 'done');
+  }
+
+  /** Show the banner of a new City Rank for a while. */
+  celebrate(rank: number): void {
+    this.banner.value = rankBanner(this.host.city(), rank);
+    window.clearTimeout(this.bannerTimer);
+    this.bannerTimer = window.setTimeout(() => (this.banner.value = null), BANNER_MS);
+  }
+
+  /** Open a panel, or close it if it is open. A panel that is not on offer yet does not open. */
+  togglePanel(panel: HudPanel): void {
+    if (this.panel.value === panel) {
+      this.panel.value = null;
+      return;
+    }
+    if (panel === 'upgrades' && !this.model.value?.upgradesShown) return;
+    this.host.opening();
+    this.panel.value = panel;
+  }
+
+  /** Close the open panel. True if one was open. */
+  closePanel(): boolean {
+    if (!this.panel.value) return false;
+    this.panel.value = null;
+    return true;
+  }
+
+  get openPanel(): HudPanel | null {
+    return this.panel.value;
+  }
+
+  /** The middle of the coin counter in CSS pixels, or null when it is not on screen. */
+  counterAt(): [number, number] | null {
+    const r = this.coinEl?.getBoundingClientRect();
+    return r?.width ? [r.left + r.width / 2, r.top + r.height / 2] : null;
+  }
+
+  /** A coin landed: the counter's coin hops one pixel. */
+  bump(): void {
+    this.coinEl?.animate([{ transform: `translateY(-${UI_SCALE + 1}px)` }, { transform: 'none' }], {
+      duration: 120,
+      easing: 'steps(1, end)',
+    });
   }
 
   /** A data URL for a sprite by id, at the interface's pixel size or `scale`, made once. */
@@ -153,6 +236,10 @@ export class Hud {
     this.bottomEl = el;
   };
 
+  private coinRef = (el: HTMLSpanElement | null): void => {
+    this.coinEl = el;
+  };
+
   private View = () => {
     const m = this.model.value;
     if (!m) return null;
@@ -161,9 +248,10 @@ export class Hud {
       <>
         <div class="hud-top" ref={this.topRef}>
           <this.TopBar m={m} />
-          <this.RankPlate goal={m.goal} />
+          {this.banner.value ? <this.Banner /> : <this.RankPlate goal={m.goal} />}
         </div>
         <div class="hud-bottom" ref={this.bottomRef}>
+          <this.Panels m={m} />
           <div class="panel status">
             <span class={`status-text ${status.tone === 'problem' ? 'bad' : status.tone === 'done' ? 'good' : ''}`}>
               {status.text}
@@ -190,7 +278,9 @@ export class Hud {
       <div class="panel topbar">
         <span class="topbar-title title">{m.title}</span>
         <Tip tip={t('hud.coins', { income: m.income })}>
-          <Icon name="coin" scale={3} />
+          <span class="topbar-coin" ref={this.coinRef}>
+            <Icon name="coin" scale={3} />
+          </span>
           <span class="display topbar-coins">{m.coins}</span>
           <span class="good topbar-income">{t('number.gain', { value: t('number.rate', { value: m.income }) })}</span>
         </Tip>
@@ -294,11 +384,12 @@ export class Hud {
   private SlotView = ({ s, active }: { s: Slot; active: boolean }) => {
     const Icon = this.Icon;
     const mini = s.mini ? this.host.art.sprites.get(`mini.${s.mini}`) : undefined;
+    const shining = (this.shine.get(s.key) ?? 0) > performance.now();
     return (
       <div class="slot-wrap has-tip">
         <button
           type="button"
-          class={`slot${active ? ' is-active' : ''}`}
+          class={`slot${active ? ' is-active' : ''}${shining ? ' shine' : ''}`}
           aria-label={s.name}
           onClick={() => this.host.tools.toggle(s.tool)}
         >
@@ -326,6 +417,100 @@ export class Hud {
           ))}
           {s.count > 0 && <div class="dim">{t('slot.owned', { count: fmt(s.count) })}</div>}
         </div>
+      </div>
+    );
+  };
+
+  /** The buttons of the panels, at the bottom right, and the panel that is open. */
+  private Panels = ({ m }: { m: HudModel }) => {
+    if (!m.upgradesShown) return null;
+    const open = this.panel.value;
+    return (
+      <div class="hud-panels">
+        {open === 'upgrades' && <this.Upgrades m={m} />}
+        <button
+          type="button"
+          class={`btn panel-btn${open === 'upgrades' ? ' is-down' : ''}`}
+          title={t('tool.key', { name: t('panel.upgrades'), key: t('panel.upgrades.key') })}
+          onClick={() => this.togglePanel('upgrades')}
+        >
+          <span>{t('panel.upgrades')}</span>
+          {m.upgradesReady > 0 && <mark class="badge">{m.upgradesReady}</mark>}
+        </button>
+      </div>
+    );
+  };
+
+  private Upgrades = ({ m }: { m: HudModel }) => {
+    const Icon = this.Icon;
+    const buy = (id: string): void => {
+      this.host.city().economy.buyUpgrade(id);
+      this.refresh();
+    };
+    return (
+      <div class="panel upgrades">
+        <div class="card-head">
+          <h3>{t('upgrades.title')}</h3>
+          <button type="button" class="btn card-close" title={t('card.close')} onClick={() => this.closePanel()}>
+            <span>{t('card.close.mark')}</span>
+          </button>
+        </div>
+        <div class="dim">{t('upgrades.note')}</div>
+        {m.upgrades.length === 0 && <div class="dim">{t('upgrades.empty')}</div>}
+        {m.upgrades.map((u) => {
+          const mini = u.mini ? this.host.art.sprites.get(`mini.${u.mini}`) : undefined;
+          return (
+            <div class="upgrade" key={u.id}>
+              {mini ? (
+                <img
+                  class="upgrade-art"
+                  src={this.url(`mini.${u.mini}`)}
+                  width={mini.p.w * UI_SCALE}
+                  height={mini.p.h * UI_SCALE}
+                  alt=""
+                />
+              ) : (
+                <span class="upgrade-art" />
+              )}
+              <div class="upgrade-text">
+                <span class="title">{u.name}</span>
+                <span class="dim">{u.effect}</span>
+              </div>
+              <span class={`slot-price ${u.affordable ? '' : 'bad'}`}>
+                <Icon name="coin" />
+                {u.price}
+              </span>
+              <button
+                type="button"
+                class={`btn${u.affordable ? ' gold' : ''}`}
+                disabled={!u.affordable}
+                aria-label={`${t('upgrades.buy')} ${u.name}`}
+                onClick={() => buy(u.id)}
+              >
+                <span>{t('upgrades.buy')}</span>
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  /**
+   * The banner of a new City Rank, in the place of the rank plate for a while. The camera brings the Town Hall to
+   * a little below the middle of the screen; the sky between them is for the fireworks.
+   */
+  private Banner = () => {
+    const b = this.banner.value;
+    if (!b) return null;
+    return (
+      <div class="panel gold banner" role="status">
+        <h1>{b.title}</h1>
+        <div>{b.boost}</div>
+        {b.opens && <div>{b.opens}</div>}
+        <button type="button" class="btn teal banner-ok" onClick={() => (this.banner.value = null)}>
+          <span>{t('banner.ok')}</span>
+        </button>
       </div>
     );
   };

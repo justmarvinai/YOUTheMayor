@@ -91,6 +91,13 @@ Milestone M4, "First playable loop" (in progress):
 - **Harvest with a click.** Clicking a ripe field harvests it on the spot; the status line says how much Food it gave.
 - The Land tool's hint says what the next plot costs.
 - Crops are drawn at exactly the stage the economy counts, even at the very edge of a stage: planting times are now whole milliseconds, like the graphics card's clock.
+- **Bonus bubbles.** While you play, a coin bubble comes over a building on screen every seven seconds, at most four at a time. A click pops it for 30 seconds of that building's income; one left alone pays a quarter of that by itself after 30 seconds. The coins fly in an arc to the counter, which counts them as they land, and the amount floats up from the bubble in the pixel font. Over a bubble the pointer becomes a hand, whatever tool is in it.
+- **Wheat bubbles** mark the ripe fields on screen. A click on one harvests the field, and the Food floats up in green.
+- **Count milestones are celebrated.** The building that makes 10, 25, 50 and so on of its type shows a ×2 and a ring of sparkles, and the status line says what doubled.
+- **The upgrades panel.** An Upgrades button comes at the bottom right with the first upgrade on offer, with a badge counting the ones the city can pay for; U opens it too. Nine upgrades so far, three each for the Cottage, the Market Stall and the Farm Field, each doubling its type for good, with names such as Window Boxes, Scarecrows and Haggling Lessons.
+- **A new rank is celebrated.** Claiming it glides the camera to the Town Hall, fireworks go up over it, confetti falls over the screen and a gold banner under the top bar says what the rank brings. The banner goes by itself after 12 seconds, or with "Hooray!".
+- **A slot shines** for a moment when the city can first afford its item.
+- One panel at a time: the upgrades panel and the save panel close each other, and Escape closes the one that is open.
 
 ### Changed
 
