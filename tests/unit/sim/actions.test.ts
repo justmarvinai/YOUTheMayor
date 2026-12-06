@@ -43,11 +43,11 @@ function snapshot(city: City, x0 = -24, y0 = -24, n = 48): string {
     }
     rows.push(row);
   }
-  return rows.join('\n') + `\nplots ${[...city.land.plots()].sort().join(' ')}`;
+  return `${rows.join('\n')}\nplots ${[...city.land.plots()].sort().join(' ')}`;
 }
 
 /** The first tile in the starting land, searching row by row, that matches. */
-function find(city: City, test: (x: number, y: number) => boolean): [number, number] {
+function find(test: (x: number, y: number) => boolean): [number, number] {
   for (let y = -24; y < 24; y++) for (let x = -24; x < 24; x++) if (test(x, y)) return [x, y];
   throw new Error('nothing found');
 }
@@ -76,12 +76,11 @@ describe('placing', () => {
     const city = foundCity({ seed: 4242 });
     expect(place(city, COTTAGE, 30, 0, 0)).toBe('land');
     expect(place(city, COTTAGE, 23, 0, 0)).toBe('land');
-    const water = find(city, (x, y) => city.world.terr(x, y) === WATER);
+    const water = find((x, y) => city.world.terr(x, y) === WATER);
     expect(place(city, COTTAGE, water[0], water[1], 0)).toBe('water');
     expect(place(city, COTTAGE, -1, -1, 0)).toBe('blocked');
 
     const tree = find(
-      city,
       (x, y) =>
         city.world.nature(x, y) !== NATURE_NONE &&
         [0, 1].every((j) => [0, 1].every((i) => city.world.terr(x + i, y + j) !== WATER)),
@@ -134,7 +133,6 @@ describe('the bulldozer', () => {
     const city = foundCity({ seed: 4242 });
     expect(bulldoze(city, 0, 0)).toBe('permanent');
     const spot = find(
-      city,
       (x, y) =>
         city.world.nature(x, y) === NATURE_NONE &&
         city.world.occupant(x, y) < 0 &&
@@ -157,7 +155,7 @@ describe('the bulldozer', () => {
     const back = city.world.occupant(spot[0], spot[1]);
     expect([city.world.entities.variant[back], city.world.entities.cond[back]]).toEqual([3, 2]);
 
-    const tree = find(city, (x, y) => city.world.nature(x, y) !== NATURE_NONE);
+    const tree = find((x, y) => city.world.nature(x, y) !== NATURE_NONE);
     const felled = ok(bulldoze(city, tree[0], tree[1]));
     expect(city.world.nature(tree[0], tree[1])).toBe(NATURE_NONE);
     expect(undo(city, felled)).toBe(true);
@@ -171,7 +169,7 @@ describe('the bulldozer', () => {
     // Make sure every chunk of the starting land exists, as it would once the player has looked at it.
     for (let y = -24; y < 24; y++) for (let x = -24; x < 24; x++) city.world.terr(x, y);
     const before = snapshot(city);
-    ok(lay(city, ROAD, lStroke(-20, 10, 20, 10)));
+    const road = ok(lay(city, ROAD, lStroke(-20, 10, 20, 10)));
     const area = (x0: number, y0: number, x1: number, y1: number) => {
       let trees = 0;
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (city.world.nature(x, y)) trees++;
@@ -191,6 +189,8 @@ describe('the bulldozer', () => {
     expect(undo(city, wood)).toBe(true);
     expect(undo(city, street)).toBe(true);
     expect(city.world.cover(0, 10)).toBe(ROAD);
+    expect(undo(city, road)).toBe(true);
+    expect(snapshot(city)).toBe(before);
   });
 });
 
