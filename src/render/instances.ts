@@ -111,14 +111,18 @@ export class Batch {
 
   /** Replace the contents. `dynamic` is for lists that change every frame. */
   set(list: InstanceList, dynamic = false): void {
+    this.setBytes(list.bytes(), dynamic);
+  }
+
+  /** Replace the contents with instances that are already laid out as bytes. */
+  setBytes(bytes: Uint8Array, dynamic = false): void {
     const gl = this.gl;
-    const bytes = list.bytes();
     gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
     if (bytes.length > this.capacity) {
       gl.bufferData(gl.ARRAY_BUFFER, bytes, dynamic ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW);
       this.capacity = bytes.length;
     } else if (bytes.length) gl.bufferSubData(gl.ARRAY_BUFFER, 0, bytes);
-    this.count = list.count;
+    this.count = bytes.length / INSTANCE_BYTES;
   }
 
   dispose(): void {

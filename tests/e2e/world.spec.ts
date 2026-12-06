@@ -1,0 +1,320 @@
+// The world view in a real browser, against the production build: it boots clean, the GPU paints exactly what a
+// plain painter's algorithm paints, every whole zoom is the same scene enlarged, and the controls work.
+import { expect, type Page, test } from '@playwright/test';
+import type { LodStyle } from '../../src/art/lod';
+import { TS } from '../../src/core/units';
+import { buildingIndex } from '../../src/data/buildings';
+import { t } from '../../src/data/strings';
+import { buildStressCity } from '../../src/sim/world/stress';
+import { mainland } from '../../src/sim/world/terrain';
+import { World } from '../../src/sim/world/world';
+import { grabScene, openWorld, type WorldHandle } from './helpers';
+import { compose, difference, kit } from './reference';
+
+const SEED = 4242;
+
+/** The same world as the page builds, made here. */
+function sameWorld(stress = 0): World {
+  const world = new World(mainland(SEED));
+  if (stress) buildStressCity(world, stress);
+  return world;
+}
+
+async function expectExact(page: Page, world: World, style: LodStyle = 'bold'): Promise<void> {
+  const { view, pixels } = await grabScene(page);
+  const want = compose(world, kit(style), view, view.zoom >= 2);
+  expect(pixels.length).toBe(view.width * view.height * 4);
+  const d = difference(pixels, want, view.width);
+  expect(d.first, `${d.count} of ${view.width * view.height} texels differ at zoom ${view.zoom}`).toEqual([]);
+}
+
+test('boots without errors, makes no outside requests and loads no image files', async ({ page, baseURL }) => {
+  const { errors, requests } = await openWorld(page);
+  expect(errors).toEqual([]);
+  const outside = requests.filter(([, url]) => !url.startsWith(baseURL as string) && !/^(data|blob):/.test(url));
+  expect(outside).toEqual([]);
+  expect(requests.filter(([type, url]) => type === 'image' && !url.startsWith('data:'))).toEqual([]);
+
+  // One canvas pixel per screen pixel, and the overlay reports the frame.
+  const canvas = page.locator('canvas.world-canvas');
+  expect(await canvas.evaluate((c: HTMLCanvasElement) => [c.width, c.height])).toEqual([1280, 900]);
+  await expect(page.locator('.hud-debug')).toContainText(/\d+ draw calls/);
+  await expect(page.locator('.hud-debug')).toContainText(/Ground \d+ chunks, 0 missing/);
+});
+
+test.describe('pixel-exact against the reference painter', () => {
+  // A town of 600 buildings around the centre: streets, lamps, towers, the town hall, fields, shadows that overlap.
+  const TOWN = 600;
+
+  for (const zoom of [2, 1]) {
+    test(`a town at zoom ${zoom}`, async ({ page }) => {
+      const { errors } = await openWorld(page, `stress=${TOWN}&zoom=${zoom}&day=0.3&t=0&sky=0&hud=0&x=4&y=4`);
+      await expectExact(page, sameWorld(TOWN));
+      expect(errors).toEqual([]);
+    });
+  }
+
+  for (const style of ['bold', 'clean'] as const) {
+    test(`a town at half size, ${style} look`, async ({ page }) => {
+      await openWorld(page, `stress=${TOWN}&zoom=0.5&lod=${style}&day=0.3&t=0&sky=0&hud=0&x=4&y=4`);
+      await expectExact(page, sameWorld(TOWN), style);
+    });
+  }
+
+  test('coast, forest and water sparkle far out at negative coordinates', async ({ page }) => {
+    await openWorld(page, 'zoom=2&day=0.3&t=0&sky=0&hud=0&x=-2539&y=-1600');
+    const world = sameWorld();
+    await expectExact(page, world);
+    // The view really is out there, and it holds both land and water.
+    const { view } = await grabScene(page);
+    expect(view.originX).toBeLessThan(-2000 * TS);
+    const classes = new Set<number>();
+    for (let ty = -1607; ty < -1593; ty++) for (let tx = -2549; tx < -2529; tx++) classes.add(world.terr(tx, ty));
+    expect(classes.size).toBe(3);
+  });
+
+  test('wilderness at 1/4: region pictures show the same as the painter', async ({ page }) => {
+    await openWorld(page, 'zoom=0.25&day=0.3&t=0&sky=0&hud=0&x=900&y=-700');
+    const stats = await page.evaluate(() => (window as unknown as { mm: WorldHandle }).mm.renderer.stats);
+    expect(stats.far).toBe(true);
+    expect(stats.picturesMissing).toBe(0);
+    await expectExact(page, sameWorld());
+  });
+});
+
+test('every whole zoom shows the scene enlarged by whole pixels, nothing else', async ({ page }) => {
+  await openWorld(page, 'stress=300&zoom=2&day=0.3&t=0&hud=0&x=4&y=4');
+  for (const zoom of [1, 2, 3, 4, 5, 8]) {
+    const wrong = await page.evaluate(async (z) => {
+      const mm = (window as unknown as { mm: WorldHandle }).mm;
+      mm.camera.zoom = z;
+      mm.camera.x += 3.7;
+      mm.camera.y -= 11.2;
+      await mm.settled();
+      const view = mm.renderer.render({ camera: mm.camera, day: mm.state.day, time: mm.state.time });
+      // The canvas, read in the same task as it was drawn.
+      const gl = mm.renderer.gl;
+      const W = gl.drawingBufferWidth;
+      const H = gl.drawingBufferHeight;
+      const screen = new Uint8Array(W * H * 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, screen);
+      const scene = mm.renderer.readScene();
+      let bad = 0;
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W; x++) {
+          const sx = Math.floor((x - view.screenX) / view.scale);
+          const sy = Math.floor((y - view.screenY) / view.scale);
+          const a = ((H - 1 - y) * W + x) * 4;
+          const b = (sy * scene.width + sx) * 4;
+          if (
+            screen[a] !== scene.pixels[b] ||
+            screen[a + 1] !== scene.pixels[b + 1] ||
+            screen[a + 2] !== scene.pixels[b + 2]
+          )
+            bad++;
+        }
+      return { bad, scale: view.scale, sceneWidth: scene.width };
+    }, zoom);
+    expect(wrong, `zoom ${zoom}`).toMatchObject({ bad: 0, scale: zoom });
+    expect(wrong.sceneWidth).toBeLessThanOrEqual(Math.ceil(1280 / zoom) + 1);
+  }
+});
+
+test('night dims the scene and lights the windows and lamps', async ({ page }) => {
+  await openWorld(page, 'stress=600&zoom=2&day=0.3&t=0&sky=0&hud=0&x=4&y=4');
+  const measure = async (): Promise<{ mean: number; bright: number }> => {
+    const { pixels } = await grabScene(page);
+    let sum = 0;
+    let bright = 0;
+    for (let o = 0; o < pixels.length; o += 4) {
+      const v = (pixels[o] as number) + (pixels[o + 1] as number) + (pixels[o + 2] as number);
+      sum += v;
+      if (v > 560) bright++;
+    }
+    return { mean: sum / (pixels.length / 4), bright };
+  };
+  const day = await measure();
+  await page.evaluate(() => {
+    (window as unknown as { mm: WorldHandle }).mm.state.day = 0.85;
+  });
+  const night = await measure();
+  expect(night.mean).toBeLessThan(day.mean * 0.75);
+  // Lit windows and the cores of lamp glows are the only bright things left.
+  expect(night.bright).toBeGreaterThan(200);
+  expect(night.bright).toBeLessThan(day.bright);
+});
+
+test('a new building pops in from 55% of its height and settles on its exact pixels', async ({ page }) => {
+  await openWorld(page, 'zoom=2&day=0.3&t=0&sky=0&hud=0&x=4&y=4');
+  const tower = buildingIndex('home.glass-tower');
+  const world = sameWorld();
+  // Clear a lawn first, here and there, so only the building itself differs.
+  const lawn = (w: { setNature(tx: number, ty: number, n: number): void }): void => {
+    for (let ty = -4; ty < 10; ty++) for (let tx = -4; tx < 14; tx++) w.setNature(tx, ty, 0);
+  };
+  lawn(world);
+  await page.evaluate(() => {
+    const mm = (window as unknown as { mm: WorldHandle }).mm;
+    for (let ty = -4; ty < 10; ty++) for (let tx = -4; tx < 14; tx++) mm.world.setNature(tx, ty, 0);
+  });
+  const empty = await grabScene(page);
+  expect(difference(empty.pixels, compose(world, kit('bold'), empty.view, true), empty.view.width).count).toBe(0);
+
+  // Place it and look at chosen moments of its first half second. The page's own clock keeps running between
+  // frames, so each look sets the time and draws in one go.
+  const look = async (age: number): Promise<Uint8Array> => {
+    const data = await page.evaluate(
+      ([def, ms]) => {
+        const mm = (window as unknown as { mm: WorldHandle }).mm;
+        const w = window as unknown as { placedAt?: number };
+        if (w.placedAt === undefined) {
+          mm.world.now = 5_000_000;
+          w.placedAt = mm.world.now;
+          mm.world.place(def as number, 4, 3);
+          // The first frame after a change rebuilds the region's lists.
+          mm.renderer.render({ camera: mm.camera, day: mm.state.day, time: mm.state.time });
+        }
+        mm.world.now = w.placedAt + (ms as number);
+        mm.renderer.render({ camera: mm.camera, day: mm.state.day, time: mm.state.time });
+        const pixels = mm.renderer.readScene().pixels;
+        let binary = '';
+        for (let i = 0; i < pixels.length; i += 0x8000)
+          binary += String.fromCharCode(...pixels.subarray(i, i + 0x8000));
+        return btoa(binary);
+      },
+      [tower, age],
+    );
+    return new Uint8Array(Buffer.from(data, 'base64'));
+  };
+  const view = empty.view;
+  // The tower's sprite: where it stands in the scene, from the same data the renderer uses.
+  const sprite = kit('bold').art.sprites.get('home.glass-tower.v0');
+  if (!sprite) throw new Error('tower sprite');
+  const left = 4 * TS + (sprite.ax ?? 0) - view.originX;
+  const top = 3 * TS + (sprite.ay ?? 0) - view.originY;
+  /** First scene row inside the sprite's box that differs from the empty lawn, ignoring the shadow's side. */
+  const firstRow = (pixels: Uint8Array): number => {
+    for (let y = top; y < top + sprite.h; y++)
+      for (let x = left; x < left + sprite.w; x++) {
+        const o = (y * view.width + x) * 4;
+        if (pixels[o] !== empty.pixels[o] || pixels[o + 1] !== empty.pixels[o + 1]) return y - top;
+      }
+    return sprite.h;
+  };
+  const start = firstRow(await look(0));
+  const middle = firstRow(await look(120));
+  const done = await look(400);
+  // At birth the sprite is 55% tall, standing on its bottom edge; it overshoots a little on the way; then it rests.
+  expect(start).toBe(sprite.h - Math.floor(sprite.h * 0.55 + 0.5));
+  expect(middle).toBeLessThan(start);
+  world.place(tower, 4, 3, 0, Number.NEGATIVE_INFINITY);
+  const want = compose(world, kit('bold'), view, true);
+  expect(difference(done, want, view.width).first).toEqual([]);
+});
+
+test('the controls work: tools place and remove, the wheel zooms at the pointer, dragging moves the map', async ({
+  page,
+}) => {
+  const { errors } = await openWorld(page, 'day=0.3&t=0&x=4&y=4');
+  const handle = <T>(fn: (mm: WorldHandle) => T): Promise<T> =>
+    page.evaluate(`(${fn.toString()})(window.mm)`) as Promise<T>;
+  const tool = (name: 'none' | 'road' | 'house' | 'erase'): Promise<void> =>
+    page.getByRole('button', { name: t(`world.tool.${name}`), exact: true }).click();
+  // Screen position of a tile's middle at zoom 2 with the camera on tile (4, 4).
+  const at = (tx: number, ty: number): [number, number] => [640 + (tx + 0.5 - 4) * 32, 450 + (ty + 0.5 - 4) * 32];
+  await page.evaluate(() => {
+    const mm = (window as unknown as { mm: WorldHandle }).mm;
+    for (let ty = -6; ty < 14; ty++) for (let tx = -10; tx < 18; tx++) mm.world.setNature(tx, ty, 0);
+  });
+
+  // A cottage with a click.
+  await tool('house');
+  await page.mouse.click(...at(2, 2));
+  expect(await handle((mm) => [mm.world.entities.count, mm.world.occupant(2, 2)])).toEqual([1, 0]);
+  // A second click on the same plot changes nothing: the plot is taken.
+  await page.mouse.click(...at(2, 2));
+  expect(await handle((mm) => mm.world.entities.count)).toBe(1);
+
+  // A street with a drag.
+  await tool('road');
+  await page.mouse.move(...at(0, 5));
+  await page.mouse.down();
+  await page.mouse.move(...at(3, 5), { steps: 6 });
+  await page.mouse.move(...at(6, 5), { steps: 6 });
+  await page.mouse.up();
+  expect(await handle((mm) => [0, 1, 2, 3, 4, 5, 6, 7].map((tx) => mm.world.cover(tx, 5)))).toEqual([
+    1, 1, 1, 1, 1, 1, 1, 0,
+  ]);
+
+  // The bulldozer takes both away again.
+  await tool('erase');
+  await page.mouse.click(...at(2, 2));
+  await page.mouse.click(...at(3, 5));
+  expect(await handle((mm) => [mm.world.entities.count, mm.world.cover(3, 5), mm.world.cover(2, 5)])).toEqual([
+    0, 0, 1,
+  ]);
+
+  // Looking around: the wheel zooms towards the pointer, dragging moves the map with it.
+  await tool('none');
+  const tileUnder = (x: number, y: number): Promise<number[]> =>
+    page.evaluate(
+      ([sx, sy]) => {
+        const mm = (window as unknown as { mm: WorldHandle }).mm;
+        const z = mm.camera.zoom;
+        return [
+          Math.floor((mm.camera.x + ((sx as number) - 640) / z) / 16),
+          Math.floor((mm.camera.y + ((sy as number) - 450) / z) / 16),
+        ];
+      },
+      [x, y],
+    );
+  const [px, py] = at(9, 1);
+  const before = await tileUnder(px, py);
+  await page.mouse.move(px, py);
+  await page.mouse.wheel(0, -120);
+  await expect(page.locator('.hud-controls')).toContainText(t('world.zoom', { zoom: '4x' }));
+  expect(await tileUnder(px, py)).toEqual(before);
+  await page.mouse.wheel(0, 180);
+  await expect(page.locator('.hud-controls')).toContainText(t('world.zoom', { zoom: '1x' }));
+  expect(await tileUnder(px, py)).toEqual(before);
+
+  const camera = await handle((mm) => [mm.camera.x, mm.camera.y]);
+  await page.mouse.move(500, 400);
+  await page.mouse.down();
+  await page.mouse.move(560, 370, { steps: 4 });
+  await page.mouse.up();
+  expect(await handle((mm) => [mm.camera.x, mm.camera.y])).toEqual([
+    (camera[0] as number) - 60,
+    (camera[1] as number) + 30,
+  ]);
+
+  // The keyboard zooms about the middle of the screen.
+  await page.keyboard.press('+');
+  await expect(page.locator('.hud-controls')).toContainText(t('world.zoom', { zoom: '2x' }));
+  expect(errors).toEqual([]);
+});
+
+test('far zoom: both looks reach a complete picture, and switching the look repaints it', async ({ page }) => {
+  const { errors } = await openWorld(page, 'stress=3000&zoom=0.125&day=0.3&t=0&sky=0&hud=0&x=4&y=4');
+  const stats = (): Promise<Record<string, number | boolean>> =>
+    page.evaluate(() => ({ ...(window as unknown as { mm: WorldHandle }).mm.renderer.stats }));
+  const bold = await grabScene(page);
+  const s = await stats();
+  expect(s.far).toBe(true);
+  expect(s.picturesMissing).toBe(0);
+  // A screen full of regions costs a handful of draw calls, however many buildings stand in them.
+  expect(s.drawCalls as number).toBeLessThan(40);
+  await page.evaluate(() => {
+    (window as unknown as { mm: WorldHandle }).mm.renderer.lodStyle = 'clean';
+  });
+  const clean = await grabScene(page);
+  expect((await stats()).picturesMissing).toBe(0);
+  let changed = 0;
+  for (let o = 0; o < bold.pixels.length; o += 4)
+    if (bold.pixels[o] !== clean.pixels[o] || bold.pixels[o + 1] !== clean.pixels[o + 1]) changed++;
+  // Only the town differs between the looks; the land around it is the same.
+  expect(changed).toBeGreaterThan(200);
+  expect(changed).toBeLessThan((bold.pixels.length / 4) * 0.2);
+  expect(errors).toEqual([]);
+});

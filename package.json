@@ -16,7 +16,9 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "perf": "playwright test tests/e2e/perf.spec.ts --trace off",
     "sheet": "node tools/shot.js tools/sheet.html#8 shots/sheet.png",
+    "review:world": "node tools/review-world.js",
     "hashes:update": "node tools/update-hashes.js",
     "export:png": "node tools/export-png.js"
   },

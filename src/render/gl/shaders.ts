@@ -140,8 +140,10 @@ void main() { o = u_color; }`;
 export const DOT_VS = `${HEAD}
 layout(location = 0) in ivec2 a_pos;   // start of the run in art pixels, relative to the region
 layout(location = 1) in ivec2 a_sort;  // length of the run in art pixels; direction 0 east, 1 west, 2 south, 3 north
+layout(location = 2) in uvec2 a_spr;   // which region of the batch the run lies in, counted from the batch's first
 layout(location = 3) in uvec4 a_anim;  // speed in art pixels per second, phase, colour
-uniform ivec2 u_offset;
+uniform ivec2 u_offset;    // origin of the batch's first region minus view origin, in scene texels
+uniform int u_region;      // size of a region in scene texels
 uniform int u_shift;
 uniform vec2 u_view;
 uniform float u_time;
@@ -156,7 +158,7 @@ void main() {
   if (dir == 1 || dir == 3) along = len - along;
   ivec2 w = a_pos + (dir < 2 ? ivec2(int(along), 0) : ivec2(0, int(along)));
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
-  vec2 p = vec2((w >> u_shift) + u_offset) + corner * u_dot;
+  vec2 p = vec2((w >> u_shift) + ivec2(a_spr) * u_region + u_offset) + corner * u_dot;
   v_color = u_lights == 1 ? u_palette[7] : u_palette[int(a_anim.z) % 7];
   gl_Position = vec4(p / u_view * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
 }`;

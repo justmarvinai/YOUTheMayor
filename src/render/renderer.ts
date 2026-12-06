@@ -19,8 +19,8 @@ import { type Camera, type View, viewOf } from './camera';
 import { createGl, type GL, nearestTexture, Program, Target } from './gl/gl';
 import { LayerCache } from './gl/layers';
 import { DOT_FS, DOT_VS, FILL_FS, FILL_VS, SPRITE_FS, SPRITE_VS, TILE_FS, TILE_VS } from './gl/shaders';
-import { Batch, InstanceList } from './instances';
-import { buildRegion, type RegionLists } from './regionbuild';
+import { Batch, INSTANCE_BYTES, InstanceList } from './instances';
+import { buildRegion, REACH, REACH_UP, type RegionLists } from './regionbuild';
 import { nightAmount, skyTint } from './sky';
 import { fillClouds, fillGulls, SKY_H, SKY_W } from './skylife';
 import { buildSpriteMap, type SpriteMap } from './spritemap';
@@ -78,7 +78,8 @@ interface RegionSlot {
   shadows: Batch;
   objects: Batch;
   glows: Batch;
-  dots: Batch;
+  /** Traffic dots as instance bytes. Far zoom draws the dots of the whole screen as one batch. */
+  dots: Uint8Array;
 }
 
 interface PictureCache {
@@ -95,6 +96,7 @@ const BLANK = rgb(PAL.grass[3] as string);
 const SORT_MARGIN = 64;
 /** Main-thread time per frame for building region lists and far-zoom pictures, in milliseconds. */
 const BUILD_BUDGET_MS = 4;
+const NO_DOTS = new Uint8Array(0);
 const DOT_PALETTE = new Float32Array(
   [PAL.red[3], PAL.blue[4], PAL.mustard[4], PAL.teal[4], PAL.white[3], PAL.purple[4], PAL.slate[5], '#fff3c4'].flatMap(
     (c) => rgb(c as string),
@@ -163,6 +165,12 @@ export class Renderer {
   private readonly clouds: Batch;
   private readonly gulls: Batch;
   private readonly gullShadows: Batch;
+  private readonly dots: Batch;
+  private dotData = new Uint8Array(4096 * INSTANCE_BYTES);
+  /** What the dot batch was put together from: a hash of the regions and their revisions, and its first region. */
+  private dotKey = 0;
+  private dotX = 0;
+  private dotY = 0;
   private frame = 0;
   private started = 0;
 
@@ -200,6 +208,7 @@ export class Renderer {
     this.clouds = new Batch(gl);
     this.gulls = new Batch(gl);
     this.gullShadows = new Batch(gl);
+    this.dots = new Batch(gl);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     this.loadAtlas();
   }
@@ -350,7 +359,7 @@ export class Renderer {
         shadows: new Batch(gl),
         objects: new Batch(gl),
         glows: new Batch(gl),
-        dots: new Batch(gl),
+        dots: NO_DOTS,
       };
       this.regions.set(key, slot);
     }
@@ -385,7 +394,7 @@ export class Renderer {
       slot.shadows.set(this.lists.shadows);
       slot.objects.set(this.lists.objects);
       slot.glows.set(this.lists.glows);
-      slot.dots.set(this.lists.dots);
+      slot.dots = this.lists.dots.count ? this.lists.dots.bytes().slice() : NO_DOTS;
       slot.rev = rev;
       this.stats.regionsBuilt++;
     }
@@ -399,7 +408,7 @@ export class Renderer {
     const old = [...this.regions.entries()].sort((a, b) => a[1].usedAt - b[1].usedAt).slice(0, this.regions.size - cap);
     for (const [key, slot] of old) {
       if (slot.usedAt === this.frame) break;
-      for (const b of [slot.flat, slot.shadows, slot.objects, slot.glows, slot.dots]) b.dispose();
+      for (const b of [slot.flat, slot.shadows, slot.objects, slot.glows]) b.dispose();
       this.regions.delete(key);
     }
     for (const [key, g] of this.groundReady) if (this.frame - g.at > 600) this.groundReady.delete(key);
@@ -411,10 +420,10 @@ export class Renderer {
     const queue: RegionSlot[] = [];
     const found: RegionSlot[] = [];
     // Things overhang: tall sprites reach up from below the view, shadows reach in from the left and top.
-    const rx0 = cell(view.x0 - 64, REGION_PX);
-    const rx1 = cell(view.x1 + 64, REGION_PX);
-    const ry0 = cell(view.y0 - 64, REGION_PX);
-    const ry1 = cell(view.y1 + 128, REGION_PX);
+    const rx0 = cell(view.x0 - REACH, REGION_PX);
+    const rx1 = cell(view.x1 + REACH, REGION_PX);
+    const ry0 = cell(view.y0 - REACH, REGION_PX);
+    const ry1 = cell(view.y1 + REACH_UP, REGION_PX);
     const cx = (view.x0 + view.x1) / 2 / REGION_PX;
     const cy = (view.y0 + view.y1) / 2 / REGION_PX;
     for (let ry = ry0; ry <= ry1; ry++)
@@ -728,7 +737,7 @@ export class Renderer {
 
     // Traffic: by day small coloured dots, by night headlights.
     const dots = this.dot.use();
-    dots.i2('u_offset', 0, 0).i('u_shift', level).f2('u_view', view.width, view.height).f('u_time', input.time);
+    dots.i('u_shift', level).f2('u_view', view.width, view.height).f('u_time', input.time);
     dots
       .f('u_dot', level === 2 ? 2 : 1)
       .f3v('u_palette', DOT_PALETTE)
@@ -797,22 +806,52 @@ export class Renderer {
     gl.bindVertexArray(null);
   }
 
+  /**
+   * Traffic dots of every region on screen in one draw call. The batch is put together again only when the set
+   * of regions or one of them changes, not while the camera moves inside it.
+   */
   private drawDots(view: View, slots: readonly RegionSlot[]): void {
     const gl = this.gl;
-    const s = this.stats;
+    let key = 17;
+    let total = 0;
+    let rx0 = Number.POSITIVE_INFINITY;
+    let ry0 = Number.POSITIVE_INFINITY;
     for (const slot of slots) {
-      if (!slot.dots.count) continue;
-      this.dot.i2(
-        'u_offset',
-        (slot.rx * REGION_PX - view.originX) / view.step,
-        (slot.ry * REGION_PX - view.originY) / view.step,
-      );
-      gl.bindVertexArray(slot.dots.vao);
-      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, slot.dots.count);
-      s.drawCalls++;
-      s.instances += slot.dots.count;
+      if (!slot.dots.length) continue;
+      key = (Math.imul(key, 31) + (Math.imul(slot.rx, 73856093) ^ Math.imul(slot.ry, 19349663) ^ slot.rev)) | 0;
+      total += slot.dots.length;
+      rx0 = Math.min(rx0, slot.rx);
+      ry0 = Math.min(ry0, slot.ry);
     }
+    if (!total) return;
+    key = (Math.imul(key, 31) + total) | 0;
+    if (key !== this.dotKey || rx0 !== this.dotX || ry0 !== this.dotY || this.dots.count * INSTANCE_BYTES !== total) {
+      if (this.dotData.length < total) this.dotData = new Uint8Array(total * 2);
+      const words = new Uint16Array(this.dotData.buffer);
+      let o = 0;
+      for (const slot of slots) {
+        if (!slot.dots.length) continue;
+        this.dotData.set(slot.dots, o);
+        // Positions are relative to their own region; the shader adds the region's place in the batch.
+        for (let w = (o + 8) >> 1; w < (o + slot.dots.length) >> 1; w += INSTANCE_BYTES >> 1) {
+          words[w] = slot.rx - rx0;
+          words[w + 1] = slot.ry - ry0;
+        }
+        o += slot.dots.length;
+      }
+      this.dots.setBytes(this.dotData.subarray(0, total), true);
+      this.dotKey = key;
+      this.dotX = rx0;
+      this.dotY = ry0;
+    }
+    this.dot
+      .i2('u_offset', (rx0 * REGION_PX - view.originX) / view.step, (ry0 * REGION_PX - view.originY) / view.step)
+      .i('u_region', REGION_PX / view.step);
+    gl.bindVertexArray(this.dots.vao);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.dots.count);
     gl.bindVertexArray(null);
+    this.stats.drawCalls++;
+    this.stats.instances += this.dots.count;
   }
 
   private pushTile(n: number, x: number, y: number, layer: number): number {

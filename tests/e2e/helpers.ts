@@ -37,3 +37,62 @@ export function canvasPixels(page: Page, selector: string): Promise<{ w: number;
     return { w: c.width, h: c.height, hash: h >>> 0 };
   }, selector);
 }
+
+/** The part of the world page's test handle (`window.mm`, with `?test=1`) that the tests use. */
+export interface WorldHandle {
+  world: {
+    now: number;
+    entities: { count: number };
+    chunkCount: number;
+    place(def: number, tx: number, ty: number, variant?: number, born?: number): number;
+    setNature(tx: number, ty: number, nature: number): void;
+    setCover(tx: number, ty: number, cover: number): boolean;
+    cover(tx: number, ty: number): number;
+    occupant(tx: number, ty: number): number;
+  };
+  renderer: {
+    gl: WebGL2RenderingContext;
+    stats: Record<string, number | boolean>;
+    lodStyle: string;
+    render(input: { camera: unknown; day: number; time: number }): SceneInfo;
+    readScene(): { width: number; height: number; pixels: Uint8Array };
+  };
+  camera: { x: number; y: number; zoom: number };
+  state: { day: number; time: number; clock: boolean; tool: string };
+  settled(): Promise<void>;
+  timings(): { frame: number[]; cpu: number[] };
+  stress(count: number): Promise<number>;
+}
+
+export interface SceneInfo {
+  originX: number;
+  originY: number;
+  width: number;
+  height: number;
+  level: number;
+  step: number;
+  scale: number;
+  screenX: number;
+  screenY: number;
+  zoom: number;
+}
+
+/** Open the world view with the test handle and wait until the first view is complete. */
+export function openWorld(page: Page, query = ''): Promise<Opened> {
+  return openGame(page, `?test=1${query ? `&${query}` : ''}`);
+}
+
+/** Wait until nothing is loading, draw one more frame and read the scene back from the GPU. */
+export async function grabScene(page: Page): Promise<{ view: SceneInfo; pixels: Uint8Array }> {
+  const r = await page.evaluate(async () => {
+    const mm = (window as unknown as { mm: WorldHandle }).mm;
+    await mm.settled();
+    const view = mm.renderer.render({ camera: mm.camera, day: mm.state.day, time: mm.state.time });
+    const scene = mm.renderer.readScene();
+    let binary = '';
+    for (let i = 0; i < scene.pixels.length; i += 0x8000)
+      binary += String.fromCharCode(...scene.pixels.subarray(i, i + 0x8000));
+    return { view: { ...view }, data: btoa(binary) };
+  });
+  return { view: r.view, pixels: new Uint8Array(Buffer.from(r.data, 'base64')) };
+}

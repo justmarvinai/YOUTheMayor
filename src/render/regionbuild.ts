@@ -23,6 +23,14 @@ export interface RegionLists {
   dots: InstanceList;
 }
 
+/**
+ * How far anything in a region's lists may reach beyond the region itself, in art pixels: sideways and down
+ * (wide footprints and shadows), and up (tall sprites). The renderer draws the regions within this distance of
+ * the screen. tests/unit/render/regionbuild.test.ts checks every building against it.
+ */
+export const REACH = 64;
+export const REACH_UP = 128;
+
 // The tie-break of the sort: sprites on the same line are ordered left to right, and a building's moving
 // parts (layer 1) come directly after the building itself.
 const tie = (left: number, layer: number): number => (((left >> 3) & 127) << 2) | layer;
