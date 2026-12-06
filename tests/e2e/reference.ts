@@ -3,7 +3,6 @@
 // renderer does the same with atlas lookups in shaders, a stencil buffer and a depth buffer; the tests ask the
 // page for its scene and compare it with this one, texel by texel.
 import { type Atlas, atlasRect, buildAtlas } from '../../src/art/atlas';
-import type { LodStyle } from '../../src/art/lod';
 import { type Art, buildArt } from '../../src/art/registry';
 import { SHADOW_INK } from '../../src/art/sprite';
 import { cell } from '../../src/core/grid';
@@ -30,17 +29,15 @@ export interface Kit {
   sprites: SpriteMap;
 }
 
-const kits = new Map<LodStyle, Kit>();
-let art: Art | undefined;
-export function kit(style: LodStyle): Kit {
-  let k = kits.get(style);
-  if (!k) {
-    art ??= buildArt();
-    const atlas = buildAtlas(worldAtlasInputs(art), style);
-    k = { art, atlas, sprites: buildSpriteMap(art, atlas) };
-    kits.set(style, k);
+let made: Kit | undefined;
+/** The art, the atlas and the sprite map, made once. */
+export function kit(): Kit {
+  if (!made) {
+    const art = buildArt();
+    const atlas = buildAtlas(worldAtlasInputs(art));
+    made = { art, atlas, sprites: buildSpriteMap(art, atlas) };
   }
-  return k;
+  return made;
 }
 
 interface Instance {

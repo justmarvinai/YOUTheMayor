@@ -1,15 +1,15 @@
-// Review sheets of the world view for the owner: the same town in both far-zoom looks at 1/2, 1/4 and 1/8,
-// once at true size and once enlarged, and the town up close by day and by night.
+// Review sheets of the world view: the same town at the far zoom levels by day and by night, and up close by day,
+// at dusk and by night. For the owner, copy them into docs/art/review/ with the prefix of the batch.
 //
 //   node tools/review-world.js [out folder] [buildings]
 //
-//   node tools/review-world.js                      writes docs/art/review/m2-*.png
-//   node tools/review-world.js shots/review 8000    somewhere else, with a bigger town
+//   node tools/review-world.js                      writes shots/review/world-*.png
+//   node tools/review-world.js shots/review 8000    with a bigger town
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { openPage } from './lib/page.js';
 
-const [, , out = 'docs/art/review', buildings = '2500'] = process.argv;
+const [, , out = 'shots/review', buildings = '2500'] = process.argv;
 const W = 640;
 const H = 400;
 const town = `stress=${buildings}&x=4&y=4&t=5&hud=0`;
@@ -65,43 +65,20 @@ try {
     ['1/4', '0.25'],
     ['1/8', '0.125'],
   ];
-  /** The same view in both looks at the three far zoom levels. */
-  const looks = async (day) => {
-    const rows = [];
-    for (const [label, zoom] of zooms)
-      rows.push({
-        label,
-        bold: await shot(`zoom=${zoom}&day=${day}&lod=bold`),
-        clean: await shot(`zoom=${zoom}&day=${day}&lod=clean`),
-      });
-    return (enlarge) =>
-      `<table><tr><th></th><th>A: Bold (keeps a dark outline at 1/2)</th><th>B: Clean (no outlines)</th></tr>${rows
-        .map(
-          (r) =>
-            `<tr><td class="label">Zoom ${r.label}</td><td>${frame(r.bold, W, H, enlarge)}</td><td>${frame(r.clean, W, H, enlarge)}</td></tr>`,
-        )
-        .join('')}</table>`;
-  };
   const count = Number(buildings).toLocaleString('en');
-  const day = await looks('0.3');
+  const rows = [];
+  for (const [label, zoom] of zooms)
+    rows.push({ label, day: await shot(`zoom=${zoom}&day=0.3`), night: await shot(`zoom=${zoom}&day=0.85`) });
   await sheet(
-    'm2-far-zoom-true-size.png',
-    'M2 far zoom: the two looks at true size',
-    `The same town of ${count} test buildings by day, one screen pixel per picture pixel, as the game shows it.`,
-    day(1),
-  );
-  await sheet(
-    'm2-far-zoom-enlarged.png',
-    'M2 far zoom: the two looks, middle of the picture enlarged 3×',
-    'The middle of the same pictures, enlarged for a close look at single buildings. The game never shows them this large.',
-    day(3),
-  );
-  const night = await looks('0.85');
-  await sheet(
-    'm2-far-zoom-night.png',
-    'M2 far zoom by night: the two looks at true size',
-    'Lit windows and street lights, and headlights on the roads from 1/4 outwards.',
-    night(1),
+    'world-far.png',
+    'Far zoom by day and by night',
+    `A town of ${count} test buildings at 1/2, 1/4 and 1/8, one screen pixel per picture pixel, as the game shows it.`,
+    `<table><tr><th></th><th>Day</th><th>Night</th></tr>${rows
+      .map(
+        (r) =>
+          `<tr><td class="label">Zoom ${r.label}</td><td>${frame(r.day, W, H)}</td><td>${frame(r.night, W, H)}</td></tr>`,
+      )
+      .join('')}</table>`,
   );
 
   const close2 = [];
@@ -112,8 +89,8 @@ try {
   ])
     close2.push({ label, src: await shot(`zoom=2&day=${day}`, 960, 600) });
   await sheet(
-    'm2-close-zoom.png',
-    'M2 close zoom: the renderer at 2×, by day, at dusk and by night',
+    'world-close.png',
+    'Close zoom: the town at 2×, by day, at dusk and by night',
     'Sprites, shadows in one layer, depth sorting, cloud shadows, gulls, street lamps, lit windows and glows, drawn by the new WebGL renderer.',
     `<table>${close2.map((r) => `<tr><td class="label">${r.label}</td><td>${frame(r.src, 960, 600)}</td></tr>`).join('')}</table>`,
   );

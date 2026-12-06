@@ -8,10 +8,10 @@ Working rules for any AI coding agent in this repository. `CLAUDE.md` imports th
 
 ## 0. Development gate (read this first)
 
-> **STATUS: WAITING FOR THE OWNER. Milestone M2 is finished; M3 is not allowed yet.**
+> **STATUS: IN DEVELOPMENT, milestone M3 (building and saving).**
 >
 > The project owner has said: *"You will NEVER start coding without me allowing you to."*
-> Permission was given for M1 and then for M2 (2026-12-06: "Start with M2"). It does not cover M3. Until the owner allows M3, only documents, answers to the owner's questions and fixes to finished milestones that the owner asks for may be written. Update this box whenever the owner allows the next milestone, and record it in `CHANGELOG.md`.
+> Permission was given for M1, for M2, and then for M3 (2026-12-06: "You may start with M3"). It does not cover M4. When M3 is finished, stop, report to the owner and ask before starting M4; until the owner allows M4, only documents, answers to the owner's questions and fixes to finished milestones that the owner asks for may be written. Update this box whenever the owner allows the next milestone, and record it in `CHANGELOG.md`.
 
 Approval of one milestone or feature is not approval of the next thing that looks related. When in doubt, ask.
 
@@ -95,8 +95,8 @@ Two things to know about the art code:
 | `npm run sheet` | Render the art contact sheet to `shots/sheet.png` |
 | `node tools/shot.js <page> <out.png> [width] [height] [selector]` | Screenshot of a contact sheet or of the game. The header of the file lists the options (only some ids, night, zoom). The world view takes `zoom`, `x`, `y`, `day`, `t`, `lod`, `stress`, `sky=0`, `hud=0` in the query. |
 | `npm run export:png` | Write every sprite as a PNG with a manifest into `art-out/` |
-| `npm run review:world` | Review sheets of the world view into `docs/art/review/` (far-zoom looks, close zoom by day and night) |
-| `node tools/lod-sheet.js <out.png> [scale] [same]` | The far-zoom versions of chosen sprites in both looks |
+| `npm run review:world` | Review sheets of the world view into `shots/review/` (far zoom by day and night, close zoom by day, dusk and night) |
+| `node tools/lod-sheet.js <out.png> [scale] [same]` | The far-zoom versions of chosen sprites at every level |
 | `node tools/terrain-map.js <out.png> [seed] [step] [tiles across]` | A map of the generated land |
 | `npm run hashes:update` | Accept changed sprite pixels on purpose (rewrites the stored hashes) |
 | `npm run balance` | Headless balance simulation (from M8) |

@@ -18,7 +18,7 @@ This file only adds what the bible does not cover: how its rules are applied in 
 | Topic | Approach | Needs the user's agreement |
 |---|---|---|
 | **GPU atlases** | Finished `Pix` buffers are packed into textures instead of one canvas each. The pixels are identical; a browser test compares the GPU's picture with a plain painter's algorithm texel by texel. | No |
-| **Far zoom** | Below 1× the integer-zoom rule cannot hold. Small sprite sets are generated from each `Pix` by a palette-preserving reduction, and distant regions are pre-rendered. Section 3b describes the method and the two candidate looks. | Agreed. The look is question 59, with renders in `docs/art/review/`. |
+| **Far zoom** | Below 1× the integer-zoom rule cannot hold. Small sprite sets are generated from each `Pix` by a palette-preserving reduction, and distant regions are pre-rendered. Section 3b describes the method and the look. | Agreed. The owner chose the bold look (question 59). |
 | **Landmark height** | Some landmarks need more than 57 rows above their footprint. Rule: allowed only for footprints of 3×3 or larger, never more than 1.5× the footprint depth plus 57 rows, and each one is reviewed in a street scene. | Agreed |
 | **New ramps** | New materials (snow, desert rock, neon, fire, flood water, copper patina) get ramps that follow the ramp rule in section 4 of the bible and are checked on the contact sheet beside the existing ones. | Agreed. Each new ramp is shown on a contact sheet. |
 | **Portraits** | Dindelflute and the council are drawn with `Pix` at about 48×48, with the same light, ramps and tinted outline. They are the largest hand-placed pixel work in the game and get extra look-fix passes. | No |
@@ -67,16 +67,16 @@ Nobody draws the small sprites; `src/art/lod.ts` derives them at boot, for 1/2, 
 - Every level is made from the full-size sprite, never from the level before. Halving a half loses the roof colour by level 3.
 - A block becomes a pixel when at least 40% of it is filled (50% for shadows). Night lights are generous: 10% of a block being lit is enough, so a far town still glitters.
 - The block grid starts at the sprite's anchor, not at its corner. A building therefore looks the same on every tile, and the reduced ground lines up with the reduced sprites.
-- The outline is the one choice: **bold** lets outline pixels win at half size, so a half-size house is a tiny icon with a full dark outline; **clean** leaves the outline out at every level, so only the body remains. From 1/4 outwards an outline would swallow the sprite, so neither look keeps it there.
+- The outline wins at half size: there a house is a tiny icon of itself with a full dark outline. From 1/4 outwards an outline would swallow the sprite, so only the body remains. This is the "bold" look the owner chose (question 59); the other candidate, "clean", dropped the outline at every level.
 
 Anything new that is drawn at full size gets its far versions for free. Two things to check for a new sprite: that it is still recognisable at 1/2, and that its roof colour survives at 1/8 (a roof that is mostly highlight stripes turns pale).
 
 | Command | Result |
 |---|---|
-| `node tools/lod-sheet.js shots/lod.png 4 same` | Chosen sprites at every level in both looks; with `same`, small levels are enlarged to the size of the original |
-| `npm run review:world` | The review sheets of the world view in `docs/art/review/`: both looks at 1/2, 1/4 and 1/8, by day and by night, and close zoom by day, dusk and night |
+| `node tools/lod-sheet.js shots/lod.png 4 same` | Chosen sprites at every level; with `same`, small levels are enlarged to the size of the original |
+| `npm run review:world` | Review sheets of the world view in `shots/review/`: the town at 1/2, 1/4 and 1/8 by day and by night, and at 2× by day, dusk and night. Copy the ones for the owner into `docs/art/review/` with the batch's prefix. |
 | `node tools/terrain-map.js shots/map.png 4242 16 3072` | A map of the land around the town, one pixel per tile, for tuning terrain |
-| `node tools/shot.js "index.html?zoom=0.25&day=0.85&stress=6000&hud=0" shots/far.png 1280 800` | Any view of the world: `zoom`, `x`, `y` (tiles), `day` (0 to 1), `t` (animation time), `lod` (bold or clean), `stress` (test buildings), `sky=0`, `hud=0` |
+| `node tools/shot.js "index.html?zoom=0.25&day=0.85&stress=6000&hud=0" shots/far.png 1280 800` | Any view of the world: `zoom`, `x`, `y` (tiles), `day` (0 to 1), `t` (animation time), `stress` (test buildings), `sky=0`, `hud=0` |
 
 ## 4. Making a lot of art without losing the hand-made look
 

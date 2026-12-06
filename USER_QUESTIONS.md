@@ -2,12 +2,13 @@
 
 ## Status
 
-**One question is open: 59, the far-zoom look.** It is the first one below, with renders to look at. Nothing waits for it; milestone M3 can start either way.
+**No question is open.**
 
 - 2026-12-06: you answered questions 2, 3, 4 and 5 and accepted the recommended default (★) for everything else.
 - 2026-12-06: you accepted the defaults for all six follow-up questions (5a and 53 to 57) and gave permission to start coding milestone M1.
 - 2026-12-06: after M1 you answered question 58 ("whatever you recommend"), connected the repository to Vercel, and gave permission to start milestone M2.
 - 2026-12-06: milestone M2 ends with question 59.
+- 2026-12-06: you answered question 59 ("whatever you recommend": the bold look), asked for a zoom step between the views at 1× and 3×, and gave permission to start milestone M3. The step was there already (2×), but one notch of the wheel jumped over it; now every notch is exactly one step.
 
 Your answers changed the plan in three big ways:
 
@@ -29,7 +30,7 @@ When you zoom out past 1×, the game shows small versions of every sprite: half 
 
 At 1/8 and 1/16 the two are nearly the same. I recommend A because the outline is the signature of this art style, and the step from 1× to 1/2 is the one players will use most. If you like A but find the light street lines at 1/4 too bright, say so; that is a small change. If you would like to see a third variant (for example A at 1/2 and B from 1/4), I can render it.
 
-**Answer:** open. M3 does not depend on it; both looks stay switchable until you choose.
+**Answer (2026-12-06):** "Whatever you recommend": A, bold. The game now has this one far-zoom look; the "Far look" buttons are gone.
 
 ### 58. The grey for disabled buttons
 The art bible says disabled buttons use "a grey ramp" but does not list its colours, and new ramps need your agreement. For milestone M1 I chose six muted violet-greys that sit between the panel colours: `#1f1d2e`, `#2c2a40`, `#353349`, `#434159`, `#55536c`, `#6a6883`. You can see the result as the "Disabled" button in `docs/art/review/m1-interface-kit.png`, next to the four other button styles.

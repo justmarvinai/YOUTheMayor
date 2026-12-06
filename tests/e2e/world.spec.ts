@@ -1,7 +1,6 @@
 // The world view in a real browser, against the production build: it boots clean, the GPU paints exactly what a
 // plain painter's algorithm paints, every whole zoom is the same scene enlarged, and the controls work.
 import { expect, type Page, test } from '@playwright/test';
-import type { LodStyle } from '../../src/art/lod';
 import { TS } from '../../src/core/units';
 import { buildingIndex } from '../../src/data/buildings';
 import { t } from '../../src/data/strings';
@@ -23,9 +22,9 @@ function sameWorld(stress = 0): World {
   return world;
 }
 
-async function expectExact(page: Page, world: World, style: LodStyle = 'bold'): Promise<void> {
+async function expectExact(page: Page, world: World): Promise<void> {
   const { view, pixels } = await grabScene(page);
-  const want = compose(world, kit(style), view, view.zoom >= 2);
+  const want = compose(world, kit(), view, view.zoom >= 2);
   expect(pixels.length).toBe(view.width * view.height * 4);
   const d = difference(pixels, want, view.width);
   expect(d.first, `${d.count} of ${view.width * view.height} texels differ at zoom ${view.zoom}`).toEqual([]);
@@ -57,12 +56,10 @@ test.describe('pixel-exact against the reference painter', () => {
     });
   }
 
-  for (const style of ['bold', 'clean'] as const) {
-    test(`a town at half size, ${style} look`, async ({ page }) => {
-      await openWorld(page, `stress=${TOWN}&zoom=0.5&lod=${style}&day=0.3&t=0&sky=0&hud=0&x=4&y=4`);
-      await expectExact(page, sameWorld(TOWN), style);
-    });
-  }
+  test('a town at half size', async ({ page }) => {
+    await openWorld(page, `stress=${TOWN}&zoom=0.5&day=0.3&t=0&sky=0&hud=0&x=4&y=4`);
+    await expectExact(page, sameWorld(TOWN));
+  });
 
   test('coast, forest and water sparkle far out at negative coordinates', async ({ page }) => {
     await openWorld(page, 'zoom=2&day=0.3&t=0&sky=0&hud=0&x=-2539&y=-1600');
@@ -162,7 +159,7 @@ test('a new building pops in from 55% of its height and settles on its exact pix
     for (let ty = -4; ty < 10; ty++) for (let tx = -4; tx < 14; tx++) mm.world.setNature(tx, ty, 0);
   });
   const empty = await grabScene(page);
-  expect(difference(empty.pixels, compose(world, kit('bold'), empty.view, true), empty.view.width).count).toBe(0);
+  expect(difference(empty.pixels, compose(world, kit(), empty.view, true), empty.view.width).count).toBe(0);
 
   // Place it and look at chosen moments of its first half second. The page's own clock keeps running between
   // frames, so each look sets the time and draws in one go.
@@ -192,7 +189,7 @@ test('a new building pops in from 55% of its height and settles on its exact pix
   };
   const view = empty.view;
   // The tower's sprite: where it stands in the scene, from the same data the renderer uses.
-  const sprite = kit('bold').art.sprites.get('home.glass-tower.v0');
+  const sprite = kit().art.sprites.get('home.glass-tower.v0');
   if (!sprite) throw new Error('tower sprite');
   const left = 4 * TS + (sprite.ax ?? 0) - view.originX;
   const top = 3 * TS + (sprite.ay ?? 0) - view.originY;
@@ -212,7 +209,7 @@ test('a new building pops in from 55% of its height and settles on its exact pix
   expect(start).toBe(sprite.h - Math.floor(sprite.h * 0.55 + 0.5));
   expect(middle).toBeLessThan(start);
   world.place(tower, 4, 3, 0, Number.NEGATIVE_INFINITY);
-  const want = compose(world, kit('bold'), view, true);
+  const want = compose(world, kit(), view, true);
   expect(difference(done, want, view.width).first).toEqual([]);
 });
 
@@ -344,28 +341,21 @@ test('on a 1920 x 947 screen, at 100% and at 150% scaling, the wheel visits ever
   }
 });
 
-test('far zoom: both looks reach a complete picture, and switching the look repaints it', async ({ page }) => {
-  // A small window: far zoom fills a screen with pictures of regions, and each one is baked once per look.
+test('far zoom: a town of 3,000 reaches a complete picture with a handful of draw calls', async ({ page }) => {
+  // A small window: far zoom fills a screen with pictures of regions, and each one is baked once.
   await page.setViewportSize({ width: 640, height: 450 });
   const { errors } = await openWorld(page, 'stress=3000&zoom=0.125&day=0.3&t=0&sky=0&hud=0&x=4&y=4');
-  const stats = (): Promise<Record<string, number | boolean>> =>
-    page.evaluate(() => ({ ...(window as unknown as { mm: WorldHandle }).mm.renderer.stats }));
-  const bold = await grabScene(page);
-  const s = await stats();
+  const { pixels } = await grabScene(page);
+  const s = await page.evaluate(() => ({ ...(window as unknown as { mm: WorldHandle }).mm.renderer.stats }));
   expect(s.far).toBe(true);
   expect(s.picturesMissing).toBe(0);
   // A screen full of regions costs a handful of draw calls, however many buildings stand in them.
   expect(s.drawCalls as number).toBeLessThan(40);
-  await page.evaluate(() => {
-    (window as unknown as { mm: WorldHandle }).mm.renderer.lodStyle = 'clean';
-  });
-  const clean = await grabScene(page);
-  expect((await stats()).picturesMissing).toBe(0);
-  let changed = 0;
-  for (let o = 0; o < bold.pixels.length; o += 4)
-    if (bold.pixels[o] !== clean.pixels[o] || bold.pixels[o + 1] !== clean.pixels[o + 1]) changed++;
-  // Only the town differs between the looks; the land around it is the same.
-  expect(changed).toBeGreaterThan(200);
-  expect(changed).toBeLessThan((bold.pixels.length / 4) * 0.2);
+  // The town is there. This view without the town shows about 35 colours of land and water; the roofs, walls and
+  // windows of the town bring about 90 more.
+  const colours = new Set<number>();
+  for (let o = 0; o < pixels.length; o += 4)
+    colours.add(((pixels[o] as number) << 16) | ((pixels[o + 1] as number) << 8) | (pixels[o + 2] as number));
+  expect(colours.size).toBeGreaterThan(80);
   expect(errors).toEqual([]);
 });

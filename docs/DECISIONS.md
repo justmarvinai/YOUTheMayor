@@ -70,7 +70,7 @@ Entries 24 to 27 are technical decisions made while building milestone M1. Entry
 **Why.** Big cities exceed `localStorage`. Migrations with tests are the only reliable way to keep saves working across updates, which matters for a game people play for a long time and that will gain a Prestige update.
 
 ### 9. Far zoom through generated half-size sprites and region impostors
-**Why.** Seeing the whole megacity is a core promise, and it conflicts with the art bible's integer-zoom rule. Treating far zoom as a separate, designed mode keeps close zoom pixel-perfect and makes far zoom cheap. The owner agreed; the exact look is chosen from rendered examples in M2.
+**Why.** Seeing the whole megacity is a core promise, and it conflicts with the art bible's integer-zoom rule. Treating far zoom as a separate, designed mode keeps close zoom pixel-perfect and makes far zoom cheap. The owner agreed, and chose the look from rendered examples at the end of M2 (question 59: the bold look, see 31).
 
 ### 10. Carrots only (superseded by 19)
 **What it was.** Every management system was a bonus on top of a base; nothing negative existed.
@@ -171,7 +171,7 @@ The bible's section 14 fixes the frames, the button shape, the bar segment, the 
 ### 31. Small sprites are reduced from the full-size art by majority vote, aligned to the anchor
 **Decision.** See `ART_PIPELINE.md` section 3b. Every level is derived directly from the full-size sprite; the colour of a block is its most frequent colour, ties go to the darker one; the block grid starts at the sprite's anchor.
 **Why.** Tried first and rejected after looking at renders: halving step by step with ties to the lighter colour. By 1/8 every roof had turned cream, and the bold look at 1/4 was a dark blob. Majority vote from the original keeps the roof colour to the end. Anchor alignment is what makes a building look the same on every tile and keeps the reduced ground and the reduced sprites in register.
-**Open.** Which of the two outline treatments is used is the owner's choice (question 59). Both stay switchable until then.
+**Look.** The owner chose the bold look on 2026-12-06 (question 59): at half size outline pixels win the vote, so every building keeps its dark outline; from 1/4 outwards votes are plain, because an outline would swallow the sprite. The clean look was removed from the code.
 
 ### 32. The world is endless mainland, with water kept away from the town centre
 **Decision.** The terrain is rolling land with rivers, lakes and seas carved in by separate noise fields, read at a bent position so coasts look natural. Around tile (0, 0) land is guaranteed: rivers begin 30 tiles out, lakes 45, seas 170. The prototype's bay and pond are kept where they were.
@@ -183,3 +183,7 @@ The bible's section 14 fixes the frames, the button shape, the bar segment, the 
 **Why.** "Pixel-perfect" is the milestone's acceptance criterion and cannot be judged by eye across a whole screen. Screenshots stored in the repository would break with every art change; a second implementation does not.
 **Limit.** Both sides share the region builder (which sprite stands where) and the atlas. Those are covered by their own unit tests and by looking at renders.
 
+### 34. One notch of the mouse wheel is one zoom step
+**Decision.** The wheel moves exactly one step through the zoom list per notch, whatever the browser reports for it. Notches are recognised by their form (Firefox's line mode, Chrome's `wheelDelta` of 120, Safari's 4.000244140625 pixels); touchpads and pinching are collected into steps with a pause between them, so a swipe moves a few steps and not to the end of the list (`src/ui/wheel.ts`). The canvas is sized in device pixels, also on scaled displays, and the first zoom is the step closest to 2× the display scale.
+**Why.** The owner asked for a step between the views at 1× and 3× on a 1920×947 screen. That step, 2×, existed, but one notch was counted as 100 to 150 pixels and every 60 pixels made a step, so the wheel jumped over it. 2× is the zoom at which the city is managed: a 16 px tile is 32 screen pixels, big enough to click.
+**Cost.** None found. A gesture from a high-resolution wheel that reports neither lines nor `wheelDelta` is treated as a touchpad and steps a little more slowly.

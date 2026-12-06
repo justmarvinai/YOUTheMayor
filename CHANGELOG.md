@@ -43,6 +43,13 @@ Milestone M2, "World and renderer" (2026-12-06):
 - **One new question for the owner: 59**, the far-zoom look (bold or clean), with a recommendation.
 - Not confirmed yet: 60 frames per second on real hardware. The machines this was built and tested on have no graphics card, so the frame rate could only be measured with a software renderer. The debug panel shows it on any machine.
 
+After M2 (2026-12-06):
+
+- **The far-zoom look is decided.** The owner chose the bold look (question 59): one step out, every building keeps its dark outline, like a tiny icon of itself. The switch between the two looks is gone, and the review tools render only this look.
+- **The mouse wheel no longer skips zoom steps.** One notch is now exactly one step, whatever the browser and the mouse report. Before, a notch could count as two or three steps and jumped right over 2×, the zoom between 1× and 3× that the owner asked for, which is the zoom for managing the city. A touchpad swipe or a pinch moves a few steps at a comfortable pace.
+- **Scaled displays.** On a display set to 125% or 150%, the game now opens at the zoom closest to the art bible's two pixels per art pixel, and a browser that misreports the size of the canvas can no longer stretch the picture.
+- The owner gave permission to start milestone M3 (building and saving). `AGENTS.md` now says "IN DEVELOPMENT, milestone M3".
+
 ### Changed
 
 The plan was updated on 2026-12-06 with the owner's answers to questions 2, 3, 4 and 5. Every other question keeps its recommended default.

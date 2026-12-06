@@ -4,7 +4,7 @@
 //   colour   one RGBA image: sprites (opaque or empty), shadow masks, and glows (partial alpha)
 //   night    two more images with the same layout that hold only the lit pixels, one per light variant
 //   table    for every entry and level: the rectangle in the atlas and the offset from the entry's anchor
-import { halveRgba, LOD_LEVELS, LOD_STYLES, type LodStyle, levelSize, reduce, reduceLight } from './lod';
+import { halveRgba, LOD_LEVELS, LOD_MODES, levelSize, reduce, reduceLight } from './lod';
 import type { Pix } from './pix';
 
 export interface AtlasInput {
@@ -56,8 +56,7 @@ interface Item {
 
 const WIDTH = 1024;
 
-export function buildAtlas(inputs: readonly AtlasInput[], style: LodStyle): Atlas {
-  const modes = LOD_STYLES[style];
+export function buildAtlas(inputs: readonly AtlasInput[]): Atlas {
   const items: Item[] = [];
   const index = new Map<string, number>();
 
@@ -68,7 +67,7 @@ export function buildAtlas(inputs: readonly AtlasInput[], style: LodStyle): Atla
     for (let level = 0; level < ATLAS_LEVELS; level++) {
       if (input.p) {
         // Every level is made from the full-size sprite, so colours do not drift from level to level.
-        const mode = level > 0 ? (modes[level - 1] as (typeof modes)[number]) : 'plain';
+        const mode = level > 0 ? (LOD_MODES[level - 1] ?? 'plain') : 'plain';
         const p = reduce(input.p, input.ax, input.ay, level, mode, input.mask);
         const at = levelSize(input.p.w, input.p.h, input.ax, input.ay, level);
         const lit = input.lit?.map((l) => reduceLight(l, p, input.ax, input.ay, level)) as [Pix, Pix] | undefined;

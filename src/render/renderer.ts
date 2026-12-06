@@ -6,7 +6,6 @@
 // Either way the scene is drawn at one texel per art pixel (or per 2, 4, 8, 16 art pixels) into an off-screen
 // target and shown enlarged by a whole number, so no sprite pixel is ever resampled.
 import { ATLAS_LEVELS, buildAtlas, TABLE_STRIDE } from '../art/atlas';
-import type { LodStyle } from '../art/lod';
 import { PAL } from '../art/palette';
 import type { Art } from '../art/registry';
 import { SHADOW_INK } from '../art/sprite';
@@ -28,7 +27,6 @@ import { TerrainClient, type TerrainReply } from './terrainclient';
 import { worldAtlasInputs } from './worldatlas';
 
 export interface RenderOptions {
-  style: LodStyle;
   /** Cloud shadows and gulls. Tests switch them off to compare pixels. */
   sky?: boolean;
   workers?: number;
@@ -145,7 +143,6 @@ export class Renderer {
   private readonly bakeFbo: WebGLFramebuffer;
   private tileData = new Int32Array(4 * 256);
   private sprites!: SpriteMap;
-  private style: LodStyle;
 
   private readonly regions = new Map<number, RegionSlot>();
   private readonly lists: RegionLists = {
@@ -181,7 +178,6 @@ export class Renderer {
     this.canvas = canvas;
     this.world = world;
     this.art = art;
-    this.style = options.style;
     this.sky = options.sky ?? true;
     this.cacheBytes = (options.cacheMb ?? 96) * 1024 * 1024;
     const cores = typeof navigator === 'undefined' ? 2 : navigator.hardwareConcurrency || 2;
@@ -213,23 +209,11 @@ export class Renderer {
     this.loadAtlas();
   }
 
-  /** Which of the two far-zoom looks is shown. Changing it redraws every far-zoom picture. */
-  get lodStyle(): LodStyle {
-    return this.style;
-  }
-
-  set lodStyle(style: LodStyle) {
-    if (style === this.style) return;
-    this.style = style;
-    this.loadAtlas();
-    for (const p of this.pictures.values()) p.day.stamp.fill(0);
-  }
-
   // ── set-up ────────────────────────────────────────────────────────────────────────────
 
   private loadAtlas(): void {
     const gl = this.gl;
-    const atlas = buildAtlas(worldAtlasInputs(this.art), this.style);
+    const atlas = buildAtlas(worldAtlasInputs(this.art));
     this.sprites = buildSpriteMap(this.art, atlas);
     gl.bindTexture(gl.TEXTURE_2D, this.atlasTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, atlas.width, atlas.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, atlas.colour);

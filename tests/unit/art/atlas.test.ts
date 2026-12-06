@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ATLAS_LEVELS, atlasRect, buildAtlas } from '../../../src/art/atlas';
-import { LOD_LEVELS, LOD_STYLES, type LodStyle, levelSize, reduce, reduceLight } from '../../../src/art/lod';
+import { LOD_LEVELS, LOD_MODES, levelSize, reduce, reduceLight } from '../../../src/art/lod';
 import { Pix } from '../../../src/art/pix';
 import { buildArt } from '../../../src/art/registry';
 import { buildSpriteMap } from '../../../src/render/spritemap';
@@ -8,31 +8,29 @@ import { worldAtlasInputs } from '../../../src/render/worldatlas';
 
 const art = buildArt();
 const inputs = worldAtlasInputs(art);
-const styles = Object.keys(LOD_STYLES) as LodStyle[];
 
 describe('far-zoom sprites', () => {
-  it('use only colours of the sprite they come from, in both styles and at every level', () => {
-    for (const style of styles)
-      for (const id of [
-        'home.cottage.v0',
-        'home.glass-tower.v1',
-        'civic.town-hall',
-        'nature.tree.pine.v0',
-        'road.asphalt.m15',
-      ]) {
-        const s = art.sprites.get(id);
-        if (!s) throw new Error(id);
-        const colours = new Set(s.p.d);
-        for (let level = 1; level <= LOD_LEVELS; level++) {
-          const small = reduce(s.p, 0, 0, level, LOD_STYLES[style][level - 1] as 'plain');
-          for (const c of small.d) expect(colours.has(c), `${id} level ${level}`).toBe(true);
-          expect(small.w).toBe(Math.ceil(s.w / (1 << level)));
-          expect(
-            small.d.some((c) => c !== 0),
-            `${id} level ${level} is not empty`,
-          ).toBe(true);
-        }
+  it('use only colours of the sprite they come from, at every level', () => {
+    for (const id of [
+      'home.cottage.v0',
+      'home.glass-tower.v1',
+      'civic.town-hall',
+      'nature.tree.pine.v0',
+      'road.asphalt.m15',
+    ]) {
+      const s = art.sprites.get(id);
+      if (!s) throw new Error(id);
+      const colours = new Set(s.p.d);
+      for (let level = 1; level <= LOD_LEVELS; level++) {
+        const small = reduce(s.p, 0, 0, level, LOD_MODES[level - 1] ?? 'plain');
+        for (const c of small.d) expect(colours.has(c), `${id} level ${level}`).toBe(true);
+        expect(small.w).toBe(Math.ceil(s.w / (1 << level)));
+        expect(
+          small.d.some((c) => c !== 0),
+          `${id} level ${level} is not empty`,
+        ).toBe(true);
       }
+    }
   });
 
   it('keep the anchor on the block grid, so a sprite reduces the same wherever it stands', () => {
@@ -51,9 +49,7 @@ describe('far-zoom sprites', () => {
     expect(shifted.get(2, 0)).not.toBe(0);
   });
 
-  it('the bold style keeps a dark outline at half size and the clean style drops it', () => {
-    const s = art.sprites.get('home.cottage.v0');
-    if (!s) throw new Error('cottage');
+  it('keep the whole dark outline at half size, and only there', () => {
     const luma = (c: number): number => (c & 255) * 0.299 + ((c >>> 8) & 255) * 0.587 + ((c >>> 16) & 255) * 0.114;
     // The share of the rim that is as dark as an outline.
     const darkRim = (p: Pix): number => {
@@ -67,9 +63,24 @@ describe('far-zoom sprites', () => {
         }
       return dark / rim;
     };
-    expect(darkRim(s.p)).toBe(1);
-    expect(darkRim(reduce(s.p, 0, -8, 1, 'outline'))).toBeGreaterThan(0.95);
-    expect(darkRim(reduce(s.p, 0, -8, 1, 'drop'))).toBeLessThan(0.3);
+    expect(LOD_MODES[0]).toBe('outline');
+    let outlined = 0;
+    let plainLoses = 0;
+    // Every sprite the world draws, at the anchor the game reduces it with.
+    for (const { id, p, ax, ay, mask } of inputs) {
+      if (!p || mask || darkRim(p) < 1) continue;
+      const half = reduce(p, ax, ay, 1, 'outline');
+      // Some tiny parts (a frame of the town hall's flag) are too small to survive half size at all.
+      if (!half.d.some((c) => c !== 0)) continue;
+      outlined++;
+      expect(darkRim(half), id).toBe(1);
+      if (darkRim(reduce(p, ax, ay, 1, 'plain')) < 1) plainLoses++;
+    }
+    expect(outlined).toBeGreaterThan(50);
+    // Counted like any other colour, the outline keeps most of the rim, but not all of it on every sprite.
+    expect(plainLoses).toBeGreaterThan(0);
+    // From a quarter on, an outline would swallow the sprite: votes are plain.
+    expect(LOD_MODES.slice(1).every((m) => m === 'plain')).toBe(true);
   });
 
   it('light only where the small sprite has pixels', () => {
@@ -91,8 +102,8 @@ describe('far-zoom sprites', () => {
 
 describe('world atlas', () => {
   it('packs every sprite at every level without overlap, and the table matches the pixels', () => {
-    for (const style of styles) {
-      const atlas = buildAtlas(inputs, style);
+    {
+      const atlas = buildAtlas(inputs);
       expect(atlas.entries).toBe(inputs.length);
       expect(atlas.height).toBeLessThanOrEqual(1024);
       const owner = new Int32Array(atlas.width * atlas.height).fill(-1);
@@ -125,7 +136,7 @@ describe('world atlas', () => {
   });
 
   it('keeps animation frames next to each other, because the shader adds the frame to the entry', () => {
-    const atlas = buildAtlas(inputs, 'bold');
+    const atlas = buildAtlas(inputs);
     const first = (id: string): number => atlas.index.get(id) as number;
     for (let f = 0; f < 12; f++)
       expect(first(`power.wind-turbine.rotor.f${String(f).padStart(2, '0')}`)).toBe(
@@ -138,7 +149,7 @@ describe('world atlas', () => {
   });
 
   it('gives the renderer an entry for everything it draws', () => {
-    const atlas = buildAtlas(inputs, 'clean');
+    const atlas = buildAtlas(inputs);
     const map = buildSpriteMap(art, atlas);
     expect(map.road).toHaveLength(16);
     expect(map.nature.slice(1).every((n) => n !== undefined)).toBe(true);

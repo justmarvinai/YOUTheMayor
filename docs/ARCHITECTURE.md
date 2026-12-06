@@ -1,6 +1,6 @@
 # Mayor Madness: Technical Architecture
 
-Status: **accepted** (the owner accepted the recommended technology on 2026-12-06). One point stays open by design: the look of far zoom is confirmed with rendered examples in milestone M2. The reasoning behind each choice is recorded in `DECISIONS.md`.
+Status: **accepted** (the owner accepted the recommended technology on 2026-12-06). The look of far zoom was chosen by the owner from rendered examples at the end of milestone M2 (question 59). The reasoning behind each choice is recorded in `DECISIONS.md`.
 
 The one requirement that shapes everything: **the city has no size limit and must look alive when fully zoomed out.** The prototype's approach (one Canvas 2D `drawImage` per sprite, a 128×128 map, a loop over every building each frame) cannot do that, so the engine is built differently while the art stays exactly the same.
 
@@ -42,7 +42,7 @@ src/
     sprites/             one file per family: homes, shops, industry, civic, power, landmarks,
                          nature, decor, roads, people, vehicles, sky, fx, icons, minis, portraits, ui
     registry.ts          buildArt(): every finished sprite, addressed by id
-    lod.ts               small versions of sprites for far zoom, in the two candidate looks
+    lod.ts               small versions of sprites for far zoom, in the chosen "bold" look
     atlas.ts             packs sprites and their small versions into one colour image and two night images,
                          with a table of rectangles
   data/                  pure content definitions, no logic
@@ -165,7 +165,7 @@ Picking will use the tile grid first and then the real sprite pixels (kept from 
 
 ### Far zoom
 
-The art bible requires integer zoom. Below 1× that is impossible, and seeing the whole megacity is a core promise, so far zoom is a deliberate, separately designed mode. The owner agreed to this; the exact look is chosen from rendered examples (question 59).
+The art bible requires integer zoom. Below 1× that is impossible, and seeing the whole megacity is a core promise, so far zoom is a deliberate, separately designed mode. The owner agreed to this and chose the look from rendered examples (question 59, the "bold" look).
 
 | Zoom | Technique | What is shown |
 |---|---|---|
@@ -173,7 +173,7 @@ The art bible requires integer zoom. Below 1× that is impossible, and seeing th
 | 1/2 | Live pipeline with half-size sprites | Buildings, nature, roads, shadows, lights. No lamps, no sparkle. |
 | 1/4, 1/8, 1/16 | **Region pictures.** Each region is drawn once into a picture at that zoom and reused until the region, or a neighbour that reaches into it, changes. | One quad per region, traffic dots by day, headlights by night, cloud shadows. |
 
-Small sprites are produced at boot (`src/art/lod.ts`): at level n every block of 2ⁿ×2ⁿ pixels becomes one pixel, chosen by majority from the block's own colours, so far views keep the palette and the crisp look. Every level is reduced directly from the full-size sprite, and the block grid is tied to the sprite's anchor, so a building reduces the same way wherever it stands. The two candidate looks differ in how they treat the outline: "bold" lets it win at half size, "clean" drops it at every level.
+Small sprites are produced at boot (`src/art/lod.ts`): at level n every block of 2ⁿ×2ⁿ pixels becomes one pixel, chosen by majority from the block's own colours, so far views keep the palette and the crisp look. Every level is reduced directly from the full-size sprite, and the block grid is tied to the sprite's anchor, so a building reduces the same way wherever it stands. At half size the outline wins the vote, so every building keeps its dark outline; from 1/4 outwards it would swallow the sprite and the vote is plain.
 
 A region picture is baked on the GPU from the same instance lists as the live path: painted ground, roads, the shadows and objects of the region and its eight neighbours (so nothing is cut at the border). Its alpha channel marks shadow, and the frame darkens those texels, so the strength of shadows still follows the time of day. A second picture holds lit windows and glows for the night. Pictures are baked inside the frame's budget, nearest first, and cached in texture arrays with a memory limit.
 
@@ -310,7 +310,7 @@ Prestige (a second city in a new theme, no wipe) ships after 0.0.1 and is shown 
 | Risk | Mitigation |
 |---|---|
 | The renderer does not reach its targets | Stress city in M2, before content. The design has fallbacks: lower agent budgets, earlier impostors. |
-| Far-zoom art looks wrong | Prototype both reductions in M2 and let the user choose. |
+| Far-zoom art looks wrong | Both reductions were prototyped in M2; the owner chose the bold one (question 59). |
 | Art volume (about 115 buildings, 250+ decorations, all hand-coded) | Shared helpers, parametric variants, a strict pipeline, content delivered in waves rather than at the end. |
 | Balance of an exponential economy | Formulas in one module, the headless simulator, pacing targets written down in `ECONOMY.md`. |
 | Trouble feels unfair or depressing | The fair-trouble rules are enforced in code (caps, warnings, self-repair, attended-only). The simulator runs a "player who ignores everything" profile that must still progress. A trouble-level setting. Playtesting of each disaster before it ships. |

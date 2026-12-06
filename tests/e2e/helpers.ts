@@ -53,7 +53,6 @@ export interface WorldHandle {
   renderer: {
     gl: WebGL2RenderingContext;
     stats: Record<string, number | boolean>;
-    lodStyle: string;
     render(input: { camera: unknown; day: number; time: number }): SceneInfo;
     readScene(): { width: number; height: number; pixels: Uint8Array };
   };

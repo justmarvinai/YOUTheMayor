@@ -12,7 +12,7 @@ import { mainland } from '../../../src/sim/world/terrain';
 import { World } from '../../../src/sim/world/world';
 
 const art = buildArt();
-const atlas = buildAtlas(worldAtlasInputs(art), 'bold');
+const atlas = buildAtlas(worldAtlasInputs(art));
 const sprites = buildSpriteMap(art, atlas);
 const lists = (): RegionLists => ({
   flat: new InstanceList(),

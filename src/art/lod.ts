@@ -9,18 +9,17 @@ import { Pix } from './pix';
 
 /**
  * How the dark outline of a sprite is treated.
- *   outline  it wins, so the small sprite has a full outline again (bold, like a tiny icon)
- *   drop     it is left out and only the body remains (clean and light, like a model)
+ *   outline  it wins, so the small sprite has a full outline again, like a tiny icon of itself
  *   plain    it is counted like any other colour
  */
-export type ReduceMode = 'outline' | 'drop' | 'plain';
+export type ReduceMode = 'outline' | 'plain';
 
-/** The two looks the owner chooses between for far zoom, as one mode per level from 1 to LOD_LEVELS. */
-export const LOD_STYLES = {
-  bold: ['outline', 'plain', 'plain', 'plain'],
-  clean: ['drop', 'drop', 'drop', 'drop'],
-} as const satisfies Record<string, readonly ReduceMode[]>;
-export type LodStyle = keyof typeof LOD_STYLES;
+/**
+ * The far-zoom look, one mode per level from 1 to LOD_LEVELS: a full outline at half size, and from a quarter
+ * on, where an outline would swallow the sprite, plain votes. The owner chose this "bold" look over an
+ * outline-free one (question 59 in USER_QUESTIONS.md, decision 31).
+ */
+export const LOD_MODES: readonly ReduceMode[] = ['outline', 'plain', 'plain', 'plain'];
 
 /** Number of reduced levels. Level 0 is the sprite as drawn; level n shows 2ⁿ art pixels per pixel. */
 export const LOD_LEVELS = 4;
@@ -109,7 +108,7 @@ export function reduce(p: Pix, ax: number, ay: number, level: number, mode: Redu
               rimLuma = luma(c);
               rimBest = c;
             }
-            if (mode !== 'plain') continue;
+            if (mode === 'outline') continue;
           }
           body++;
           colours = vote(colours, c);

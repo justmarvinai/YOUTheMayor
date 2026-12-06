@@ -1,8 +1,8 @@
-// Renders the far-zoom sprites next to each other to judge the two reduction styles.
+// Renders the far-zoom versions of chosen sprites next to each other, to judge how a sprite survives reduction.
 //
-//   node tools/lod-sheet.js <out.png> [scale]
+//   node tools/lod-sheet.js <out.png> [scale] [same]
 //
-// Each row is one sprite at full size and at 1/2, 1/4, 1/8 and 1/16, first in the 'bold' style, then in 'clean'.
+// Each row is one sprite at full size and at 1/2, 1/4, 1/8 and 1/16.
 // With 'same' as a third argument, small levels are enlarged to the size of the original, to compare pixel by pixel.
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -11,7 +11,7 @@ import { writePng } from './lib/png.js';
 
 const [, , out, scaleArg = '2', same = ''] = process.argv;
 if (!out) {
-  console.error('usage: node tools/lod-sheet.js <out.png> [scale]');
+  console.error('usage: node tools/lod-sheet.js <out.png> [scale] [same]');
   process.exit(1);
 }
 const ROWS = [
@@ -47,35 +47,29 @@ try {
   const { ci } = await server.ssrLoadModule('/src/core/color.ts');
   const inputs = worldAtlasInputs(buildArt());
   const scale = +scaleArg;
-  const styles = ['bold', 'clean'];
-  const atlases = styles.map((s) => buildAtlas(inputs, s));
-  console.log(
-    `atlas ${atlases[0].width}×${atlases[0].height}, ${atlases[0].entries} entries, ${Math.round(atlases[0].fill * 100)}% used`,
-  );
+  const a = buildAtlas(inputs);
+  console.log(`atlas ${a.width}×${a.height}, ${a.entries} entries, ${Math.round(a.fill * 100)}% used`);
 
   const cellW = 70;
-  const W = (cellW * ATLAS_LEVELS * 2 + 12) * scale;
-  const rowH = ROWS.map((id) => atlasRect(atlases[0], atlases[0].index.get(id), 0).h + 6);
+  const W = (cellW * ATLAS_LEVELS + 6) * scale;
+  const rowH = ROWS.map((id) => atlasRect(a, a.index.get(id), 0).h + 6);
   const H = rowH.reduce((a, b) => a + b, 0) * scale;
   const img = new Uint32Array(W * H).fill(ci('#58a34f'));
   let y0 = 0;
   ROWS.forEach((id, r) => {
-    styles.forEach((_, s) => {
-      const a = atlases[s];
-      const src = new Uint32Array(a.colour.buffer);
-      for (let level = 0; level < ATLAS_LEVELS; level++) {
-        const rc = atlasRect(a, a.index.get(id), level);
-        const k = same ? scale << level : scale;
-        const x0 = (s * (cellW * ATLAS_LEVELS + 12) + level * cellW + 3) * scale;
-        for (let j = 0; j < rc.h * k; j++)
-          for (let i = 0; i < rc.w * k; i++) {
-            const c = src[(rc.y + ((j / k) | 0)) * a.width + rc.x + ((i / k) | 0)];
-            const px = x0 + i;
-            const py = (y0 + 3) * scale + j;
-            if (c && px < W && py < H) img[py * W + px] = c;
-          }
-      }
-    });
+    const src = new Uint32Array(a.colour.buffer);
+    for (let level = 0; level < ATLAS_LEVELS; level++) {
+      const rc = atlasRect(a, a.index.get(id), level);
+      const k = same ? scale << level : scale;
+      const x0 = (level * cellW + 3) * scale;
+      for (let j = 0; j < rc.h * k; j++)
+        for (let i = 0; i < rc.w * k; i++) {
+          const c = src[(rc.y + ((j / k) | 0)) * a.width + rc.x + ((i / k) | 0)];
+          const px = x0 + i;
+          const py = (y0 + 3) * scale + j;
+          if (c && px < W && py < H) img[py * W + px] = c;
+        }
+    }
     y0 += rowH[r];
   });
   mkdirSync(dirname(out), { recursive: true });

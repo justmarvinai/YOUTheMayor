@@ -6,12 +6,12 @@ Version **0.0.1 is the first full release.** Everything before it is a developme
 
 | | |
 |---|---|
-| **Current milestone** | M2 World and renderer: finished, waiting for the owner |
-| **Status** | M2 is built, tested and pushed (2026-12-06). M3 has not been started and will not be without the owner's permission. |
-| **Open with the owner** | 1. Permission to start M3. 2. Question 59 in `USER_QUESTIONS.md`: the far-zoom look (renders in `docs/art/review/`). 3. A look at the frame rate on a real machine: open the deployed page, press "Build 100,000" and read the debug panel at 2× and at 1/8. |
-| **Next action** | Wait for the owner. Then M3: building and saving. |
+| **Current milestone** | M3 Building and saving: in development (permission 2026-12-06) |
+| **Status** | M2 is finished. The owner chose the bold far-zoom look (question 59) and asked for a zoom step between 1× and 3×: it was 2×, which the wheel used to skip; now every notch is one step. M3 has started. |
+| **Open with the owner** | 1. Whether 2× is the right zoom for managing the city, now that the wheel reaches it. 2. A look at the frame rate on a real machine: open the deployed page, press "Build 100,000" and read the debug panel at 2× and at 1/8. |
+| **Next action** | M3, item by item. When it is finished: report and ask before M4. |
 
-Permission is given milestone by milestone. M3 does not start until the owner says so.
+Permission is given milestone by milestone. M4 does not start until the owner says so.
 
 ## How to use this file
 
@@ -91,7 +91,7 @@ Goal: prove the hardest technical promise first.
 - [x] Stress city generator and a performance scene with an automated frame-time check
 - [x] Far zoom: half-size sprite generation in two candidate styles, region impostors, traffic dots
 - [x] Debug overlay: frame time, draw calls, instances, chunks
-- [ ] **Decision gate:** show the owner far-zoom renders in both styles and close zoom by day and night; lock the far-zoom look. *Renders shown on 2026-12-06 (question 59); waiting for the owner's choice.*
+- [x] **Decision gate:** show the owner far-zoom renders in both styles and close zoom by day and night; lock the far-zoom look. *Renders shown on 2026-12-06 (question 59); the owner chose the bold look the same day.*
 
 Acceptance: 100,000 synthetic buildings; 60 fps at 2× zoom and at 1/8 zoom on the reference machine; pixel-perfect at every integer zoom (screenshots compared with the reference look).
 

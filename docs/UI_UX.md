@@ -61,7 +61,7 @@ Status: **accepted direction** (owner's answers of 2026-12-06 applied). All inte
 | Action | Mouse | Keyboard |
 |---|---|---|
 | Pan | Drag with the right or middle button, or the left button on empty ground | W A S D or arrows |
-| Zoom | Wheel, toward the cursor | + and − |
+| Zoom | Wheel, toward the cursor. One notch is one step. | + and − |
 | Whole city view | | M |
 | Jump to Town Hall | | Home |
 | Camera bookmarks | | Ctrl+1 to 4 to set, 1 to 4 to jump |

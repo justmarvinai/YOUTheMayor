@@ -1,7 +1,6 @@
 // The world view of milestone M2: the renderer on a full-window canvas, camera controls, a debug overlay and a
 // few development tools (time of day, placing things, the stress city). The game's interface replaces the tools
 // later; the camera handling and the overlay stay.
-import type { LodStyle } from '../art/lod';
 import type { Art } from '../art/registry';
 import { TS } from '../core/units';
 import { BUILDINGS, type BuildingDef, buildingIndex } from '../data/buildings';
@@ -50,8 +49,8 @@ function button(label: string, onclick: () => void, cls = ''): HTMLButtonElement
 
 /**
  * Query parameters, all optional, for screenshots and tests:
- *   seed, x, y (tiles), zoom, day (0..1, stops the clock), t (seconds, stops animation), lod (bold|clean),
- *   sky=0, stress (number of buildings), hud=0, test=1
+ *   seed, x, y (tiles), zoom, day (0..1, stops the clock), t (seconds, stops animation), sky=0,
+ *   stress (number of buildings), hud=0, test=1
  */
 export function mountWorldPage(root: HTMLElement, art: Art): void {
   const q = new URLSearchParams(location.search);
@@ -62,10 +61,7 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
 
   let renderer: Renderer;
   try {
-    renderer = new Renderer(canvas, world, art, {
-      style: q.get('lod') === 'clean' ? 'clean' : 'bold',
-      sky: q.get('sky') !== '0',
-    });
+    renderer = new Renderer(canvas, world, art, { sky: q.get('sky') !== '0' });
   } catch {
     page.append(el('div', { class: 'panel world-message' }, t('world.no-webgl')));
     document.documentElement.dataset.ready = '1';
@@ -274,17 +270,6 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
           canvas.classList.toggle('is-tool', k !== 'none');
         },
         () => state.tool,
-      ),
-    ),
-    row(
-      'world.far',
-      ...group(
-        ['bold', 'clean'] as const,
-        (k) => t(`world.far.${k}`),
-        (k: LodStyle) => {
-          renderer.lodStyle = k;
-        },
-        () => renderer.lodStyle,
       ),
     ),
     row('world.stress', stressButton),
