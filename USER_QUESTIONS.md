@@ -2,10 +2,11 @@
 
 ## Status
 
-**One small question is open: number 58, right below.** Everything else is answered.
+**Everything is answered. There are no open questions.**
 
 - 2026-12-06: you answered questions 2, 3, 4 and 5 and accepted the recommended default (★) for everything else.
 - 2026-12-06: you accepted the defaults for all six follow-up questions (5a and 53 to 57) and gave permission to start coding milestone M1.
+- 2026-12-06: after M1 you answered question 58 ("whatever you recommend"), connected the repository to Vercel, and gave permission to start milestone M2.
 
 Your answers changed the plan in three big ways:
 
@@ -17,7 +18,7 @@ New questions that come up during development are added at the top of this file,
 
 ---
 
-# Part 0. New questions (open)
+# Part 0. Questions from development (answered)
 
 ### 58. The grey for disabled buttons
 The art bible says disabled buttons use "a grey ramp" but does not list its colours, and new ramps need your agreement. For milestone M1 I chose six muted violet-greys that sit between the panel colours: `#1f1d2e`, `#2c2a40`, `#353349`, `#434159`, `#55536c`, `#6a6883`. You can see the result as the "Disabled" button in `docs/art/review/m1-interface-kit.png`, next to the four other button styles.
@@ -25,7 +26,7 @@ The art bible says disabled buttons use "a grey ramp" but does not list its colo
 - ★ **A.** Keep it.
 - **B.** Change it (tell me how: lighter, a more neutral grey, closer to the slate buttons, ...).
 
-**Your answer:**
+**Answer (2026-12-06):** recommended default ★ accepted. The grey stays.
 
 ---
 

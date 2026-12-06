@@ -24,7 +24,9 @@ Milestone M1, "Skeleton and art toolkit" (2026-12-06), the first code:
 - **A development page** (what the Vercel preview will show until the game exists): the prototype's sprite sheet, every sprite by id with a day and night switch and three zoom steps, and the interface kit: panels, the gold panel, five button styles with pressed states, progress bars, the Jersey 10 pixel font and the interface colours. Everything on it is drawn by code; the page loads no image files and nothing from other servers.
 - **Art tools**: `npm run sheet` renders a contact sheet of any sprites, by day or by night; `tools/shot.js` takes screenshots of any page or part of a page; `npm run export:png` writes every sprite as a PNG with a manifest.
 - Review sheets of this milestone are in `docs/art/review/` (all sprites by day and by night, and the interface kit).
-- One new small question for the owner: 58 in `USER_QUESTIONS.md`, about the grey used for disabled buttons.
+- One new small question for the owner: 58 in `USER_QUESTIONS.md`, about the grey used for disabled buttons. Answered the same day: the grey stays.
+- The owner connected the repository to Vercel; the M1 build is deployed.
+- The owner gave permission to start milestone M2 (world and renderer). `AGENTS.md` now says "IN DEVELOPMENT, milestone M2".
 
 ### Changed
 

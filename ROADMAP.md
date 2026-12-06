@@ -6,12 +6,12 @@ Version **0.0.1 is the first full release.** Everything before it is a developme
 
 | | |
 |---|---|
-| **Current milestone** | M1 Skeleton and art toolkit: finished on 2026-12-06, except for the first Vercel preview |
-| **Status** | Waiting for the owner. No M2 code is written until the owner allows it. |
-| **Open with the owner** | 1. Permission to start M2. 2. Connect the repository in Vercel, so the first preview deployment exists (one-time, a few clicks). 3. Question 58 in `USER_QUESTIONS.md` (the grey for disabled buttons). |
-| **Next action** | When the owner allows it: M2 World and renderer. |
+| **Current milestone** | M2 World and renderer |
+| **Status** | In progress. The owner gave permission to code M2 on 2026-12-06. M1 is finished and deployed. |
+| **Open with the owner** | Nothing right now. M2 ends with a decision for the owner: the far-zoom look, chosen from renders. |
+| **Next action** | Finish M2, report, and ask for permission before M3. |
 
-Permission is given milestone by milestone. M2 does not start until the owner says so.
+Permission is given milestone by milestone. M3 does not start until the owner says so.
 
 ## How to use this file
 
@@ -62,7 +62,7 @@ Goal: a project that builds, tests and deploys, with the prototype's art running
 - [x] Vite, TypeScript strict, Biome, Vitest, Playwright; npm scripts for dev, build, test, lint, typecheck
 - [x] GitHub Actions workflow: typecheck, lint, test, build, and the browser tests
 - [x] Vercel configuration (`vercel.json`)
-- [ ] First preview deployment. **Needs the owner:** import the repository in Vercel once. Nothing else has to be set; the configuration is in the repository.
+- [x] First preview deployment (the owner connected the repository on 2026-12-06; Vercel reports the build of the M1 commit as successful)
 - [x] Port `Pix`, palette, random and colour helpers to `src/core` and `src/art`
 - [x] Port every building helper and every prototype sprite; sprite registry with stable ids (224 sprites and 4 glows)
 - [x] `tools/sheet.html`, `tools/shot.js`, `tools/export-png.js` working against the TypeScript art
@@ -73,7 +73,7 @@ Goal: a project that builds, tests and deploys, with the prototype's art running
 
 Acceptance: `npm run build` and `npm test` pass in CI; the preview URL shows the sprite sheet, identical to `docs/art/reference-sheet.png`.
 
-State of the acceptance check: build and tests pass in CI. "Identical to `docs/art/reference-sheet.png`" is proven by a browser test against the production build, pixel for pixel. Only the preview URL itself is missing, until the repository is connected in Vercel.
+State of the acceptance check: met. Build and tests pass in CI, the site is deployed on Vercel, and "identical to `docs/art/reference-sheet.png`" is proven by a browser test against the production build, pixel for pixel.
 
 ## M2. World and renderer
 

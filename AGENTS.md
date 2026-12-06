@@ -8,10 +8,10 @@ Working rules for any AI coding agent in this repository. `CLAUDE.md` imports th
 
 ## 0. Development gate (read this first)
 
-> **STATUS: M1 IS FINISHED. WAITING FOR PERMISSION TO START M2.** Do not write M2 code.
+> **STATUS: IN DEVELOPMENT, milestone M2** (permission given by the owner on 2026-12-06: "Start with M2"). M1 is finished.
 >
 > The project owner has said: *"You will NEVER start coding without me allowing you to."*
-> The permission of 2026-12-06 ("you may start coding M1") covered **M1 only**. Until the owner allows M2, only fixes to M1 work that the owner asks for and documents may be written. Update this box whenever the owner allows the next milestone, and record it in `CHANGELOG.md`.
+> The permission covers **M2 only**. When M2 is finished, stop, report, and ask before starting M3. Update this box whenever the owner allows the next milestone, and record it in `CHANGELOG.md`.
 
 Approval of one milestone or feature is not approval of the next thing that looks related. When in doubt, ask.
 

@@ -4,7 +4,7 @@ Short records of decisions that shape the project. A decision is changed by addi
 
 On 2026-12-06 the owner answered questions 2, 3, 4 and 5 and accepted the recommended default for every other question. That accepted most entries below, replaced two (10 and 11) and added five (19 to 23). Later the same day the owner accepted the defaults for the six follow-up questions (5a and 53 to 57), which settled the details of 19, 20 and 21.
 
-Entries 24 to 27 are technical decisions made while building milestone M1. Entry 27 contains one colour choice that waits for the owner (question 58).
+Entries 24 to 27 are technical decisions made while building milestone M1. Entry 27 contains one colour choice, the disabled grey, which the owner accepted (question 58).
 
 | # | Decision | Status |
 |---|---|---|
@@ -34,7 +34,7 @@ Entries 24 to 27 are technical decisions made while building milestone M1. Entry
 | 24 | The prototype's drawing code is ported line for line and proven identical by tests | Made in M1 |
 | 25 | Pixel buffers are the source of truth; canvases are made on demand | Made in M1 |
 | 26 | Tool versions are pinned exactly; Playwright matches the cloud environment | Made in M1 |
-| 27 | Interface art details the art bible leaves open | Made in M1; the disabled grey waits for the owner (Q 58) |
+| 27 | Interface art details the art bible leaves open | Made in M1; the disabled grey accepted by the owner (Q 58) |
 
 ---
 
@@ -147,7 +147,7 @@ npm (Vercel's default), Biome (lint and format in one), Vitest (fast unit tests 
 ### 27. Interface art details the art bible leaves open
 The bible's section 14 fixes the frames, the button shape, the bar segment, the font and the colours. Building the first interface kit needed four choices it does not make:
 
-- **The disabled grey.** The bible asks for "a grey ramp" without listing it. Chosen: `#1f1d2e`, `#2c2a40`, `#353349`, `#434159`, `#55536c`, `#6a6883`, muted violet-greys between the panel colours, so a disabled button recedes into the panel instead of standing out. **This is a new ramp and waits for the owner's agreement (question 58).** It is used for interface pieces only.
+- **The disabled grey.** The bible asks for "a grey ramp" without listing it. Chosen: `#1f1d2e`, `#2c2a40`, `#353349`, `#434159`, `#55536c`, `#6a6883`, muted violet-greys between the panel colours, so a disabled button recedes into the panel instead of standing out. This is a new ramp; the owner agreed to it on 2026-12-06 (question 58). It is used for interface pieces only.
 - **Label position.** Capitals sit on the top ten of the twelve face rows, so descenders stay on the face and do not touch the lip. Pressing moves the label down 2 art pixels, as the bible says.
 - **Label on gold.** Gold buttons use the darkest wood tone (`#3f2832`) for their label; the cream text colour is too weak on gold.
 - **Button height.** Buttons are never stretched in height (26 CSS px at 2×), so the bevel and lip keep their pixel rows. Only the width follows the label.
