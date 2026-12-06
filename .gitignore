@@ -10,3 +10,4 @@ art-out/
 .DS_Store
 .env
 .env.*
+*.tsbuildinfo
