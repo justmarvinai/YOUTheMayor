@@ -1,12 +1,16 @@
 // The world of one city: endless terrain in chunks, the entities standing on it, and a note of what changed where.
 // Nothing here knows about drawing. The renderer reads tiles and entities per region and compares revision
 // numbers to learn that a region must be rebuilt, so nothing ever scans the whole city.
+//
+// Everything the player changes on the ground (roads, felled or planted trees) is written into the chunk's own
+// arrays, and the chunk is noted as edited. A save stores the edited chunks and the entities; every other chunk
+// comes back from the seed exactly as it was.
 
 import { cell, mod, packXY } from '../../core/grid';
 import { CHUNK_TILES, REGION_TILES } from '../../core/units';
 import { BUILDINGS, type BuildingDef } from '../../data/buildings';
 import { type Chunk, type ChunkTiles, COVER_NONE, COVER_ROAD, generateTiles, makeChunk } from './chunk';
-import { EntityTable } from './entities';
+import { COND_NORMAL, EntityTable } from './entities';
 import { NATURE_NONE, type Terrain, WATER } from './terrain';
 
 export class World {
@@ -17,6 +21,8 @@ export class World {
   private readonly chunks = new Map<number, Chunk>();
   private readonly revs = new Map<number, number>();
   private readonly byRegion = new Map<number, number[]>();
+  /** Chunks whose ground the player has changed, by key. */
+  private readonly edited = new Set<number>();
 
   constructor(terrain: Terrain) {
     this.terrain = terrain;
@@ -43,6 +49,41 @@ export class World {
   /** The chunk if it exists already. */
   peek(cx: number, cy: number): Chunk | undefined {
     return this.chunks.get(packXY(cx, cy));
+  }
+
+  /** The chunks whose ground the player has changed: what a save must store besides the entities. */
+  *editedChunks(): Generator<Chunk> {
+    for (const key of this.edited) {
+      const c = this.chunks.get(key);
+      if (c) yield c;
+    }
+  }
+
+  /** How many chunks hold changes. */
+  get editedCount(): number {
+    return this.edited.size;
+  }
+
+  /**
+   * Put a saved chunk back: its terrain comes from the seed, its ground cover and nature from the save. Run this
+   * before the entities are restored.
+   */
+  restoreChunk(cx: number, cy: number, cover: Uint8Array, nature: Uint8Array): void {
+    const c = this.chunk(cx, cy);
+    c.cover.set(cover);
+    c.nature.set(nature);
+    this.edited.add(packXY(cx, cy));
+    const x = cx * CHUNK_TILES;
+    const y = cy * CHUNK_TILES;
+    // Road pieces at the border depend on this chunk, and they may lie in the neighbouring regions.
+    for (const [tx, ty] of [
+      [x, y],
+      [x - 1, y],
+      [x, y - 1],
+      [x + CHUNK_TILES, y],
+      [x, y + CHUNK_TILES],
+    ] as const)
+      this.touch(tx, ty);
   }
 
   /** Take over tiles that were generated elsewhere (a worker). Ignored if the chunk exists: it may hold changes. */
@@ -98,6 +139,7 @@ export class World {
     const k = mod(ty, CHUNK_TILES) * CHUNK_TILES + mod(tx, CHUNK_TILES);
     if (c.nature[k] === code) return;
     c.nature[k] = code;
+    this.edited.add(packXY(c.cx, c.cy));
     this.touch(tx, ty);
   }
 
@@ -114,6 +156,7 @@ export class World {
     if (c.cover[k] === cover) return true;
     c.cover[k] = cover;
     if (cover !== COVER_NONE) c.nature[k] = NATURE_NONE;
+    this.edited.add(packXY(c.cx, c.cy));
     // The four neighbours change their road piece too, and they may lie in another region.
     this.touch(tx, ty);
     this.touch(tx - 1, ty);
@@ -137,16 +180,44 @@ export class World {
   }
 
   /** Put a building with its top-left footprint tile at (tx, ty). Returns its id, or -1 if it does not fit. */
-  place(defIndex: number, tx: number, ty: number, variant = 0, born = this.now): number {
+  place(defIndex: number, tx: number, ty: number, variant = 0, born = this.now, cond = COND_NORMAL): number {
     const def = BUILDINGS[defIndex];
     if (!def || !this.canPlace(def, tx, ty)) return -1;
-    const id = this.entities.add(defIndex, tx, ty, variant, born);
+    return this.put(defIndex, def, tx, ty, variant, born, cond);
+  }
+
+  /**
+   * Put a saved building back. The ground is not checked (the save was valid when it was written, and a building
+   * must never be lost to a later change of the terrain); only another building in the way stops it. It does not
+   * pop in. Returns its id, or -1.
+   */
+  restore(defIndex: number, tx: number, ty: number, variant: number, cond: number): number {
+    const def = BUILDINGS[defIndex];
+    if (!def) return -1;
+    for (let j = 0; j < def.fh; j++) for (let i = 0; i < def.fw; i++) if (this.occupant(tx + i, ty + j) >= 0) return -1;
+    return this.put(defIndex, def, tx, ty, variant, Number.NEGATIVE_INFINITY, cond);
+  }
+
+  private put(
+    defIndex: number,
+    def: BuildingDef,
+    tx: number,
+    ty: number,
+    variant: number,
+    born: number,
+    cond: number,
+  ): number {
+    const id = this.entities.add(defIndex, tx, ty, variant, born, cond);
     for (let j = 0; j < def.fh; j++)
       for (let i = 0; i < def.fw; i++) {
         const c = this.at(tx + i, ty + j);
         const k = mod(ty + j, CHUNK_TILES) * CHUNK_TILES + mod(tx + i, CHUNK_TILES);
         c.occ[k] = id + 1;
-        c.nature[k] = NATURE_NONE;
+        // Building clears what grew there. That is a change to the ground, which a save must keep.
+        if (c.nature[k] !== NATURE_NONE) {
+          c.nature[k] = NATURE_NONE;
+          this.edited.add(packXY(c.cx, c.cy));
+        }
         this.touch(tx + i, ty + j);
       }
     const key = packXY(cell(tx, REGION_TILES), cell(ty, REGION_TILES));

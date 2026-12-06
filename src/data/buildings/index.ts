@@ -28,6 +28,8 @@ export interface BuildingDef {
   readonly attach?: readonly Attachment[];
   /** Lies flat on the ground (fields), so people and cars at its lower edge are drawn in front of it. */
   readonly flat?: boolean;
+  /** Can be moved but never demolished: the Town Hall. */
+  readonly permanent?: boolean;
 }
 
 const ids = (prefix: string, n: number): string[] => Array.from({ length: n }, (_, i) => `${prefix}${i}`);
@@ -51,6 +53,7 @@ export const BUILDINGS: readonly BuildingDef[] = [
     id: 'civic.town-hall',
     fw: 4,
     fh: 3,
+    permanent: true,
     variants: ['civic.town-hall'],
     attach: [{ sprite: 'civic.town-hall.flag.f0', frames: 4, fps: 6, point: 'flag', dx: 0, dy: -1 }],
   },

@@ -3,6 +3,23 @@
 export const en = {
   'app.title': 'Mayor Madness',
 
+  // Generated city names: one word from each list, joined. The lists are separated by spaces.
+  'city.names.first': 'Maple Willow Clover Pebble Amber Thistle Hazel Briar Juniper Fern Bramble Meadow Sparrow Rowan',
+  'city.names.last': 'brook ford field ton wick dale haven stead mere well bury holm',
+
+  // Buildings, by the id of their definition.
+  'building.home.cottage': 'Cottage',
+  'building.home.townhouse': 'Townhouse',
+  'building.home.apartments': 'Apartments',
+  'building.home.glass-tower': 'Glass Tower',
+  'building.industry.farm-field': 'Farm Field',
+  'building.industry.workshop': 'Workshop',
+  'building.shop.market-stall': 'Market Stall',
+  'building.shop.bank': 'Bank',
+  'building.civic.town-hall': 'Town Hall',
+  'building.civic.fountain': 'Fountain',
+  'building.power.wind-turbine': 'Wind Turbine',
+
   // The world view of milestone M2: the renderer with development controls. The game's own interface replaces
   // the controls in later milestones; the numbers stay as a debug overlay.
   'world.no-webgl': 'This browser cannot show the world: WebGL2 is missing or switched off.',
