@@ -3,7 +3,7 @@
 //   4  int16 sort, tie     sort line relative to the region, and the tie-break
 //   8  uint16 entry, flags atlas entry and flags
 //  12  uint8 frames, cycle, fps×10, phase
-//  16  uint32 birth        world time of placement in milliseconds, for the pop-in
+//  16  uint32 birth        world time of placement in milliseconds, for the pop-in; of planting, for a crop
 import type { GL } from './gl/gl';
 
 export const INSTANCE_BYTES = 20;
@@ -14,6 +14,10 @@ export const FLAG_VARIANT = 1;
 export const FLAG_DETAIL = 2;
 /** Plays the placement pop-in from its birth time. */
 export const FLAG_POP = 4;
+/** How long the pop-in lasts, in milliseconds (the sprite shader has the same number). */
+export const POP_MS = 400;
+/** A crop: `frames` growth stages of `cycle` seconds each, counted from its birth time (when it was planted). */
+export const FLAG_GROW = 8;
 /** Strength (of a glow, or of a flat-colour shape) goes into the high byte of the flags. */
 export const strength = (v: number): number => Math.round(Math.min(1, Math.max(0, v)) * 255) << 8;
 

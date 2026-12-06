@@ -2,18 +2,22 @@
 // rules, changes the world and returns a record of what it changed; that record is all undo needs. The interface
 // asks the same rule functions before a click (the ghost), so every rule lives here and only here.
 //
-// Building is free in this milestone. Costs and the full refund on demolish arrive with the economy (M4).
+// Everything costs coins and everything taken away gives its price back (docs/ECONOMY.md section 2): a building
+// refunds exactly what the last one of its type cost, a road or path its flat price. Moving is free. So building
+// and removing again is always neutral, and undo puts the coins back too.
 
+import { D, type Decimal, ZERO } from '../core/decimal';
 import { CHUNK_TILES } from '../core/units';
 import { BUILDINGS, type BuildingDef } from '../data/buildings';
-import { COVER_NONE } from '../data/covers';
+import { COVER_NONE, coverDef } from '../data/covers';
+import { RANKS } from '../data/ranks';
 import type { City } from './city';
 import { COND_NORMAL } from './world/entities';
 import { NATURE_NONE, WATER } from './world/terrain';
 import type { World } from './world/world';
 
 /** Why an action cannot be done. The interface turns it into a message. */
-export type Problem = 'land' | 'water' | 'blocked' | 'permanent' | 'not-for-sale' | 'nothing';
+export type Problem = 'land' | 'water' | 'blocked' | 'permanent' | 'not-for-sale' | 'nothing' | 'coins' | 'locked';
 
 /** A building as an action found it or left it. */
 export interface Placed {
@@ -38,9 +42,11 @@ export interface Change {
   readonly removed: readonly Placed[];
   readonly added: readonly Placed[];
   readonly plots: readonly (readonly [px: number, py: number])[];
+  /** Coins the action took; negative when it gave coins back. */
+  readonly paid: Decimal;
 }
 
-const change = (c: Partial<Change>): Change => ({ tiles: [], removed: [], added: [], plots: [], ...c });
+const change = (c: Partial<Change>): Change => ({ tiles: [], removed: [], added: [], plots: [], paid: ZERO, ...c });
 
 export const isProblem = (r: Change | Problem): r is Problem => typeof r === 'string';
 
@@ -79,6 +85,17 @@ export function coverProblem(city: City, tx: number, ty: number): Problem | null
   if (w.terr(tx, ty) === WATER) return 'water';
   if (w.occupant(tx, ty) >= 0) return 'blocked';
   return null;
+}
+
+/** Whether the city's rank has unlocked a building, and it is one the player can buy. */
+export function canBuild(city: City, def: BuildingDef): boolean {
+  return def.cost !== undefined && def.rank <= city.economy.rank;
+}
+
+/** Whether something a rank opens (`land`, ...) is open in this city. Test cities have everything. */
+export function opened(city: City, what: string): boolean {
+  if (city.test) return true;
+  return RANKS.some((r, i) => i < city.economy.rank && r.opens.includes(what));
 }
 
 /** Whether the bulldozer may take this building. The Town Hall can be moved but never demolished. */
@@ -144,26 +161,40 @@ function natureUnder(w: World, def: BuildingDef, tx: number, ty: number): TileBe
   return out;
 }
 
-/** Put up a building with its top-left tile at (tx, ty). */
+/** Put up a building with its top-left tile at (tx, ty), for the price of the next one of its type. */
 export function place(city: City, defIndex: number, tx: number, ty: number, variant: number): Change | Problem {
   const def = BUILDINGS[defIndex];
   if (!def) return 'nothing';
+  if (!canBuild(city, def)) return 'locked';
   const problem = placeProblem(city, def, tx, ty);
   if (problem) return problem;
+  const eco = city.economy;
+  const price = eco.price(defIndex);
+  if (!eco.canAfford(price)) return 'coins';
   const w = city.world;
   const tiles = natureUnder(w, def, tx, ty);
   if (w.place(defIndex, tx, ty, variant) < 0) return 'blocked';
-  return change({ tiles, added: [{ def: defIndex, x: tx, y: ty, variant, cond: COND_NORMAL }] });
+  eco.pay(price);
+  return change({ tiles, added: [{ def: defIndex, x: tx, y: ty, variant, cond: COND_NORMAL }], paid: price });
 }
 
+/** The flat price of a tile's cover, 0 for bare ground. */
+const coverPrice = (code: number): number => coverDef(code)?.price ?? 0;
+
 /**
- * Lay a road or path (a cover code) on these tiles. Tiles where it cannot go are left out; if none could take
- * it, the first reason is returned.
+ * Lay a road or path (a cover code) on these tiles, in order, at its flat price per tile; a different road or path
+ * on a tile is replaced and its price given back. Tiles where it cannot go are left out, and it stops where the
+ * coins run out. If no tile could take it, the first reason is returned.
  */
 export function lay(city: City, code: number, tiles: Iterable<readonly [number, number]>): Change | Problem {
+  const def = coverDef(code);
+  if (!def) return 'nothing';
+  if (def.rank > city.economy.rank) return 'locked';
   const w = city.world;
+  const eco = city.economy;
   const before: TileBefore[] = [];
   let problem: Problem | null = null;
+  let paid = ZERO;
   for (const [x, y] of tiles) {
     const p = coverProblem(city, x, y);
     if (p) {
@@ -172,29 +203,43 @@ export function lay(city: City, code: number, tiles: Iterable<readonly [number, 
     }
     const cover = w.cover(x, y);
     if (cover === code) continue;
+    const cost = D(def.price - coverPrice(cover));
+    if (!eco.canAfford(cost)) {
+      problem ??= 'coins';
+      break;
+    }
     before.push({ x, y, cover, nature: w.nature(x, y) });
     w.setCover(x, y, code);
+    eco.pay(cost);
+    paid = paid.plus(cost);
   }
-  return before.length ? change({ tiles: before }) : (problem ?? 'nothing');
+  return before.length ? change({ tiles: before, paid }) : (problem ?? 'nothing');
 }
 
 /** Take away the top thing on a tile: a building, else the road or path, else the tree or rock. */
 export function bulldoze(city: City, tx: number, ty: number): Change | Problem {
   if (!city.land.owns(tx, ty)) return 'land';
   const w = city.world;
+  const eco = city.economy;
   const id = w.occupant(tx, ty);
   if (id >= 0) {
     if (!canDemolish(city, id)) return 'permanent';
     const removed = record(w, id);
+    const refund = eco.refund(removed.def);
     w.remove(id);
-    return change({ removed: [removed] });
+    eco.pay(refund.neg());
+    return change({ removed: [removed], paid: refund.neg() });
   }
   const cover = w.cover(tx, ty);
   const nature = w.nature(tx, ty);
   if (cover === COVER_NONE && nature === NATURE_NONE) return 'nothing';
-  if (cover !== COVER_NONE) w.setCover(tx, ty, COVER_NONE);
-  else w.setNature(tx, ty, NATURE_NONE);
-  return change({ tiles: [{ x: tx, y: ty, cover, nature }] });
+  let paid = ZERO;
+  if (cover !== COVER_NONE) {
+    w.setCover(tx, ty, COVER_NONE);
+    paid = D(-coverPrice(cover));
+    eco.pay(paid);
+  } else w.setNature(tx, ty, NATURE_NONE);
+  return change({ tiles: [{ x: tx, y: ty, cover, nature }], paid });
 }
 
 /**
@@ -239,20 +284,27 @@ export function bulldozeArea(city: City, ax: number, ay: number, bx: number, by:
 
   const removed: Placed[] = [];
   const tiles: TileBefore[] = [];
+  const eco = city.economy;
+  let refund = ZERO;
   for (const id of ids) {
-    removed.push(record(w, id));
+    const r = record(w, id);
+    removed.push(r);
+    refund = refund.plus(eco.refund(r.def));
     w.remove(id);
   }
   for (const [x, y] of covered) {
-    tiles.push({ x, y, cover: w.cover(x, y), nature: NATURE_NONE });
+    const cover = w.cover(x, y);
+    tiles.push({ x, y, cover, nature: NATURE_NONE });
+    refund = refund.plus(coverPrice(cover));
     w.setCover(x, y, COVER_NONE);
   }
+  eco.pay(refund.neg());
   if (!removed.length && !covered.length && !protectedOnly)
     for (const [x, y] of wild) {
       tiles.push({ x, y, cover: COVER_NONE, nature: w.nature(x, y) });
       w.setNature(x, y, NATURE_NONE);
     }
-  if (removed.length || tiles.length) return change({ tiles, removed });
+  if (removed.length || tiles.length) return change({ tiles, removed, paid: refund.neg() });
   return protectedOnly ? 'permanent' : 'nothing';
 }
 
@@ -277,26 +329,37 @@ export function move(city: City, id: number, tx: number, ty: number, variant?: n
   return change({ tiles, removed: [before], added: [{ ...before, x: tx, y: ty, variant: look }] });
 }
 
-/** Buy a plot of land next to the city's land. Free until the economy arrives. */
+/** Buy a plot of land next to the city's land. Each plot costs more than the one before. */
 export function buy(city: City, px: number, py: number): Change | Problem {
+  if (!opened(city, 'land')) return 'locked';
   if (city.land.ownsPlot(px, py)) return 'nothing';
-  if (!city.land.buy(px, py)) return 'not-for-sale';
-  return change({ plots: [[px, py]] });
+  if (!city.land.forSale(px, py)) return 'not-for-sale';
+  const eco = city.economy;
+  const price = eco.landPrice(city.land.bought);
+  if (!eco.canAfford(price)) return 'coins';
+  city.land.buy(px, py);
+  eco.pay(price);
+  return change({ plots: [[px, py]], paid: price });
 }
 
+/** Why an undo could not be done: what the action added has changed since, or a refund was spent. */
+export type UndoProblem = 'stale' | 'coins';
+
 /**
- * Put back what an action changed. Undo runs newest first, so the world is as the action left it; if a building
- * the action added is gone or changed, nothing is touched and the result is false.
+ * Put back what an action changed, coins included. Undo runs newest first, so the world is as the action left
+ * it; if a building the action added is gone or changed, or the coins a demolition gave back have been spent,
+ * nothing is touched and the reason is returned.
  */
-export function undo(city: City, ch: Change): boolean {
+export function undo(city: City, ch: Change): UndoProblem | null {
   const w = city.world;
   const e = w.entities;
   const added: number[] = [];
   for (const a of ch.added) {
     const id = w.occupant(a.x, a.y);
-    if (id < 0 || e.def[id] !== a.def || e.x[id] !== a.x || e.y[id] !== a.y) return false;
+    if (id < 0 || e.def[id] !== a.def || e.x[id] !== a.x || e.y[id] !== a.y) return 'stale';
     added.push(id);
   }
+  if (ch.paid.lt(0) && !city.economy.canAfford(ch.paid.neg())) return 'coins';
   for (const id of added) w.remove(id);
   for (let i = ch.tiles.length - 1; i >= 0; i--) {
     const t = ch.tiles[i] as TileBefore;
@@ -304,7 +367,8 @@ export function undo(city: City, ch: Change): boolean {
   }
   for (const r of ch.removed) w.restore(r.def, r.x, r.y, r.variant, r.cond);
   for (const [px, py] of ch.plots) city.land.release(px, py);
-  return true;
+  city.economy.pay(ch.paid.neg());
+  return null;
 }
 
 /** The last actions, newest last. Lives as long as the session; it is not saved. */
@@ -325,10 +389,16 @@ export class History {
     if (this.list.length > this.limit) this.list.shift();
   }
 
-  /** Undo the newest action. False if there is none, or it can no longer be undone (it is dropped then). */
-  undo(city: City): boolean {
+  /**
+   * Undo the newest action. 'none' if there is none. An action that can no longer be undone is dropped; one that
+   * needs coins the city does not have stays, so it can be undone later.
+   */
+  undo(city: City): UndoProblem | 'none' | null {
     const c = this.list.pop();
-    return c ? undo(city, c) : false;
+    if (!c) return 'none';
+    const r = undo(city, c);
+    if (r === 'coins') this.list.push(c);
+    return r;
   }
 
   clear(): void {

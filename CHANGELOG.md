@@ -77,6 +77,15 @@ After M3 (2026-12-06):
 - The owner confirmed the 2× zoom step and that the frame rate is fine on a real machine, even in the 100,000-building test city, and took the recommended default for every open question: the gravel path stays as it is (question 60).
 - The owner gave permission to start milestone M4 (first playable loop). `AGENTS.md` now says "IN DEVELOPMENT, milestone M4".
 
+Milestone M4, "First playable loop" (in progress):
+
+- **Coins.** Everything now costs coins and a new city starts with 60. A building's price grows by 7% with each one of its type, and the bulldozer gives back exactly what the last one cost, so building and removing again never loses anything. Roads and paths have a flat price per tile; moving is free. Undo puts the coins back too. Coins are stored as very large numbers, so a city can earn without limit.
+- **Numbers that stay readable.** 1,234 becomes 1.23K, then M, B, T and on to Dc; beyond that the game writes 1.23e36.
+- **The city earns.** Homes pay rent for every citizen, a quarter more beside a road. Market Stalls earn more with homes in reach and twice as much while the city has Food. Farm fields make that Food. Every tenth of a second the city adds it all up, without ever going through its buildings one by one, so a city of any size costs the same.
+- **Bonuses that multiply.** Ten, 25, 50 and more of one type double that type; type upgrades double it again; every City Rank doubles everything.
+- **Crops grow.** A field shows its crop: wheat, pumpkins or lavender. It grows through four stages in a minute and starts again, drawn by the graphics card, so a thousand fields cost nothing. A ripe field can be harvested by hand for a second helping.
+- **Saves of the last version still load.** The save format is now version 2; a version 1 town comes back with 60 coins and its fields planted at their own times. The stored version 1 sample save is tested for this.
+
 ### Changed
 
 The plan was updated on 2026-12-06 with the owner's answers to questions 2, 3, 4 and 5. Every other question keeps its recommended default.

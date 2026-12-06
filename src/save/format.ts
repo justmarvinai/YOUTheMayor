@@ -100,7 +100,7 @@ export function bytesOf(a: ArrayBufferView): Uint8Array {
   return new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
 }
 
-type Typed = Int32Array | Uint16Array | Uint8Array;
+type Typed = Float64Array | Int32Array | Uint16Array | Uint8Array;
 type TypedClass<T extends Typed> = {
   new (buffer: ArrayBuffer, offset: number, length: number): T;
   BYTES_PER_ELEMENT: number;

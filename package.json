@@ -29,5 +29,10 @@
     "typescript": "7.0.2",
     "vite": "8.4.1",
     "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "@preact/signals": "2.11.4",
+    "break_infinity.js": "2.2.0",
+    "preact": "11.3.0"
   }
 }

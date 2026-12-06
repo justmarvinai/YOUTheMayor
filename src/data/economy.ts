@@ -1,0 +1,37 @@
+// The economy's constants (docs/ECONOMY.md). Every number here is a starting value for balancing; the formulas
+// that use them live in src/sim/economy.ts.
+
+export const ECONOMY = {
+  /** Coins a new city starts with. */
+  startCoins: 60,
+  /** Simulation ticks per second. */
+  ticksPerSecond: 10,
+
+  /** Beauty: +cap × (1 − e^(−points ÷ scale)), so the first decorations count most and the total stays below cap. */
+  beauty: { cap: 0.5, scale: 8 },
+
+  /** Count milestones: ×factor at each of these counts of one type, then at every `every` after the last. */
+  milestones: { at: [10, 25, 50, 100, 150, 200, 300, 400, 500], every: 250, factor: 2 },
+
+  /** Each City Rank multiplies everything the city earns and makes by this. */
+  rankFactor: 2,
+
+  /**
+   * Bonus bubbles over buildings on screen: worth `seconds` of the building's income; one appears every
+   * `every` seconds while the player is at the game, at most `cap` at a time; a bubble nobody pops bursts by
+   * itself after `life` seconds and pays `burst` of its value.
+   */
+  bubbles: { seconds: 30, every: 7, cap: 4, life: 30, burst: 0.25 },
+
+  /** A ripe field harvested by hand gives this many times a cycle's harvest in all (docs/ECONOMY.md section 7). */
+  handHarvest: 2,
+
+  /**
+   * Idle income (docs/ECONOMY.md section 9): `rate` of the active income, after `graceHours` away, counted for at
+   * most `maxDays`. An open game without input keeps full income for `graceHours`, then drops to the same rate.
+   */
+  idle: { rate: 0.01, maxRate: 0.25, graceHours: 2, maxDays: 7 },
+
+  /** Land plots cost base × growth ^ (plots bought). */
+  land: { base: 500, growth: 1.18 },
+} as const;

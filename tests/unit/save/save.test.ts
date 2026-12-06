@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { D } from '../../../src/core/decimal';
 import { buildingIndex } from '../../../src/data/buildings';
 import { coverCode } from '../../../src/data/covers';
 import { MemoryStore } from '../../../src/platform/storage';
@@ -12,23 +13,27 @@ import { type Career, currentCity, newCareer } from '../../../src/sim/career';
 import { City, foundCity } from '../../../src/sim/city';
 import { NATURE_TREE_FIRST } from '../../../src/sim/world/terrain';
 
-/** A small town built the way a player builds: with the actions. */
+/** A small town built the way a player builds: with the actions, then a couple of minutes of play. */
 function town(seed = 77): Career {
   const city = foundCity({ seed, id: 'city-1', created: 1000 });
   const ok = (r: unknown): void => {
     if (typeof r === 'string') throw new Error(r);
   };
+  city.economy.setRank(6);
+  city.economy.coins = D(1e6);
   ok(place(city, buildingIndex('home.cottage'), 3, 3, 2));
-  ok(place(city, buildingIndex('home.glass-tower'), 6, 2, 1));
-  ok(place(city, buildingIndex('industry.farm-field'), -10, 4, 5));
+  ok(place(city, buildingIndex('industry.farm-field'), -10, 4, 2));
   ok(lay(city, coverCode('road.asphalt'), lStroke(-4, 6, 12, 9)));
   ok(lay(city, coverCode('path.gravel'), lStroke(4, 7, 4, 12)));
   ok(buy(city, 2, 0));
-  ok(place(city, buildingIndex('power.wind-turbine'), 26, 2, 0));
+  // Not for sale yet: put up the way a test scene does.
+  city.world.place(buildingIndex('home.glass-tower'), 6, 2, 1);
+  city.world.place(buildingIndex('power.wind-turbine'), 26, 2, 0);
   city.world.setNature(14, 14, NATURE_TREE_FIRST + 2);
   city.world.setNature(15, 14, NATURE_TREE_FIRST);
   ok(bulldoze(city, 15, 14));
-  city.playMs = 123_456;
+  expect(city.economy.buyUpgrade('home.cottage.1')).toBeNull();
+  city.advance(123_400);
   city.day = 0.62;
   city.view = { x: 40.5, y: -12, zoom: 3 };
   city.random.variants.next();
@@ -47,7 +52,9 @@ function snapshot(city: City): unknown {
         e.y[id] as number,
         e.variant[id] as number,
         e.cond[id] as number,
+        Number.isNaN(e.planted[id]) ? -1 : (e.planted[id] as number),
       ]);
+  const eco = city.economy;
   buildings.sort((a, b) => a.join(',').localeCompare(b.join(',')));
   const ground = [...city.world.editedChunks()]
     .map((c) => [c.cx, c.cy, Array.from(c.cover).join(''), Array.from(c.nature).join(',')])
@@ -61,7 +68,18 @@ function snapshot(city: City): unknown {
     playMs: city.playMs,
     day: city.day,
     view: city.view,
-    random: city.random.variants.state,
+    now: city.world.now,
+    random: [city.random.variants.state, city.random.bubbles.state],
+    economy: {
+      coins: eco.coins.toString(),
+      earned: eco.earned.toString(),
+      food: eco.food.toString(),
+      rank: eco.rank,
+      upgrades: [...eco.upgrades].sort(),
+      population: eco.population,
+      count: Array.from(eco.count),
+      income: eco.income().toString(),
+    },
     plots: [...city.land.plots()].map(String).sort(),
     bought: city.land.bought,
     buildings,
@@ -72,8 +90,11 @@ function snapshot(city: City): unknown {
 const roundTrip = (career: Career): Career => readCareer(decodeDoc(encodeDoc(writeCareer(career, 5)))).career;
 
 describe('the save format', () => {
-  it('brings a town back exactly: buildings, roads, paths, felled trees, land, time, view and random state', () => {
+  it('brings a town back exactly: buildings, roads, paths, felled trees, land, time, view, random state, economy', () => {
     const career = town();
+    const eco = currentCity(career).economy;
+    // The town has earned coins and stored Food in its two minutes, so there is an economy to keep.
+    expect([eco.earned.gt(0), eco.food.gt(0), eco.population]).toEqual([true, true, 4 + 150]);
     const back = roundTrip(career);
     expect(back.id).toBe('career-1');
     expect(back.created).toBe(900);
@@ -151,7 +172,7 @@ describe('migrations', () => {
     };
     expect(problem(() => migrate(doc(CURRENT_VERSION + 1)))).toBe('newer');
     expect(problem(() => migrate(doc(1), { 2: step(2) }, 3))).toBe('older');
-    expect(CURRENT_VERSION).toBe(1);
+    expect(CURRENT_VERSION).toBe(2);
   });
 });
 

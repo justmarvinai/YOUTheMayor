@@ -23,6 +23,8 @@ import { WheelZoom } from './wheel';
 /** Seconds of real time for one day while the clock runs (docs/GDD.md: a day lasts 12 real minutes). */
 const DAY_SECONDS = 720;
 const STRESS_COUNT = 100_000;
+/** Buildings on screen that are offered to the economy for bubbles: plenty for a random pick. */
+const VISIBLE_MAX = 2000;
 /** The seed of the city that tests and screenshots get when they name none. */
 const TEST_SEED = 4242;
 
@@ -192,6 +194,11 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     zoom: zoomTo,
     ratio,
   });
+  // Any input means the player is at the game: income stays full and bubbles keep coming (docs/ECONOMY.md 9).
+  const attend = (): void => city?.economy.attend(city.world.now);
+  stage.addEventListener('pointerdown', attend, { capture: true });
+  stage.addEventListener('wheel', attend, { capture: true, passive: true });
+  window.addEventListener('keydown', attend, { capture: true });
   const wheel = new WheelZoom();
   stage.addEventListener(
     'wheel',
@@ -397,6 +404,8 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
   const frameMs: number[] = [];
   const cpuMs: number[] = [];
   let last = performance.now();
+  let visibleAt = 0;
+  const onScreen: number[] = [];
   let quiet = 0;
   let shownAt = 0;
   const waiting: (() => void)[] = [];
@@ -411,8 +420,22 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     if (state.animate) state.time += dt;
     if (state.clock) state.day = (state.day + dt / DAY_SECONDS) % 1;
     c.day = state.day;
-    c.playMs += dt * 1000;
-    c.world.now += dt * 1000;
+    c.advance(dt * 1000);
+    // Bubbles come over buildings the player can see. A second is soon enough to notice where the camera went.
+    if (now - visibleAt > 1000) {
+      visibleAt = now;
+      const v = viewOf(camera, cv.width, cv.height);
+      const x0 = Math.floor(v.originX / TS);
+      const y0 = Math.floor(v.originY / TS);
+      c.economy.visible = c.world.entitiesInRect(
+        x0,
+        y0,
+        Math.floor((v.originX + v.width * v.step) / TS) - 1,
+        Math.floor((v.originY + v.height * v.step) / TS) - 1,
+        onScreen,
+        VISIBLE_MAX,
+      );
+    }
     const speed = (700 * dt * ratio()) / camera.zoom;
     if (keys.has('a') || keys.has('arrowleft')) camera.x -= speed;
     if (keys.has('d') || keys.has('arrowright')) camera.x += speed;

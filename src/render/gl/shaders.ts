@@ -16,9 +16,9 @@ precision highp isampler2D;
 export const SPRITE_VS = `${HEAD}
 layout(location = 0) in ivec2 a_pos;   // anchor in art pixels, relative to the region
 layout(location = 1) in ivec2 a_sort;  // sort line in art pixels relative to the region; tie-break
-layout(location = 2) in uvec2 a_spr;   // atlas entry; flags (1 light variant, 2 detail, 4 pop-in, high byte strength)
+layout(location = 2) in uvec2 a_spr;   // atlas entry; flags (1 light variant, 2 detail, 4 pop-in, 8 crop, high byte strength)
 layout(location = 3) in uvec4 a_anim;  // frames, cycle length, frames per second times ten, phase
-layout(location = 4) in uint a_birth;  // world time of placement in milliseconds
+layout(location = 4) in uint a_birth;  // world time of placement (of planting, for a crop) in milliseconds
 uniform isampler2D u_table;
 uniform ivec2 u_offset;    // region origin minus view origin, in scene texels
 uniform int u_sortBase;    // region origin minus view top plus a margin, in art pixels
@@ -28,6 +28,7 @@ uniform vec2 u_view;       // scene size in texels
 uniform float u_time;      // seconds
 uniform uint u_now;        // milliseconds
 uniform int u_detail;      // 0 hides instances flagged as detail
+uniform int u_still;       // 1 for far pictures: crops are drawn ripe
 out vec2 v_uv;
 flat out vec4 v_rect;
 flat out vec2 v_extra;     // light variant, strength
@@ -36,7 +37,11 @@ void main() {
   uint flags = a_spr.y;
   int entry = int(a_spr.x);
   if ((flags & 2u) != 0u && u_detail == 0) { gl_Position = HIDDEN; return; }
-  if (a_anim.x > 1u) {
+  if ((flags & 8u) != 0u) {
+    // A crop: a_anim.x stages of a_anim.y seconds each since it was planted, the same sum as growthStage().
+    uint stage = u_still == 1 ? a_anim.x - 1u : ((u_now - a_birth) / (a_anim.y * 1000u)) % a_anim.x;
+    entry += int(stage);
+  } else if (a_anim.x > 1u) {
     float cycle = float(a_anim.y);
     int frame = int(mod(u_time * float(a_anim.z) * 0.1 + float(a_anim.w) * cycle / 256.0, cycle));
     if (frame >= int(a_anim.x)) { gl_Position = HIDDEN; return; }
@@ -49,7 +54,7 @@ void main() {
   ivec2 q = size;
   if ((flags & 4u) != 0u) {
     uint age = u_now - a_birth;
-    if (age < 400u) {
+    if (age < 400u) {  // POP_MS
       // Ease-out-back from 55% height and 112% width, standing on its bottom edge.
       float k = float(age) / 400.0 - 1.0;
       float e = 1.0 + 2.70158 * k * k * k + 1.70158 * k * k;

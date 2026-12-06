@@ -58,10 +58,13 @@ export const en = {
   'problem.permanent': 'The Town Hall can be moved, but never demolished.',
   'problem.not-for-sale': 'Only plots that touch your land are for sale.',
   'problem.nothing': 'There is nothing to do there.',
+  'problem.coins': 'Not enough coins.',
+  'problem.locked': 'That is not open yet: it comes with a higher City Rank.',
   'done.bought': 'The plot is yours.',
   'done.undo': 'Undone.',
   'done.undo.none': 'Nothing to undo.',
   'done.undo.stale': 'That can no longer be undone.',
+  'done.undo.coins': 'Not enough coins to undo that: the coins it gave back have been spent.',
   'city.plots': '{count} plots of land',
   'city.test': 'Test city, not saved',
 

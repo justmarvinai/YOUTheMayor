@@ -1,43 +1,19 @@
 // The stored sample save of format version 1: a small town written by the game as it was when version 1 was
-// current. Every later build must still load it, through whatever migrations come; when version 2 arrives, its
-// migration is tested here against this file, and a sample of version 2 joins it. Saves never break.
-//
-// The file was written by this test: WRITE_SAVE_FIXTURE=1 npx vitest run tests/unit/save/fixture.test.ts
-// Never write it again once a later version exists.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+// current (milestone M3). Every later build must still load it, through whatever migrations come. Saves never
+// break. It was written by the test of its time; this game writes version 2, so it can never be written again.
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { hash2 } from '../../../src/core/rng';
 import { buildingIndex } from '../../../src/data/buildings';
 import { coverCode } from '../../../src/data/covers';
 import { gunzip, packInPlace } from '../../../src/save/compress';
 import { decodeDoc } from '../../../src/save/format';
-import { packCareer, unpackCareer } from '../../../src/save/slots';
-import { buy, lay, lStroke, place } from '../../../src/sim/actions';
-import { currentCity, newCareer } from '../../../src/sim/career';
-import { foundCity } from '../../../src/sim/city';
+import { v1to2 } from '../../../src/save/migrate';
+import { unpackCareer } from '../../../src/save/slots';
+import { currentCity } from '../../../src/sim/career';
 
 const FILE = 'tests/fixtures/saves/v1-town.mayor';
 const SAVED = Date.UTC(2026, 11, 6, 12, 0, 0);
-
-if (process.env.WRITE_SAVE_FIXTURE) {
-  const ok = (r: unknown): void => {
-    if (typeof r === 'string') throw new Error(r);
-  };
-  const city = foundCity({ seed: 4242, id: 'v1-city', created: Date.UTC(2026, 11, 6, 11, 0, 0) });
-  ok(place(city, buildingIndex('home.cottage'), 3, 3, 2));
-  ok(place(city, buildingIndex('home.townhouse'), 6, 3, 1));
-  ok(place(city, buildingIndex('industry.farm-field'), -10, 4, 5));
-  ok(lay(city, coverCode('road.asphalt'), lStroke(-4, 6, 12, 6)));
-  ok(lay(city, coverCode('path.gravel'), lStroke(4, 7, 4, 12)));
-  ok(buy(city, 2, 0));
-  ok(place(city, buildingIndex('power.wind-turbine'), 26, 2, 0));
-  city.playMs = 3_600_000;
-  city.day = 0.75;
-  city.view = { x: 64, y: 32, zoom: 2 };
-  const bytes = await packCareer(newCareer(city, { id: 'v1-career', created: city.created }), packInPlace, SAVED);
-  mkdirSync(dirname(FILE), { recursive: true });
-  writeFileSync(FILE, bytes);
-}
 
 describe('the version 1 sample save', () => {
   it('is there, and is a version 1 save', async () => {
@@ -68,7 +44,8 @@ describe('the version 1 sample save', () => {
     expect(at(-1, -1)).toEqual([`${buildingIndex('civic.town-hall')}`, 0]);
     expect(at(3, 3)).toEqual([`${buildingIndex('home.cottage')}`, 2]);
     expect(at(7, 4)).toEqual([`${buildingIndex('home.townhouse')}`, 1]);
-    expect(at(-8, 5)).toEqual([`${buildingIndex('industry.farm-field')}`, 5]);
+    // Version 1 counted a crop's growth stages as looks: look 5 was the pumpkins at their second stage.
+    expect(at(-8, 5)).toEqual([`${buildingIndex('industry.farm-field')}`, 1]);
     expect(at(27, 3)).toEqual([`${buildingIndex('power.wind-turbine')}`, 0]);
     const road = coverCode('road.asphalt');
     const path = coverCode('path.gravel');
@@ -80,5 +57,39 @@ describe('the version 1 sample save', () => {
       true,
       false,
     ]);
+  });
+
+  it('gets the economy of a new city, and its field a planting time of its own within one growth cycle', async () => {
+    const { career } = await unpackCareer(new Uint8Array(readFileSync(FILE)), packInPlace);
+    const city = currentCity(career);
+    const eco = city.economy;
+    expect([eco.coins.toString(), eco.earned.toString(), eco.food.toString(), eco.rank, eco.upgrades.size]).toEqual([
+      '60',
+      '0',
+      '0',
+      1,
+      0,
+    ]);
+    // A cottage and a townhouse: 4 and 12 citizens.
+    expect(eco.population).toBe(16);
+    expect(city.random.bubbles.state).toBe((hash2(4242, 2, 9) * 4294967296) | 0);
+    expect(city.world.now).toBe(city.playMs);
+    const field = city.world.occupant(-8, 5);
+    const planted = city.world.entities.planted[field] as number;
+    expect(planted).toBeLessThanOrEqual(city.world.now);
+    expect(planted).toBeGreaterThan(city.world.now - 4 * 15_000);
+    expect(eco.income().gt(0)).toBe(true);
+  });
+
+  it('migrates to version 2 without touching the document it was given', async () => {
+    const doc = decodeDoc(await gunzip(new Uint8Array(readFileSync(FILE))));
+    const before = structuredClone(doc);
+    const next = v1to2(doc);
+    expect(next.version).toBe(2);
+    expect(doc).toEqual(before);
+    const city = (next.data as { cities: Record<string, unknown>[] }).cities[0] as Record<string, unknown>;
+    expect(city.economy).toEqual({ coins: '60', earned: '0', food: '0', rank: 1, upgrades: [] });
+    const b = city.buildings as { planted: number; count: number };
+    expect(next.blocks[b.planted]?.length).toBe(b.count * 8);
   });
 });

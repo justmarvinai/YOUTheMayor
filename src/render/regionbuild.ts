@@ -8,7 +8,7 @@ import { COVERS, coverDef, coverJoins } from '../data/covers';
 import { CHUNK_AREA } from '../sim/world/chunk';
 import { WATER } from '../sim/world/terrain';
 import type { World } from '../sim/world/world';
-import { FLAG_DETAIL, FLAG_POP, FLAG_VARIANT, type InstanceList, strength } from './instances';
+import { FLAG_DETAIL, FLAG_GROW, FLAG_POP, FLAG_VARIANT, type InstanceList, POP_MS, strength } from './instances';
 import type { SpriteMap } from './spritemap';
 
 export interface RegionLists {
@@ -149,21 +149,45 @@ export function buildRegion(world: World, rx: number, ry: number, sprites: Sprit
     const sort = py + def.fh * TS - (def.flat ? 6 : 0);
     const born = e.born[id] as number;
     const variant = id & 1;
-    const flags = (variant * FLAG_VARIANT) | (Number.isFinite(born) ? FLAG_POP : 0);
+    // Only a building put up a moment ago bounces into place; a later rebuild of its region must not start it again.
+    const pop = world.now - born < POP_MS;
     const anim = def.anim;
-    out.objects.push(
-      px,
-      py,
-      sort,
-      tie(px + look.x, 0),
-      look.sprite,
-      flags,
-      anim?.frames ?? 0,
-      anim?.frames ?? 0,
-      (anim?.fps ?? 0) * 10,
-      0,
-      Number.isFinite(born) ? born : 0,
-    );
+    const grow = def.grow;
+    if (grow) {
+      // A crop is drawn at its growth stage, which the GPU works out from when it was planted. Only the place in
+      // the growth cycle matters, so the latest time with the same place goes in: it keeps the difference small
+      // for the GPU's 32-bit clock. For a field just put up, that is its birth.
+      const planted = e.planted[id] as number;
+      const age = Number.isFinite(planted) ? Math.max(0, world.now - planted) : 0;
+      const sown = world.now - (age % (grow.frames * grow.stageSeconds * 1000));
+      const flags = (variant * FLAG_VARIANT) | FLAG_GROW | (pop ? FLAG_POP : 0);
+      out.objects.push(
+        px,
+        py,
+        sort,
+        tie(px + look.x, 0),
+        look.sprite,
+        flags,
+        grow.frames,
+        grow.stageSeconds,
+        0,
+        0,
+        sown,
+      );
+    } else
+      out.objects.push(
+        px,
+        py,
+        sort,
+        tie(px + look.x, 0),
+        look.sprite,
+        (variant * FLAG_VARIANT) | (pop ? FLAG_POP : 0),
+        anim?.frames ?? 0,
+        anim?.frames ?? 0,
+        (anim?.fps ?? 0) * 10,
+        0,
+        pop ? born : 0,
+      );
     if (look.shadow >= 0) out.shadows.push(px, py, 0, 0, look.shadow);
     for (const a of look.attach)
       out.objects.push(

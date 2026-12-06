@@ -680,8 +680,8 @@ export class Renderer {
     gl.stencilMask(0xff);
     gl.clear(gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
 
-    // Far pictures are stills: no details, the first frame of every animation, nothing in mid pop-in.
-    this.bindSprites(size, size, level, 0, 0, this.world.now + 1e6);
+    // Far pictures are stills: no details, the first frame of every animation, ripe crops, nothing in mid pop-in.
+    this.bindSprites(size, size, level, 0, 0, this.world.now + 1e6, 1);
     const sp = this.sprite;
     const origin = { originX: rx * REGION_PX, originY: ry * REGION_PX, step: 1 << level };
     const own = around[4] as RegionSlot;
@@ -851,7 +851,15 @@ export class Renderer {
 
   // ── passes ────────────────────────────────────────────────────────────────────────────
 
-  private bindSprites(width: number, height: number, level: number, detail: number, time: number, now: number): void {
+  private bindSprites(
+    width: number,
+    height: number,
+    level: number,
+    detail: number,
+    time: number,
+    now: number,
+    still = 0,
+  ): void {
     const gl = this.gl;
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.atlasTex);
@@ -862,7 +870,7 @@ export class Renderer {
     gl.activeTexture(gl.TEXTURE0);
     const sp = this.sprite.use();
     sp.i('u_atlas', 0).i('u_night', 1).i('u_table', 2);
-    sp.f2('u_view', width, height).i('u_shift', level).i('u_level', level).i('u_detail', detail);
+    sp.f2('u_view', width, height).i('u_shift', level).i('u_level', level).i('u_detail', detail).i('u_still', still);
     // The animation clock wraps after seven hours, where single precision would start to stutter.
     sp.f('u_time', time % 25200).ui('u_now', now >>> 0);
   }

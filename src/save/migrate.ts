@@ -1,17 +1,59 @@
 // Saves never break (docs/ARCHITECTURE.md section 7). Every save carries the version of its format, and loading
 // runs it through one migration per version until it is current. Each migration gets a test with a stored sample
 // save of the version it starts from (tests/fixtures/saves/).
-import { VERSION_1 } from './codec';
-import { type SaveDoc, SaveError } from './format';
+//
+// A migration works on the stored document only and never reads the game's current data or constants: those
+// may change later, and a migration must always do the same thing to the same save.
+import { hash2 } from '../core/rng';
+import { VERSION_2 } from './codec';
+import { bytesOf, type SaveDoc, SaveError } from './format';
 
 /** The version this build writes. */
-export const CURRENT_VERSION = VERSION_1;
+export const CURRENT_VERSION = VERSION_2;
 
 /** Turns a document of one version into the next version up. */
 export type Migration = (doc: SaveDoc) => SaveDoc;
 
-/** MIGRATIONS[v] upgrades a save of version v to v + 1. There are none yet: version 1 is the first. */
-export const MIGRATIONS: Readonly<Record<number, Migration>> = {};
+const bad = (what: string): SaveError => new SaveError('damaged', what);
+
+/**
+ * Version 1 to 2 (milestone M4): every city gets an economy (the starting coins of the time, Hamlet rank, no
+ * upgrades) and its stream for bubbles; buildings get a planting time (none yet: the loader gives each field its
+ * own); and a farm field's look becomes its crop, where version 1 counted the crop's four growth stages as looks.
+ */
+export function v1to2(doc: SaveDoc): SaveDoc {
+  const blocks = [...doc.blocks];
+  const data = structuredClone(doc.data) as { cities?: unknown };
+  if (!Array.isArray(data.cities)) throw bad('cities');
+  for (const c of data.cities as Record<string, unknown>[]) {
+    if (typeof c !== 'object' || c === null) throw bad('city');
+    const b = c.buildings as Record<string, unknown> | undefined;
+    const random = c.random as Record<string, unknown> | undefined;
+    if (!b || !random || typeof c.seed !== 'number') throw bad('city');
+    const count = b.count;
+    const defs = b.defs;
+    if (typeof count !== 'number' || !Number.isInteger(count) || count < 0 || !Array.isArray(defs))
+      throw bad('buildings');
+    random.bubbles = (hash2(c.seed, 2, 9) * 4294967296) | 0;
+    c.economy = { coins: '60', earned: '0', food: '0', rank: 1, upgrades: [] };
+
+    const farm = defs.indexOf('industry.farm-field');
+    if (farm >= 0) {
+      const defAt = typeof b.def === 'number' ? blocks[b.def] : undefined;
+      const lookAt = typeof b.variant === 'number' ? blocks[b.variant] : undefined;
+      if (!defAt || !lookAt || defAt.length !== count * 2 || lookAt.length !== count) throw bad('buildings');
+      const def = new Uint16Array(defAt.slice().buffer);
+      const look = lookAt.slice();
+      for (let i = 0; i < count; i++) if (def[i] === farm) look[i] = Math.floor((look[i] as number) / 4);
+      blocks[b.variant as number] = look;
+    }
+    b.planted = blocks.push(bytesOf(new Float64Array(count).fill(Number.NaN))) - 1;
+  }
+  return { version: 2, data, blocks };
+}
+
+/** MIGRATIONS[v] upgrades a save of version v to v + 1. */
+export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: v1to2 };
 
 /** Bring a document up to the current version. Throws a SaveError for a save from a newer game or one too old. */
 export function migrate(doc: SaveDoc, migrations = MIGRATIONS, current = CURRENT_VERSION): SaveDoc {

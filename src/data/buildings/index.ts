@@ -1,6 +1,19 @@
-// Building definitions. For now this is only what the world and the renderer need to place and draw the
-// prototype's buildings: footprint, sprites, moving parts. Costs, production and unlocks arrive with the economy.
-// Systems never name a building; they read these records.
+// Building definitions: what the world and the renderer need to place and draw a building (footprint, looks,
+// moving parts) and what the economy needs to price and run it (docs/ECONOMY.md). Systems never name a building;
+// they read these records. The lists live in one file per family; this file joins them in a fixed order.
+//
+// The order of BUILDINGS is not saved (a save names buildings by id), so new entries may go anywhere.
+import type { MaterialId } from '../materials';
+import { CIVIC } from './civic';
+import { DECOR } from './decor';
+import { HOMES } from './homes';
+import { INDUSTRY } from './industry';
+import { POWER } from './power';
+import { SHOPS } from './shops';
+
+/** The families of the build bar (docs/UI_UX.md section 3), in its order. */
+export const FAMILIES = ['home', 'shop', 'industry', 'civic', 'power', 'decor'] as const;
+export type Family = (typeof FAMILIES)[number];
 
 /** A sprite that is drawn on top of a building at one of its attachment points and plays in a loop. */
 export interface Attachment {
@@ -18,6 +31,11 @@ export interface Attachment {
 
 export interface BuildingDef {
   readonly id: string;
+  readonly family: Family;
+  /** The theme it belongs to (docs/ARCHITECTURE.md section 6). */
+  readonly theme: string;
+  /** The City Rank that unlocks it (1 Hamlet, 2 Village, ...). */
+  readonly rank: number;
   /** Footprint in tiles. */
   readonly fw: number;
   readonly fh: number;
@@ -30,42 +48,36 @@ export interface BuildingDef {
   readonly flat?: boolean;
   /** Can be moved but never demolished: the Town Hall. */
   readonly permanent?: boolean;
+
+  /**
+   * The price of the next one: base × growth ^ (how many the city owns). A growth of 1 is a flat price
+   * (decorations). Without a cost a building is not in the build bar: it comes with the city, by evolution, or
+   * with a later milestone.
+   */
+  readonly cost?: { readonly base: number; readonly growth: number };
+  /** A home: how many citizens live in it and the rent each pays per second. */
+  readonly home?: { readonly citizens: number; readonly rent: number };
+  /** Coins per second, before any multiplier. */
+  readonly coins?: number;
+  /**
+   * A shop's customers: +step for every `per` residents of homes within `radius` tiles of its footprint, counted
+   * in proportion, up to +cap (docs/ECONOMY.md section 5).
+   */
+  readonly customers?: { readonly radius: number; readonly per: number; readonly step: number; readonly cap: number };
+  /** A shop that sells a material: +100% while the city can supply it, using `use` per second. */
+  readonly stock?: { readonly material: MaterialId; readonly use: number };
+  /** Makes a material: so much per second, before any multiplier. */
+  readonly makes?: { readonly material: MaterialId; readonly perSecond: number };
+  /**
+   * Crops that grow and ripen: each look's sprite is the first of `frames` growth stages that follow it in the
+   * sprite registry, each shown for `stageSeconds`. The last stage is ripe and can be harvested by hand.
+   */
+  readonly grow?: { readonly frames: number; readonly stageSeconds: number };
+  /** Beauty for the buildings within `radius` tiles of it. */
+  readonly beauty?: { readonly points: number; readonly radius: number };
 }
 
-const ids = (prefix: string, n: number): string[] => Array.from({ length: n }, (_, i) => `${prefix}${i}`);
-
-export const BUILDINGS: readonly BuildingDef[] = [
-  { id: 'home.cottage', fw: 2, fh: 2, variants: ids('home.cottage.v', 5) },
-  { id: 'home.townhouse', fw: 2, fh: 2, variants: ids('home.townhouse.v', 4) },
-  { id: 'home.apartments', fw: 2, fh: 2, variants: ids('home.apartments.v', 4) },
-  { id: 'home.glass-tower', fw: 2, fh: 2, variants: ids('home.glass-tower.v', 3) },
-  {
-    id: 'industry.farm-field',
-    fw: 3,
-    fh: 2,
-    flat: true,
-    variants: ['wheat', 'pumpkins', 'lavender'].flatMap((crop) => ids(`industry.farm-field.${crop}.s`, 4)),
-  },
-  { id: 'industry.workshop', fw: 3, fh: 2, variants: ['industry.workshop'] },
-  { id: 'shop.market-stall', fw: 2, fh: 2, variants: ['shop.market-stall'] },
-  { id: 'shop.bank', fw: 3, fh: 2, variants: ['shop.bank'] },
-  {
-    id: 'civic.town-hall',
-    fw: 4,
-    fh: 3,
-    permanent: true,
-    variants: ['civic.town-hall'],
-    attach: [{ sprite: 'civic.town-hall.flag.f0', frames: 4, fps: 6, point: 'flag', dx: 0, dy: -1 }],
-  },
-  { id: 'civic.fountain', fw: 2, fh: 2, variants: ['civic.fountain.f0'], anim: { frames: 3, fps: 5 } },
-  {
-    id: 'power.wind-turbine',
-    fw: 2,
-    fh: 2,
-    variants: ['power.wind-turbine'],
-    attach: [{ sprite: 'power.wind-turbine.rotor.f00', frames: 12, fps: 10, point: 'hub', dx: -16, dy: -16 }],
-  },
-];
+export const BUILDINGS: readonly BuildingDef[] = [...HOMES, ...SHOPS, ...INDUSTRY, ...CIVIC, ...POWER, ...DECOR];
 
 const byId = new Map(BUILDINGS.map((d, i) => [d.id, i]));
 
@@ -75,3 +87,9 @@ export function buildingIndex(id: string): number {
   if (i === undefined) throw new Error(`Unknown building: ${id}`);
   return i;
 }
+
+/** Whether a building earns coins or makes something, and so has a local multiplier. */
+export const produces = (d: BuildingDef): boolean => d.home !== undefined || d.coins !== undefined || !!d.makes;
+
+/** Whether the player can buy it at all (some come with the city, by evolution or in a later milestone). */
+export const buyable = (d: BuildingDef): boolean => d.cost !== undefined;

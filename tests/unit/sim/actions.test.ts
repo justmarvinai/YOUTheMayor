@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { D } from '../../../src/core/decimal';
 import { BUILDINGS, buildingIndex } from '../../../src/data/buildings';
 import { COVER_NONE, coverCode } from '../../../src/data/covers';
 import {
@@ -23,6 +24,14 @@ const ROAD = coverCode('road.asphalt');
 const PATH = coverCode('path.gravel');
 const COTTAGE = buildingIndex('home.cottage');
 const HALL = buildingIndex('civic.town-hall');
+
+/** A city at Village with coins to spare, for the rules that are not about coins. */
+function rich(seed = 4242): City {
+  const city = foundCity({ seed });
+  city.economy.setRank(2);
+  city.economy.coins = D(1e9);
+  return city;
+}
 
 function ok(r: Change | Problem): Change {
   if (isProblem(r)) throw new Error(`expected a change, got "${r}"`);
@@ -73,7 +82,7 @@ describe('strokes', () => {
 
 describe('placing', () => {
   it('needs owned, dry, free ground, and clears trees, which undo brings back', () => {
-    const city = foundCity({ seed: 4242 });
+    const city = rich();
     expect(place(city, COTTAGE, 30, 0, 0)).toBe('land');
     expect(place(city, COTTAGE, 23, 0, 0)).toBe('land');
     const water = find((x, y) => city.world.terr(x, y) === WATER);
@@ -91,7 +100,7 @@ describe('placing', () => {
     expect(city.world.nature(tree[0], tree[1])).toBe(NATURE_NONE);
     const id = city.world.occupant(tree[0] + 1, tree[1] + 1);
     expect(city.world.entities.variant[id]).toBe(2);
-    expect(undo(city, ch)).toBe(true);
+    expect(undo(city, ch)).toBeNull();
     expect(snapshot(city)).toBe(before);
   });
 
@@ -109,7 +118,7 @@ describe('placing', () => {
 
 describe('roads and paths', () => {
   it('are laid where they can go, replace each other, and undo puts the ground back', () => {
-    const city = foundCity({ seed: 4242 });
+    const city = rich();
     const before = snapshot(city);
     // A stroke across the Town Hall and out of the starting land: those tiles are left out.
     const ch = ok(lay(city, ROAD, lStroke(-6, -1, 30, -1)));
@@ -121,16 +130,16 @@ describe('roads and paths', () => {
     expect(lay(city, ROAD, [[-6, -1]])).toBe('nothing');
     const swap = ok(lay(city, PATH, [[-6, -1]]));
     expect(city.world.cover(-6, -1)).toBe(PATH);
-    expect(undo(city, swap)).toBe(true);
+    expect(undo(city, swap)).toBeNull();
     expect(city.world.cover(-6, -1)).toBe(ROAD);
-    expect(undo(city, ch)).toBe(true);
+    expect(undo(city, ch)).toBeNull();
     expect(snapshot(city)).toBe(before);
   });
 });
 
 describe('the bulldozer', () => {
   it('takes the top thing on a tile, never the Town Hall', () => {
-    const city = foundCity({ seed: 4242 });
+    const city = rich();
     expect(bulldoze(city, 0, 0)).toBe('permanent');
     const spot = find(
       (x, y) =>
@@ -151,21 +160,21 @@ describe('the bulldozer', () => {
     const gone = ok(bulldoze(city, spot[0] + 1, spot[1] + 1));
     expect(city.world.occupant(spot[0], spot[1])).toBe(-1);
     expect(gone.removed).toEqual([{ def: COTTAGE, x: spot[0], y: spot[1], variant: 3, cond: 2 }]);
-    expect(undo(city, gone)).toBe(true);
+    expect(undo(city, gone)).toBeNull();
     const back = city.world.occupant(spot[0], spot[1]);
     expect([city.world.entities.variant[back], city.world.entities.cond[back]]).toEqual([3, 2]);
 
     const tree = find((x, y) => city.world.nature(x, y) !== NATURE_NONE);
     const felled = ok(bulldoze(city, tree[0], tree[1]));
     expect(city.world.nature(tree[0], tree[1])).toBe(NATURE_NONE);
-    expect(undo(city, felled)).toBe(true);
+    expect(undo(city, felled)).toBeNull();
     expect(bulldoze(city, 40, 40)).toBe('land');
     city.world.remove(back);
     expect(snapshot(city)).toBe(before);
   });
 
   it('clears a street in a rectangle but leaves the trees, unless only trees are inside', () => {
-    const city = foundCity({ seed: 4242 });
+    const city = rich();
     // Make sure every chunk of the starting land exists, as it would once the player has looked at it.
     for (let y = -24; y < 24; y++) for (let x = -24; x < 24; x++) city.world.terr(x, y);
     const before = snapshot(city);
@@ -186,17 +195,17 @@ describe('the bulldozer', () => {
     // The Town Hall is never taken, and nothing around it either while it stands in the rectangle.
     expect(bulldozeArea(city, -2, -2, 1, 0)).toBe('permanent');
     expect(city.world.occupant(0, 0)).toBeGreaterThanOrEqual(0);
-    expect(undo(city, wood)).toBe(true);
-    expect(undo(city, street)).toBe(true);
+    expect(undo(city, wood)).toBeNull();
+    expect(undo(city, street)).toBeNull();
     expect(city.world.cover(0, 10)).toBe(ROAD);
-    expect(undo(city, road)).toBe(true);
+    expect(undo(city, road)).toBeNull();
     expect(snapshot(city)).toBe(before);
   });
 });
 
 describe('moving', () => {
   it('moves a building, also onto its own old tiles, and undo moves it back', () => {
-    const city = foundCity({ seed: 4242 });
+    const city = rich();
     const hall = city.world.occupant(0, 0);
     expect(move(city, hall, 30, 0)).toBe('land');
     const before = snapshot(city);
@@ -205,12 +214,12 @@ describe('moving', () => {
     expect(city.world.entities.def[moved]).toBe(HALL);
     expect(city.world.occupant(-2, -2)).toBe(-1);
     expect(move(city, moved, -1, -2)).toBe('nothing');
-    expect(undo(city, ch)).toBe(true);
+    expect(undo(city, ch)).toBeNull();
     expect(snapshot(city)).toBe(before);
   });
 
   it('refuses a spot that is taken', () => {
-    const city = foundCity({ seed: 4242 });
+    const city = rich();
     const hall = city.world.occupant(0, 0);
     ok(lay(city, PATH, [[5, -2]]));
     expect(move(city, hall, 2, -2)).toBe('blocked');
@@ -220,37 +229,37 @@ describe('moving', () => {
 
 describe('land', () => {
   it('can be bought next to owned land, and undo gives it back', () => {
-    const city = foundCity({ seed: 4242 });
+    const city = rich();
     expect(buy(city, 0, 0)).toBe('nothing');
     expect(buy(city, 3, 0)).toBe('not-for-sale');
     const ch = ok(buy(city, 2, 0));
     expect(city.land.owns(30, 0)).toBe(true);
     expect(place(city, COTTAGE, 30, 0, 0)).not.toBe('land');
-    expect(undo(city, place(city, COTTAGE, 26, 0, 0) as Change)).toBe(true);
-    expect(undo(city, ch)).toBe(true);
+    expect(undo(city, place(city, COTTAGE, 26, 0, 0) as Change)).toBeNull();
+    expect(undo(city, ch)).toBeNull();
     expect(city.land.owns(30, 0)).toBe(false);
   });
 });
 
 describe('the history', () => {
   it('undoes newest first and keeps only the last hundred actions', () => {
-    const city = foundCity({ seed: 4242 });
+    const city = rich();
     const history = new History();
     const before = snapshot(city);
     for (let i = 0; i < 3; i++) history.push(ok(lay(city, PATH, [[-10 + i, 12]])));
     expect(history.size).toBe(3);
-    while (history.undo(city));
+    while (history.undo(city) === null);
     expect(snapshot(city)).toBe(before);
     for (let i = 0; i < 120; i++) history.push(ok(lay(city, i % 2 ? ROAD : PATH, [[5, 5]])));
     expect(history.size).toBe(100);
   });
 
   it('refuses to undo when the world no longer matches', () => {
-    const city = foundCity({ seed: 4242 });
+    const city = rich();
     const ch = ok(place(city, COTTAGE, 4, 4, 0));
     city.world.remove(city.world.occupant(4, 4));
     ok(lay(city, PATH, [[4, 4]]));
-    expect(undo(city, ch)).toBe(false);
+    expect(undo(city, ch)).toBe('stale');
     expect(city.world.cover(4, 4)).toBe(PATH);
   });
 });

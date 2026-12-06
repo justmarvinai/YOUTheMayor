@@ -4,10 +4,11 @@ import { buildArt } from '../../../src/art/registry';
 import { REGION_TILES, TS } from '../../../src/core/units';
 import { BUILDINGS, buildingIndex } from '../../../src/data/buildings';
 import { coverCode } from '../../../src/data/covers';
-import { FLAG_DETAIL, FLAG_POP, INSTANCE_BYTES, InstanceList } from '../../../src/render/instances';
+import { FLAG_DETAIL, FLAG_GROW, FLAG_POP, INSTANCE_BYTES, InstanceList } from '../../../src/render/instances';
 import { buildRegion, REACH, REACH_UP, type RegionLists } from '../../../src/render/regionbuild';
 import { buildSpriteMap } from '../../../src/render/spritemap';
 import { worldAtlasInputs } from '../../../src/render/worldatlas';
+import { growthStage } from '../../../src/sim/economy';
 import { mainland } from '../../../src/sim/world/terrain';
 import { World } from '../../../src/sim/world/world';
 
@@ -38,6 +39,7 @@ function read(list: InstanceList) {
       entry: view.getUint16(o + 8, true),
       flags: view.getUint16(o + 10, true),
       frames: view.getUint8(o + 12),
+      cycle: view.getUint8(o + 13),
       birth: view.getUint32(o + 16, true),
     };
   });
@@ -74,7 +76,9 @@ describe('region builder', () => {
     for (let ty = 0; ty < REGION_TILES; ty++) for (let tx = 0; tx < REGION_TILES; tx++) w.setNature(tx, ty, 0);
     w.now = 5000;
     const turbine = w.place(buildingIndex('power.wind-turbine'), 10, 20);
-    const field = w.place(buildingIndex('industry.farm-field'), 30, 20, 3, Number.NEGATIVE_INFINITY);
+    const field = w.place(buildingIndex('industry.farm-field'), 30, 20, 1, Number.NEGATIVE_INFINITY);
+    // Sown 100 seconds ago: one whole cycle of four 15-second stages, and 40 seconds into the next.
+    w.entities.planted[field] = w.now - 100_000;
     expect(turbine).toBe(0);
     expect(field).toBe(1);
     const out = lists();
@@ -93,7 +97,19 @@ describe('region builder', () => {
     // A field lies flat: it sorts six pixels earlier, and one placed long ago does not pop in.
     expect(crops.sort).toBe(22 * TS - 6);
     expect(crops.flags & FLAG_POP).toBe(0);
-    expect(crops.entry).toBe(atlas.index.get('industry.farm-field.wheat.s3'));
+    // Its look is its crop. The GPU adds the growth stage, from the planting time, to the crop's first sprite;
+    // the time goes in as the latest one with the same place in the cycle, here 40 seconds ago.
+    expect(crops.flags & FLAG_GROW).toBe(FLAG_GROW);
+    expect(crops.entry).toBe(atlas.index.get('industry.farm-field.pumpkins.s0'));
+    expect([crops.frames, crops.cycle]).toEqual([4, 15]);
+    expect(crops.birth).toBe((w.now - 40_000) >>> 0);
+    for (let i = 0; i < 4; i++) expect(atlas.index.get(`industry.farm-field.pumpkins.s${i}`)).toBe(crops.entry + i);
+    // The sprite shader's sum, in 32-bit whole numbers, gives the stage the simulation gives, at any later time.
+    for (const later of [0, 4_999, 5_000, 20_000, 35_000, 3_600_000, 4_000_000_000]) {
+      const now = w.now + later;
+      const gpu = Math.floor((((now >>> 0) - crops.birth) >>> 0) / (crops.cycle * 1000)) % crops.frames;
+      expect(gpu, `${later} ms later`).toBe(growthStage({ frames: 4, stageSeconds: 15 }, now - (w.now - 100_000)));
+    }
     // The turbine casts a shadow and has one lit window; the field has neither.
     expect(out.shadows.count).toBe(1);
     expect(out.glows.count).toBe(1);

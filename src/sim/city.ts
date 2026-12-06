@@ -8,6 +8,7 @@ import { buildingIndex } from '../data/buildings';
 import { LAND } from '../data/land';
 import { START } from '../data/start';
 import { type StringKey, t } from '../data/strings';
+import { Economy } from './economy';
 import { Land } from './land';
 import { mainland } from './world/terrain';
 import { World } from './world/world';
@@ -34,10 +35,14 @@ export class City {
   readonly world: World;
   readonly land: Land;
   /** The named random streams of the simulation, saved with the city. */
-  readonly random: { variants: Stream };
+  readonly random: { variants: Stream; bubbles: Stream };
+  /** Coins, Food, rank, upgrades and everything they are worked out from. */
+  readonly economy: Economy;
   readonly created: number;
-  /** Time played in this city, in milliseconds. */
+  /** Time played in this city, in milliseconds. The world's clock runs with it. */
   playMs = 0;
+  /** Milliseconds of play not yet turned into a simulation tick. */
+  private pending = 0;
   /** Time of day, 0 to 1. */
   day: number = START.day;
   /**
@@ -55,7 +60,23 @@ export class City {
     this.created = init.created ?? Date.now();
     this.world = new World(mainland(this.seed));
     this.land = new Land(init.test ?? false);
-    this.random = { variants: new Stream(hash2(this.seed, 1, 9) * 4294967296) };
+    this.random = {
+      variants: new Stream(hash2(this.seed, 1, 9) * 4294967296),
+      bubbles: new Stream(hash2(this.seed, 2, 9) * 4294967296),
+    };
+    this.economy = new Economy(this.world, this.random.bubbles);
+    this.world.listener = this.economy;
+  }
+
+  /** Let `ms` of play pass: the clocks move, and the economy ticks ten times per second of it. */
+  advance(ms: number): void {
+    this.playMs += ms;
+    this.world.now += ms;
+    this.pending += ms;
+    while (this.pending >= Economy.TICK_MS) {
+      this.pending -= Economy.TICK_MS;
+      this.economy.tick();
+    }
   }
 
   /** Test cities (the stress city, the reference scenes) are never saved and may be built on anywhere. */

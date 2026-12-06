@@ -14,8 +14,23 @@ import { type Chunk, type ChunkTiles, generateTiles, makeChunk } from './chunk';
 import { COND_NORMAL, EntityTable } from './entities';
 import { NATURE_NONE, type Terrain, WATER } from './terrain';
 
+/**
+ * Whoever keeps numbers about what stands where (the economy) hears of every change here, so it never has to scan
+ * the city to find out.
+ */
+export interface WorldListener {
+  /** A building now stands on its tiles. */
+  placed(id: number): void;
+  /** A building is about to be taken away. It still stands on its tiles. */
+  removing(id: number): void;
+  /** The road or path on a tile changed. */
+  covered(tx: number, ty: number): void;
+}
+
 export class World {
   readonly terrain: Terrain;
+  /** Told of every building placed or removed and every change of cover. Restoring a saved chunk is not told. */
+  listener: WorldListener | null = null;
   readonly entities = new EntityTable();
   /** World time in milliseconds. Whoever runs the world advances it. */
   now = 0;
@@ -130,6 +145,12 @@ export class World {
     return c ? (c.occ[mod(ty, CHUNK_TILES) * CHUNK_TILES + mod(tx, CHUNK_TILES)] as number) - 1 : -1;
   }
 
+  /** The cover of a tile without making the chunk: a chunk that does not exist yet has no roads. */
+  peekCover(tx: number, ty: number): number {
+    const c = this.chunks.get(packXY(cell(tx, CHUNK_TILES), cell(ty, CHUNK_TILES)));
+    return c ? (c.cover[mod(ty, CHUNK_TILES) * CHUNK_TILES + mod(tx, CHUNK_TILES)] as number) : COVER_NONE;
+  }
+
   /** The sides on which a tile's cover runs into its neighbours' (N=1, E=2, S=4, W=8): its auto-tile. */
   coverMask(tx: number, ty: number): number {
     const c = this.cover(tx, ty);
@@ -171,6 +192,7 @@ export class World {
     this.touch(tx + 1, ty);
     this.touch(tx, ty - 1);
     this.touch(tx, ty + 1);
+    this.listener?.covered(tx, ty);
     return true;
   }
 
@@ -182,6 +204,7 @@ export class World {
     const c = this.at(tx, ty);
     const k = mod(ty, CHUNK_TILES) * CHUNK_TILES + mod(tx, CHUNK_TILES);
     if (c.cover[k] === cover && c.nature[k] === nature) return;
+    const covered = c.cover[k] !== cover;
     c.cover[k] = cover;
     c.nature[k] = nature;
     this.edited.add(packXY(c.cx, c.cy));
@@ -190,6 +213,7 @@ export class World {
     this.touch(tx + 1, ty);
     this.touch(tx, ty - 1);
     this.touch(tx, ty + 1);
+    if (covered) this.listener?.covered(tx, ty);
   }
 
   // ── entities ──────────────────────────────────────────────────────────────────────────
@@ -250,12 +274,14 @@ export class World {
     const list = this.byRegion.get(key);
     if (list) list.push(id);
     else this.byRegion.set(key, [id]);
+    this.listener?.placed(id);
     return id;
   }
 
   remove(id: number): void {
     const e = this.entities;
     if (!e.alive(id)) return;
+    this.listener?.removing(id);
     const def = BUILDINGS[e.def[id] as number] as BuildingDef;
     const tx = e.x[id] as number;
     const ty = e.y[id] as number;
@@ -274,6 +300,43 @@ export class World {
       }
     }
     e.remove(id);
+  }
+
+  /** Draw a building again: something about its look changed (a field was replanted). */
+  redraw(id: number): void {
+    const e = this.entities;
+    if (!e.alive(id)) return;
+    const def = BUILDINGS[e.def[id] as number] as BuildingDef;
+    const x = e.x[id] as number;
+    const y = e.y[id] as number;
+    this.touch(x, y);
+    this.touch(x + def.fw - 1, y + def.fh - 1);
+  }
+
+  /**
+   * Buildings with their top-left tile in a rectangle of tiles (corners included), into `out`, at most `max`.
+   * Costs the regions the rectangle touches, so keep it to what is on screen.
+   */
+  entitiesInRect(
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    out: number[],
+    max = Number.POSITIVE_INFINITY,
+  ): number[] {
+    out.length = 0;
+    const e = this.entities;
+    for (let ry = cell(y0, REGION_TILES); ry <= cell(y1, REGION_TILES); ry++)
+      for (let rx = cell(x0, REGION_TILES); rx <= cell(x1, REGION_TILES); rx++)
+        for (const id of this.entitiesIn(rx, ry)) {
+          const x = e.x[id] as number;
+          const y = e.y[id] as number;
+          if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+          out.push(id);
+          if (out.length >= max) return out;
+        }
+    return out;
   }
 
   /** The entities whose top-left tile lies in a region. Do not change the list. */

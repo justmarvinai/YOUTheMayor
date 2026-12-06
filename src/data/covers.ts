@@ -3,6 +3,8 @@
 
 export interface CoverDef {
   readonly id: string;
+  /** The City Rank that unlocks it. */
+  readonly rank: number;
   /** Sprite id prefix of the 16 auto-tiles: `${tiles}00` to `${tiles}15`, by the mask N=1, E=2, S=4, W=8. */
   readonly tiles: string;
   /** The covers it runs into on a shared side. A road joins only roads, so it keeps its pavement next to a path. */
@@ -11,6 +13,10 @@ export interface CoverDef {
   readonly lamps?: boolean;
   /** Cars drive on it. */
   readonly traffic?: boolean;
+  /** Coins per tile, flat (docs/ECONOMY.md section 2: roads are never taxed). */
+  readonly price: number;
+  /** The road bonus of a building whose footprint it touches (docs/ECONOMY.md section 3). */
+  readonly road: number;
 }
 
 /**
@@ -18,8 +24,17 @@ export interface CoverDef {
  * beside the codes, so adding or reordering entries never breaks one.
  */
 export const COVERS: readonly CoverDef[] = [
-  { id: 'road.asphalt', tiles: 'road.asphalt.m', joins: ['road.asphalt'], lamps: true, traffic: true },
-  { id: 'path.gravel', tiles: 'path.gravel.m', joins: ['path.gravel', 'road.asphalt'] },
+  {
+    id: 'road.asphalt',
+    rank: 1,
+    tiles: 'road.asphalt.m',
+    joins: ['road.asphalt'],
+    lamps: true,
+    traffic: true,
+    price: 4,
+    road: 0.25,
+  },
+  { id: 'path.gravel', rank: 2, tiles: 'path.gravel.m', joins: ['path.gravel', 'road.asphalt'], price: 2, road: 0 },
 ];
 
 /** Bare ground. */
@@ -49,3 +64,6 @@ COVERS.forEach((d, i) => {
 export function coverJoins(a: number, b: number): boolean {
   return a > 0 && a < K && b < K && JOIN[a * K + b] === 1;
 }
+
+/** The road bonus a cover code gives: indexed by code, 0 for bare ground. */
+export const ROAD_BONUS: Float64Array = Float64Array.from([0, ...COVERS.map((d) => d.road)]);

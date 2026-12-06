@@ -1,22 +1,31 @@
-// Version 1 of the save: a career and its cities as data and blocks (format.ts). Buildings and road types are
-// named by id through tables in the save, so the lists in src/data may grow and change order without breaking a
-// save. Everything read back is checked, because a save file can come from anywhere.
+// The save format: a career and its cities as data and blocks (format.ts). Buildings and road types are named by
+// id through tables in the save, so the lists in src/data may grow and change order without breaking a save.
+// Everything read back is checked, because a save file can come from anywhere. Older versions are brought up to
+// this one by migrate.ts before they get here.
 //
 // What a city stores: its identity and seed, the time played and of day, where the camera was, its random
-// streams, its land, every building (top-left tile, type, look, condition) and every chunk whose ground the
-// player changed (cover and nature). All other land comes back from the seed.
+// streams, its land, every building (top-left tile, type, look, condition, when a field was planted), every chunk
+// whose ground the player changed (cover and nature), and its economy (coins, Food, rank, upgrades). All other
+// land comes back from the seed, and everything the economy works out (counts, multipliers) from the buildings.
+//
+// Version 2 (milestone M4) added the economy and the planting times. A farm field's look became its crop: version
+// 1 counted its growth stages as looks.
 
+import { type Decimal, decimalFromSave, decimalToSave } from '../core/decimal';
 import { MAX_CELL } from '../core/grid';
 import { CHUNK_TILES } from '../core/units';
 import { BUILDINGS, type BuildingDef, buildingIndex } from '../data/buildings';
 import { COVERS, coverCode } from '../data/covers';
+import { RANKS } from '../data/ranks';
+import { upgradeDef } from '../data/upgrades';
 import type { Career } from '../sim/career';
 import { City } from '../sim/city';
 import { CHUNK_AREA } from '../sim/world/chunk';
 import { NATURE_ROCK } from '../sim/world/terrain';
 import { blockAs, bytesOf, type SaveDoc, SaveError } from './format';
 
-export const VERSION_1 = 1;
+/** The version of the save format this file reads and writes. */
+export const VERSION_2 = 2;
 
 interface CityData {
   id: string;
@@ -27,11 +36,24 @@ interface CityData {
   playMs: number;
   day: number;
   view: { x: number; y: number; zoom: number } | null;
-  random: { variants: number };
+  random: { variants: number; bubbles: number };
+  economy: { coins: string; earned: string; food: string; rank: number; upgrades: string[] };
   /** Owned plots: a block of px, py pairs. */
   land: { bought: number; count: number; plots: number };
-  /** One block per column. `def` indexes `defs`, the building ids of the game that wrote the save. */
-  buildings: { count: number; defs: string[]; x: number; y: number; def: number; variant: number; cond: number };
+  /**
+   * One block per column. `def` indexes `defs`, the building ids of the game that wrote the save. `planted` is the
+   * world time a field was planted (NaN for buildings that do not grow); the world's clock is the time played.
+   */
+  buildings: {
+    count: number;
+    defs: string[];
+    x: number;
+    y: number;
+    def: number;
+    variant: number;
+    cond: number;
+    planted: number;
+  };
   /** Changed chunks: a block of x and one of y coordinates, then cover and nature, chunk after chunk. */
   ground: {
     count: number;
@@ -68,7 +90,7 @@ export function writeCareer(career: Career, saved: number): SaveDoc {
     current: career.current,
     cities: career.cities.map((city) => writeCity(city, add)),
   };
-  return { version: VERSION_1, data, blocks };
+  return { version: VERSION_2, data, blocks };
 }
 
 function writeCity(city: City, add: (a: ArrayBufferView) => number): CityData {
@@ -83,6 +105,7 @@ function writeCity(city: City, add: (a: ArrayBufferView) => number): CityData {
   const def = new Uint16Array(n);
   const variant = new Uint8Array(n);
   const cond = new Uint8Array(n);
+  const planted = new Float64Array(n);
   let k = 0;
   for (let id = 0; id < e.span; id++) {
     if (!e.alive(id)) continue;
@@ -91,8 +114,10 @@ function writeCity(city: City, add: (a: ArrayBufferView) => number): CityData {
     def[k] = e.def[id] as number;
     variant[k] = e.variant[id] as number;
     cond[k] = e.cond[id] as number;
+    planted[k] = e.planted[id] as number;
     k++;
   }
+  const eco = city.economy;
 
   const chunks = [...city.world.editedChunks()];
   const m = chunks.length;
@@ -116,7 +141,14 @@ function writeCity(city: City, add: (a: ArrayBufferView) => number): CityData {
     playMs: city.playMs,
     day: city.day,
     view: city.view ? { x: city.view.x, y: city.view.y, zoom: city.view.zoom } : null,
-    random: { variants: city.random.variants.state },
+    random: { variants: city.random.variants.state, bubbles: city.random.bubbles.state },
+    economy: {
+      coins: decimalToSave(eco.coins),
+      earned: decimalToSave(eco.earned),
+      food: decimalToSave(eco.food),
+      rank: eco.rank,
+      upgrades: [...eco.upgrades],
+    },
     land: { bought: city.land.bought, count: plots.length / 2, plots: add(Int32Array.from(plots)) },
     buildings: {
       count: n,
@@ -126,6 +158,7 @@ function writeCity(city: City, add: (a: ArrayBufferView) => number): CityData {
       def: add(def),
       variant: add(variant),
       cond: add(cond),
+      planted: add(planted),
     },
     ground: {
       count: m,
@@ -178,7 +211,7 @@ export interface ReadCareer {
 }
 
 export function readCareer(doc: SaveDoc): ReadCareer {
-  if (doc.version !== VERSION_1) throw bad(`version ${doc.version}`);
+  if (doc.version !== VERSION_2) throw bad(`version ${doc.version}`);
   const d = obj(doc.data, 'career');
   let lost = 0;
   const cities = list(d.cities, 'cities').map((c, i) => {
@@ -206,13 +239,19 @@ function readCity(c: Record<string, unknown>, blocks: readonly Uint8Array[]): { 
     created: num(c.created, 'city created'),
   });
   city.playMs = num(c.playMs, 'time played', 0);
+  // The world's clock is the time played, so planting times stay true from one visit to the next.
+  city.world.now = city.playMs;
   city.day = num(c.day, 'time of day', 0, 1);
   if (c.view !== null && c.view !== undefined) {
     const v = obj(c.view, 'view');
     const far = MAX_TILE * 16;
     city.view = { x: num(v.x, 'view', -far, far), y: num(v.y, 'view', -far, far), zoom: num(v.zoom, 'zoom', 0, 64) };
   }
-  city.random.variants.state = int(obj(c.random, 'random').variants, 'random', -(2 ** 31), 2 ** 31 - 1);
+  const random = obj(c.random, 'random');
+  city.random.variants.state = int(random.variants, 'random', -(2 ** 31), 2 ** 31 - 1);
+  city.random.bubbles.state = int(random.bubbles, 'random', -(2 ** 31), 2 ** 31 - 1);
+  // The economy works itself out once, after everything stands again.
+  city.economy.suspend();
 
   // The ground first, then what stands on it.
   const g = obj(c.ground, 'ground');
@@ -258,6 +297,8 @@ function readCity(c: Record<string, unknown>, blocks: readonly Uint8Array[]): { 
   const def = blockAs(block(b.def, 'building type'), Uint16Array, count);
   const variant = blockAs(block(b.variant, 'look'), Uint8Array, count);
   const cond = blockAs(block(b.cond, 'condition'), Uint8Array, count);
+  const planted = blockAs(block(b.planted, 'planted'), Float64Array, count);
+  const e = city.world.entities;
   let lost = 0;
   for (let i = 0; i < count; i++) {
     const x = bx[i] as number;
@@ -265,8 +306,15 @@ function readCity(c: Record<string, unknown>, blocks: readonly Uint8Array[]): { 
     const d = def[i] as number;
     if (Math.abs(x) > MAX_TILE || Math.abs(y) > MAX_TILE || d >= defs.length) throw bad('building');
     const index = defs[d] as number;
-    const looks = (BUILDINGS[index] as BuildingDef).variants.length;
-    if (city.world.restore(index, x, y, (variant[i] as number) % looks, cond[i] as number) < 0) lost++;
+    const bdef = BUILDINGS[index] as BuildingDef;
+    const id = city.world.restore(index, x, y, (variant[i] as number) % bdef.variants.length, cond[i] as number);
+    if (id < 0) {
+      lost++;
+      continue;
+    }
+    // A field without a valid planting time (a save from before fields grew) gets one when the economy rebuilds.
+    const p = planted[i] as number;
+    if (bdef.grow && Number.isFinite(p) && p <= city.world.now) e.planted[id] = p;
   }
 
   const land = obj(c.land, 'land');
@@ -279,5 +327,24 @@ function readCity(c: Record<string, unknown>, blocks: readonly Uint8Array[]): { 
     city.land.grant(px, py);
   }
   city.land.bought = int(land.bought, 'plots bought', 0);
+
+  const eco = city.economy;
+  const money = obj(c.economy, 'economy');
+  const amount = (v: unknown, what: string): Decimal => {
+    const d = decimalFromSave(v);
+    if (!d || d.lt(0)) throw bad(what);
+    return d;
+  };
+  eco.coins = amount(money.coins, 'coins');
+  eco.earned = amount(money.earned, 'coins earned');
+  eco.food = amount(money.food, 'food');
+  eco.setRank(int(money.rank, 'rank', 1, RANKS.length));
+  for (const id of list(money.upgrades, 'upgrades')) {
+    // An upgrade this game does not know (from a newer one) is left out; the coins it cost are not refunded.
+    const u = upgradeDef(str(id, 'upgrade', 64));
+    if (u) eco.applyUpgrade(u);
+  }
+  eco.rebuild();
+  eco.attend(city.world.now);
   return { city, lost };
 }

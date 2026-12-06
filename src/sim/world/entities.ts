@@ -16,6 +16,11 @@ export class EntityTable {
   born: Float64Array;
   /** A COND_ code: normal, or one of the passing troubles of later milestones. */
   cond: Uint8Array;
+  /**
+   * World time in milliseconds when a crop was planted: its growth stage follows from it, so a field grows
+   * without anything touching it. NaN for buildings that do not grow.
+   */
+  planted: Float64Array;
   private live: Uint8Array;
   private free: number[] = [];
   private top = 0;
@@ -29,6 +34,7 @@ export class EntityTable {
     this.variant = new Uint8Array(capacity);
     this.born = new Float64Array(capacity);
     this.cond = new Uint8Array(capacity);
+    this.planted = new Float64Array(capacity);
     this.live = new Uint8Array(capacity);
   }
 
@@ -53,6 +59,7 @@ export class EntityTable {
     this.variant[id] = variant;
     this.born[id] = born;
     this.cond[id] = cond;
+    this.planted[id] = Number.NaN;
     this.live[id] = 1;
     this.count++;
     return id;
@@ -78,6 +85,7 @@ export class EntityTable {
     this.variant = bigger(this.variant);
     this.born = bigger(this.born);
     this.cond = bigger(this.cond);
+    this.planted = bigger(this.planted);
     this.live = bigger(this.live);
   }
 }

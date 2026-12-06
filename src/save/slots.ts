@@ -27,6 +27,9 @@ export interface SaveSummary {
   buildings: number;
   plots: number;
   playMs: number;
+  /** City Rank and citizens. Saves from before milestone M4 have none. */
+  rank?: number;
+  population?: number;
 }
 
 interface Meta {
@@ -75,6 +78,8 @@ export function summarise(career: Career, saved: number): SaveSummary {
     buildings: city.world.entities.count,
     plots: city.land.count,
     playMs: city.playMs,
+    rank: city.economy.rank,
+    population: city.economy.population,
   };
 }
 

@@ -328,16 +328,15 @@ export class Tools {
 
   undo(): void {
     const city = this.city;
-    const had = this.history.size > 0;
-    const done = had && this.history.undo(city);
+    const r = this.history.undo(city);
     // What was selected or in hand may be gone now.
     if (!city.world.entities.alive(this.selected)) this.selected = -1;
     if (!city.world.entities.alive(this.lifted)) this.lifted = -1;
     this.hint();
     this.host.changed();
-    if (!had) this.host.say(t('done.undo.none'), 'done');
-    else if (done) this.host.say(t('done.undo'), 'done');
-    else this.host.say(t('done.undo.stale'), 'problem');
+    if (r === 'none') this.host.say(t('done.undo.none'), 'done');
+    else if (r === null) this.host.say(t('done.undo'), 'done');
+    else this.host.say(t(r === 'coins' ? 'done.undo.coins' : 'done.undo.stale'), 'problem');
   }
 
   /** Keep an action for undo, or say why it could not be done. True if it was done. */
