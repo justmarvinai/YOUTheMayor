@@ -2,13 +2,14 @@
 
 ## Status
 
-**One question is open: 60, the look of the gravel path.** Work on M3 goes on with the recommended default (★) until you answer.
+**One question is open: 60, the look of the gravel path.** M3 is finished with the recommended default (★); it stays until you answer.
 
 - 2026-12-06: you answered questions 2, 3, 4 and 5 and accepted the recommended default (★) for everything else.
 - 2026-12-06: you accepted the defaults for all six follow-up questions (5a and 53 to 57) and gave permission to start coding milestone M1.
 - 2026-12-06: after M1 you answered question 58 ("whatever you recommend"), connected the repository to Vercel, and gave permission to start milestone M2.
 - 2026-12-06: milestone M2 ends with question 59.
 - 2026-12-06: you answered question 59 ("whatever you recommend": the bold look), asked for a zoom step between the views at 1× and 3×, and gave permission to start milestone M3. The step was there already (2×), but one notch of the wheel jumped over it; now every notch is exactly one step.
+- 2026-12-06: milestone M3 is finished. Question 60 is still open. M4 waits for your permission.
 
 Your answers changed the plan in three big ways:
 

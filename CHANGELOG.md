@@ -50,7 +50,7 @@ After M2 (2026-12-06):
 - **Scaled displays.** On a display set to 125% or 150%, the game now opens at the zoom closest to the art bible's two pixels per art pixel, and a browser that misreports the size of the canvas can no longer stretch the picture.
 - The owner gave permission to start milestone M3 (building and saving). `AGENTS.md` now says "IN DEVELOPMENT, milestone M3".
 
-Milestone M3, "Building and saving" (in progress):
+Milestone M3, "Building and saving" (2026-12-06):
 
 - **A city of your own.** A new city starts with its Town Hall and 3 by 3 plots of land around it (48 by 48 tiles), and gets a generated name such as "Fernfield". The Town Hall can be moved but never demolished.
 - **A temporary build bar** at the bottom of the screen: roads, every building and the tools. The real build bar, with icons, prices and counts, comes with coins in M4.
@@ -63,6 +63,14 @@ Milestone M3, "Building and saving" (in progress):
 - **Touch**, at a basic level: tap to build, tap twice for a road, one finger pans, two fingers zoom one whole step at a time.
 - The debug panel folds away behind a small "Debug" button. "Build 100,000" now opens a test city of its own, so the stress test never ends up in a real city.
 - A day now lasts 12 minutes, as the game design says (it was 4 minutes for testing in M2).
+- **Your city is saved.** It saves itself every 30 seconds, when you switch to another tab and when the page closes, and the next visit opens it where you left it, seen from the same place. Saving packs the city in the background, so even a large one never makes a frame stutter.
+- **Three save slots**, each keeping its last three saves: if the newest one ever cannot be read, the one before it is loaded and the game says so.
+- **The Saves panel**, opened with the Saves button under the city's name: play another slot, start a new city, export a slot to a `.mayor` file, import one, delete a slot, or save now. Anything that would replace or delete a city asks once more. The city panel shows when the city was last saved.
+- **Saves will keep working.** Every save carries a version number, and loading brings an older save up to date step by step. A sample save of this first version is stored with the tests, so any later change that could not read it fails them.
+- **One tab saves.** If the game is open in a second tab, that tab shows the city but does not save, and says so: two tabs would otherwise overwrite each other's city every 30 seconds.
+- A test city is never saved. "Build 100,000" saves your city first, and Play in the Saves panel brings you back to it. Pages opened with a seed or a stress city in the address never touch the saves.
+- **The acceptance check of M3 is a browser test** that runs on every push: build a small town with the build bar, reload, everything is where it was and seen from the same place; export, delete and import, and the town is back. Other tests refuse a file that is not a save, and check that a second tab does not save.
+- M3 is finished. M4 waits for the owner's permission; `AGENTS.md` now says "WAITING FOR THE OWNER".
 
 ### Changed
 

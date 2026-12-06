@@ -8,7 +8,7 @@ You inherit a sleepy hamlet from the eccentric former mayor, Dindelflute, and gr
 
 ## Status
 
-**Milestone M2 is finished: the world and the renderer.** The page shows an endless generated landscape that you can fly over at fourteen zoom steps, by day and by night, drawn by a WebGL2 renderer that keeps every art pixel a whole number of screen pixels. A "Stress city" button builds 100,000 test buildings to prove the scale. There is no game yet: the buttons on the page are test controls. Building and saving come with M3, once the owner allows it. See `ROADMAP.md` for the path to version 0.0.1 (the first full release) and `USER_QUESTIONS.md` for the answers so far and the open question.
+**Milestone M3 is finished: building and saving.** The page opens your own city on an endless generated landscape, with fourteen zoom steps, day and night, drawn by a WebGL2 renderer that keeps every art pixel a whole number of screen pixels. A temporary build bar places buildings, roads and paths, bulldozes, moves, undoes and buys land; the city saves itself and comes back on the next visit, and the Saves panel has three slots with export and import. There are no coins or goals yet: those start with M4, once the owner allows it. The debug panel (the Debug button or F3) has a "Build 100,000" button that opens a test city to prove the scale. See `ROADMAP.md` for the path to version 0.0.1 (the first full release) and `USER_QUESTIONS.md` for the answers so far and the open question.
 
 The sprite sheets and the interface kit of M1 are at `?view=art`.
 

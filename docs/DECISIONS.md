@@ -187,3 +187,37 @@ The bible's section 14 fixes the frames, the button shape, the bar segment, the 
 **Decision.** The wheel moves exactly one step through the zoom list per notch, whatever the browser reports for it. Notches are recognised by their form (Firefox's line mode, Chrome's `wheelDelta` of 120, Safari's 4.000244140625 pixels); touchpads and pinching are collected into steps with a pause between them, so a swipe moves a few steps and not to the end of the list (`src/ui/wheel.ts`). The canvas is sized in device pixels, also on scaled displays, and the first zoom is the step closest to 2× the display scale.
 **Why.** The owner asked for a step between the views at 1× and 3× on a 1920×947 screen. That step, 2×, existed, but one notch was counted as 100 to 150 pixels and every 60 pixels made a step, so the wheel jumped over it. 2× is the zoom at which the city is managed: a 16 px tile is 32 screen pixels, big enough to click.
 **Cost.** None found. A gesture from a high-resolution wheel that reports neither lines nor `wheelDelta` is treated as a touchpad and steps a little more slowly.
+
+### 35. Land comes in plots of 16 by 16 tiles, centred on the town centre
+**Decision.** A plot is 16×16 tiles, the size of a chunk, but the plot grid is shifted by half a plot, so plot (0, 0) is centred on tile (0, 0). A new city owns 3×3 plots (48×48 tiles) around its Town Hall; a plot can be bought when it shares a side with owned land. Ownership is a set of plot keys (`src/sim/land.ts`).
+**Why.** Without the shift the town centre would sit on a plot corner and the starting land would be lopsided. Ownership is independent of how chunks are stored, so the shift costs nothing, and one lookup answers "is this tile mine" however large the city is.
+**Cost.** A plot spans up to four chunks. Nothing depends on them lining up.
+
+### 36. Roads and paths are data, and chunks store a number per tile
+**Decision.** Ground covers are records in `src/data/covers.ts`: their auto-tile sprites, what they join, whether lamps stand along them and cars drive on them. A chunk stores the record's position plus one for each tile; saves store a table of cover ids beside those numbers. The first new cover is the gravel path.
+**Why.** The rule that content is data. A new road type is a record and its art; no system names one.
+
+### 37. Every change is an action with its rules and its undo
+**Decision.** `src/sim/actions.ts` holds every change a player makes: build, lay a road, bulldoze a tile or a box, move, change a look, buy land. Each checks its rules, makes the change and returns a record that can undo it, or a problem that says why not. The interface keeps the last 100 records. An undo that no longer fits (something was built in the way since) is refused, never forced.
+**Why.** One place for the rules: the ghost shows the same verdict as the click. Undo comes with every action. When coins arrive in M4, the price and the refund live in the same place.
+
+### 38. The interface draws over the world through the renderer
+**Decision.** Ghosts, tile tints, selection brackets and the land overlay are written by the interface into an overlay in world art pixels (`src/render/overlay.ts`), and the renderer draws it last, over the graded scene and the night lights. Picking reads the same sprite pixels the renderer draws (`src/render/pick.ts`).
+**Why.** The ghost then sits on exactly the pixels the building will take, at every zoom, and reads the same by day and by night. A building is selected where you see it, including the parts of a tall tower that stand over the tiles behind it.
+
+### 39. Saves: a packed container, three slots, the last three saves each
+**Decision.** See `ARCHITECTURE.md` section 7. In short: a small container of JSON and aligned binary blocks, packed with gzip in a worker; three slots in IndexedDB, each a ring of its last three saves, with an index record written in the same transaction; a save while the page closes is stored unpacked so that its write starts at once. Ids, not list positions, name building and road types in a save. Everything read back is checked, and a refusal says why.
+**Why.** A large city is mostly numbers in columns, which binary blocks hold compactly and read fast; the small rest is easiest to keep and migrate as JSON. Three saves per slot mean one bad write never costs a city. The unpacked save on close is the only kind of write that reliably starts before a closing page is gone.
+**Cost.** An unpacked save is several times larger until the next autosave replaces it in the ring.
+
+### 40. One tab saves
+**Decision.** The page holds a Web Lock for as long as it lives. A second tab that cannot get it within 3 seconds shows the city played last and does not save, and says so in the city panel.
+**Why.** Two tabs saving the same slot would overwrite each other's city every 30 seconds, silently. Showing the city read-only keeps the second tab useful and honest. The wait lets a reload take over from the page it replaces.
+
+### 41. Test cities are never saved, and development tools stay out of the player's way
+**Decision.** "Build 100,000" saves the player's city and opens a test city of its own (all land open, never saved); Play in the Saves panel goes back. Pages whose address chooses a city (`?seed`, `?stress`) never touch the saves. The debug panel is folded behind a small Debug button (and F3); tests and `?debug=1` open it.
+**Why.** The owner tests performance on the deployed page. That must never put 100,000 synthetic buildings into a real city, and links made for screenshots or tests must never replace one.
+
+### 42. On touch, taps build and one finger always moves the map
+**Decision.** Touch never drags a tool. A tap builds or bulldozes; a road or path takes two taps, where it starts and where it ends. One finger pans, two fingers pan and zoom one whole step each time their spread grows or shrinks by 45%.
+**Why.** On a phone the finger that would drag a road is also the only way to move the map. Keeping the two apart means the map can always be moved, whatever tool is in hand, and zoom stays on whole steps as the art bible requires.

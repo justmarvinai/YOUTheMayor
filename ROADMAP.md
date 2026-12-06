@@ -6,10 +6,10 @@ Version **0.0.1 is the first full release.** Everything before it is a developme
 
 | | |
 |---|---|
-| **Current milestone** | M3 Building and saving: in development (permission 2026-12-06) |
-| **Status** | M2 is finished. The owner chose the bold far-zoom look (question 59) and asked for a zoom step between 1× and 3×: it was 2×, which the wheel used to skip; now every notch is one step. M3: building works (build bar, roads and paths, bulldoze, move, undo, land, touch). Saving is next. |
-| **Open with the owner** | 1. Whether 2× is the right zoom for managing the city, now that the wheel reaches it. 2. A look at the frame rate on a real machine: open the deployed page, press "Build 100,000" and read the debug panel at 2× and at 1/8. |
-| **Next action** | M3, item by item. When it is finished: report and ask before M4. |
+| **Current milestone** | M3 Building and saving: finished (2026-12-06). M4 waits for the owner's permission. |
+| **Status** | M3 is finished. A city of your own with its Town Hall and starting land; a temporary build bar with every building, roads and a new gravel path, bulldoze, move, undo and land; touch at a basic level; saving every 30 seconds and on leaving, three slots with three saves each, export and import, a migration framework with its first stored sample save. The acceptance check (build, reload, everything is there; export, delete, import brings it back) is a browser test. |
+| **Open with the owner** | 1. Question 60, the look of the gravel path. 2. Whether 2× is the right zoom for managing the city, now that the wheel reaches it. 3. A look at the frame rate on a real machine: open the deployed page, press "Build 100,000" (it opens a test city of its own) and read the debug panel (the Debug button or F3) at 2× and at 1/8. 4. Permission to start M4. |
+| **Next action** | Wait for the owner. Until M4 is allowed, only documents, answers and fixes the owner asks for. |
 
 Permission is given milestone by milestone. M4 does not start until the owner says so.
 
@@ -110,8 +110,8 @@ Not in M2, on purpose: touch pinch-zoom (with the input work of M3), particles a
 - [x] Roads and paths with auto-tiling, drag to paint, lamp posts
 - [x] Bulldoze, move, undo
 - [x] Land ownership: starting area, plot purchase, land overlay
-- [ ] Save and load: format v1 (a mayor's career holding a list of cities; one city in 0.0.1), IndexedDB, compression in a worker, autosave, three slots, export and import, rolling backups
-- [ ] Migration framework with its first test
+- [x] Save and load: format v1 (a mayor's career holding a list of cities; one city in 0.0.1), IndexedDB, compression in a worker, autosave, three slots, export and import, rolling backups
+- [x] Migration framework with its first test
 - [x] Temporary build bar
 - [x] Touch input: one finger pans, two fingers zoom in whole steps
 
