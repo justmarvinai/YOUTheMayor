@@ -16,6 +16,16 @@ Entries are written for players and for the project owner: what changed and why 
 - `AGENTS.md` and `CLAUDE.md`: working rules for AI coding agents.
 - The art bible and the prototype's art code, stored unchanged under `docs/art/`, with a rendered reference sheet.
 
+Milestone M1, "Skeleton and art toolkit" (2026-12-06), the first code:
+
+- **The project builds.** A TypeScript and Vite project with linting, unit tests, browser tests, a GitHub Actions check on every push, and the configuration for Vercel.
+- **All of the prototype's art now lives in the game's code.** The pixel toolkit, the palette, every helper and every sprite: 224 sprites and 4 light glows, each with a permanent id such as `home.cottage.v2` or `civic.town-hall`.
+- **Proof that nothing changed on the way.** A test runs the original art code beside the new code and compares every sprite, shadow, night light and glow pixel by pixel. A second test does the same for the finished sprite sheet in a real browser and compares it with `docs/art/reference-sheet.png`. From now on a stored fingerprint per sprite makes any accidental change to a sprite fail the tests.
+- **A development page** (what the Vercel preview will show until the game exists): the prototype's sprite sheet, every sprite by id with a day and night switch and three zoom steps, and the interface kit: panels, the gold panel, five button styles with pressed states, progress bars, the Jersey 10 pixel font and the interface colours. Everything on it is drawn by code; the page loads no image files and nothing from other servers.
+- **Art tools**: `npm run sheet` renders a contact sheet of any sprites, by day or by night; `tools/shot.js` takes screenshots of any page or part of a page; `npm run export:png` writes every sprite as a PNG with a manifest.
+- Review sheets of this milestone are in `docs/art/review/` (all sprites by day and by night, and the interface kit).
+- One new small question for the owner: 58 in `USER_QUESTIONS.md`, about the grey used for disabled buttons.
+
 ### Changed
 
 The plan was updated on 2026-12-06 with the owner's answers to questions 2, 3, 4 and 5. Every other question keeps its recommended default.

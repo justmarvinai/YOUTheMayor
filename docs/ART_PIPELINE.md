@@ -33,7 +33,31 @@ This file only adds what the bible does not cover: how its rules are applied in 
 
 Every sprite gets a stable string id (`home.cottage.v2`, `shop.bakery`, `decor.bench.red`, `civic.fountain.f1`). The registry maps ids to sprite records. Building definitions in `src/data` refer to ids, never to functions. The in-game sprite sheet and the contact sheet list sprites by id.
 
-A sprite record keeps everything the bible lists (`c`, `w`, `h`, `p`, `fw`, `fh`, `ax`, `ay`, `shc`, `emv`, attachment points) and adds its atlas rectangles.
+How an id is built:
+
+- Lower-case words joined by dots; a word may contain hyphens (`home.glass-tower.v0`). A test enforces the format.
+- The first word is the family, and it decides where the sprite appears on the sheets: `home`, `shop`, `industry`, `civic`, `power`, `nature`, `road`, `decor`, `people`, `vehicle`, `bubble`, `icon`, `mini`, `fx`, `sky`, `ui`. A new family must be added to the sheet's list, or the development page refuses to start. That is deliberate: no sprite can exist without being inspectable.
+- Then the thing, then what distinguishes this sprite from its siblings: `.v2` a variant, `.s3` a growth stage, `.f1` an animation frame, `.m05` a road connection mask, `.r` `.l` `.u` `.d` a direction, `.broken` or `.pressed` a state.
+- An id never changes once a save file or a building definition can refer to it.
+
+A sprite record keeps everything the bible lists (`c`, `w`, `h`, `p`, `fw`, `fh`, `ax`, `ay`, `shc`, `emv`, attachment points) and adds its atlas rectangles. One difference from the prototype: the pixel buffer `p` is the source of truth, and the canvases (`c`, `shc`, `em`) are made on first use. Ground shadows and lamp light are kept as pixel buffers (`shp`, `emp`), and glows as plain RGBA data, so the renderer can pack all of them into atlases.
+
+### The loop in this project
+
+The art is TypeScript, so the tools serve the project themselves; nothing has to be running first.
+
+| Command | Result |
+|---|---|
+| `node tools/shot.js "tools/sheet.html?ids=home.*,shop.bank#8" shots/a.png` | A contact sheet of the sprites whose ids match, at 8×, on the grass colour |
+| `node tools/shot.js "tools/sheet.html?ids=home.*&night=1#6" shots/n.png` | The same by night: graded, windows lit, glows added |
+| `npm run sheet` | Every sprite at 8× into `shots/sheet.png` |
+| `node tools/shot.js "index.html?zoom=3&night=1" shots/page.png 1500 900` | The development page (later: the game) |
+| `npm run export:png` | One PNG per sprite, its night variants and shadow, and a manifest, into `art-out/` |
+| `npm run hashes:update` | Accept changed sprite pixels after looking at them |
+
+Then open the PNG and look at it. `shots/` and `art-out/` are not committed; review sheets for the owner go to `docs/art/review/`.
+
+Sprite code (`src/art/sprites/` and `src/art/helpers.ts`) is excluded from the automatic formatter. The bible's style is one feature per line, and a formatter would break those lines apart.
 
 ## 4. Making a lot of art without losing the hand-made look
 

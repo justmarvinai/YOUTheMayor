@@ -8,10 +8,10 @@ Working rules for any AI coding agent in this repository. `CLAUDE.md` imports th
 
 ## 0. Development gate (read this first)
 
-> **STATUS: IN DEVELOPMENT, milestone M1** (permission given by the owner on 2026-12-06: "you may start coding M1").
+> **STATUS: M1 IS FINISHED. WAITING FOR PERMISSION TO START M2.** Do not write M2 code.
 >
 > The project owner has said: *"You will NEVER start coding without me allowing you to."*
-> The permission covers **M1 only**. When M1 is finished, stop, report, and ask before starting M2. Update this box whenever the owner allows the next milestone, and record it in `CHANGELOG.md`.
+> The permission of 2026-12-06 ("you may start coding M1") covered **M1 only**. Until the owner allows M2, only fixes to M1 work that the owner asks for and documents may be written. Update this box whenever the owner allows the next milestone, and record it in `CHANGELOG.md`.
 
 Approval of one milestone or feature is not approval of the next thing that looks related. When in doubt, ask.
 
@@ -64,6 +64,11 @@ Approval of one milestone or feature is not approval of the next thing that look
 
 Reuse helpers. Write a helper when a third sprite needs the same construction. Do not copy and edit pixel code.
 
+Two things to know about the art code:
+
+- Sprite code (`src/art/sprites/` and `src/art/helpers.ts`) is not auto-formatted. It is written one feature per line, as in the art bible, and the formatter would break that up.
+- The sprites ported from the prototype must stay pixel-identical to `docs/art/art-reference.js`. `npm test` compares them and fails on any difference. A deliberate change to an existing sprite needs the owner's agreement first, then `npm run hashes:update`.
+
 ## 5. Code rules
 
 - TypeScript strict. No `any` without a comment explaining why.
@@ -87,6 +92,8 @@ Reuse helpers. Write a helper when a third sprite needs the same construction. D
 | `npm test` | Unit tests, including the art parity and sprite hash tests |
 | `npm run test:e2e` | Playwright tests against the production build |
 | `npm run sheet` | Render the art contact sheet to `shots/sheet.png` |
+| `node tools/shot.js <page> <out.png> [width] [height] [selector]` | Screenshot of a contact sheet or of the game. The header of the file lists the options (only some ids, night, zoom). |
+| `npm run export:png` | Write every sprite as a PNG with a manifest into `art-out/` |
 | `npm run hashes:update` | Accept changed sprite pixels on purpose (rewrites the stored hashes) |
 | `npm run balance` | Headless balance simulation (from M8) |
 

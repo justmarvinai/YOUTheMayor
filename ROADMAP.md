@@ -6,10 +6,10 @@ Version **0.0.1 is the first full release.** Everything before it is a developme
 
 | | |
 |---|---|
-| **Current milestone** | M1 Skeleton and art toolkit |
-| **Status** | In progress. The owner gave permission to code M1 on 2026-12-06. |
-| **Open with the owner** | Nothing. All questions are answered. |
-| **Next action** | Finish M1, report, and ask for permission before M2. |
+| **Current milestone** | M1 Skeleton and art toolkit: finished on 2026-12-06, except for the first Vercel preview |
+| **Status** | Waiting for the owner. No M2 code is written until the owner allows it. |
+| **Open with the owner** | 1. Permission to start M2. 2. Connect the repository in Vercel, so the first preview deployment exists (one-time, a few clicks). 3. Question 58 in `USER_QUESTIONS.md` (the grey for disabled buttons). |
+| **Next action** | When the owner allows it: M2 World and renderer. |
 
 Permission is given milestone by milestone. M2 does not start until the owner says so.
 
@@ -59,18 +59,21 @@ Art is drawn throughout, in the milestone that first needs it (see the "Art" lin
 
 Goal: a project that builds, tests and deploys, with the prototype's art running in it unchanged.
 
-- [ ] Vite, TypeScript strict, Biome, Vitest, Playwright; npm scripts for dev, build, test, lint, typecheck
-- [ ] GitHub Actions workflow: typecheck, lint, test, build
-- [ ] Vercel configuration; first preview deployment
-- [ ] Port `Pix`, palette, random and colour helpers to `src/core` and `src/art`
-- [ ] Port every building helper and every prototype sprite; sprite registry with stable ids
-- [ ] `tools/sheet.html`, `tools/shot.js`, `tools/export-png.js` working against the TypeScript art
-- [ ] Snapshot test: ported sprites are pixel-identical to `docs/art/art-reference.js`
-- [ ] Sprite hash test for future changes
-- [ ] A bare page that shows the in-game sprite sheet
-- [ ] Self-hosted Jersey 10; UI frames, buttons and bars generated and shown on a test page
+- [x] Vite, TypeScript strict, Biome, Vitest, Playwright; npm scripts for dev, build, test, lint, typecheck
+- [x] GitHub Actions workflow: typecheck, lint, test, build, and the browser tests
+- [x] Vercel configuration (`vercel.json`)
+- [ ] First preview deployment. **Needs the owner:** import the repository in Vercel once. Nothing else has to be set; the configuration is in the repository.
+- [x] Port `Pix`, palette, random and colour helpers to `src/core` and `src/art`
+- [x] Port every building helper and every prototype sprite; sprite registry with stable ids (224 sprites and 4 glows)
+- [x] `tools/sheet.html`, `tools/shot.js`, `tools/export-png.js` working against the TypeScript art
+- [x] Snapshot test: ported sprites are pixel-identical to `docs/art/art-reference.js`
+- [x] Sprite hash test for future changes
+- [x] A bare page that shows the in-game sprite sheet
+- [x] Self-hosted Jersey 10; UI frames, buttons and bars generated and shown on a test page
 
 Acceptance: `npm run build` and `npm test` pass in CI; the preview URL shows the sprite sheet, identical to `docs/art/reference-sheet.png`.
+
+State of the acceptance check: build and tests pass in CI. "Identical to `docs/art/reference-sheet.png`" is proven by a browser test against the production build, pixel for pixel. Only the preview URL itself is missing, until the repository is connected in Vercel.
 
 ## M2. World and renderer
 

@@ -4,6 +4,8 @@ Short records of decisions that shape the project. A decision is changed by addi
 
 On 2026-12-06 the owner answered questions 2, 3, 4 and 5 and accepted the recommended default for every other question. That accepted most entries below, replaced two (10 and 11) and added five (19 to 23). Later the same day the owner accepted the defaults for the six follow-up questions (5a and 53 to 57), which settled the details of 19, 20 and 21.
 
+Entries 24 to 27 are technical decisions made while building milestone M1. Entry 27 contains one colour choice that waits for the owner (question 58).
+
 | # | Decision | Status |
 |---|---|---|
 | 1 | TypeScript and Vite, no game engine | Accepted |
@@ -29,6 +31,10 @@ On 2026-12-06 the owner answered questions 2, 3, 4 and 5 and accepted the recomm
 | 21 | Idle income is 1% to 25% of active income and starts after 2 hours away | Accepted (owner, Q 5 and follow-up 5a) |
 | 22 | About 30 to 35 hours to Prestige Level 1; no hard end | Accepted (owner, Q 4) |
 | 23 | Saves and content are structured for several cities and themes from the first version | Accepted (follows from 20) |
+| 24 | The prototype's drawing code is ported line for line and proven identical by tests | Made in M1 |
+| 25 | Pixel buffers are the source of truth; canvases are made on demand | Made in M1 |
+| 26 | Tool versions are pinned exactly; Playwright matches the cloud environment | Made in M1 |
+| 27 | Interface art details the art bible leaves open | Made in M1; the disabled grey waits for the owner (Q 58) |
 
 ---
 
@@ -121,3 +127,28 @@ npm (Vercel's default), Biome (lint and format in one), Vitest (fast unit tests 
 ### 23. Saves and content are structured for several cities and themes from the first version
 **Decision.** A save is a mayor's career containing a list of cities; 0.0.1 always has one. Every piece of content belongs to a theme; 0.0.1 has one, "Classic". The simulation takes a city as an argument rather than using global state.
 **Why.** Decision 20 will add cities and themes later. Building the structure in now is cheap; retrofitting it into a save format that players already depend on is not.
+
+### 24. The prototype's drawing code is ported line for line and proven identical by tests
+**Decision.** The sprite functions in `src/art` are the functions of `docs/art/art-reference.js`, cut out by line range. Only imports, exports and type annotations were added. Sprite files are excluded from the automatic formatter so they keep the bible's one-feature-per-line style.
+**Why.** The prototype's art is the quality bar, and the owner's instruction is to follow the art bible exactly. Retyping 1,000 lines of pixel code by hand would introduce small mistakes that nobody would notice until a roof looked slightly wrong.
+**How it is checked.** `tests/unit/art/reference-parity.test.ts` runs the untouched reference in Node and compares every sprite, anchor, shadow, night layer and glow with the port. `tests/e2e/art-parity.spec.ts` does the same for the finished sheet in a real browser, and compares it with `docs/art/reference-sheet.png`. The test was itself tested: changing a door size, a hash seed or the shadow sweep made it fail.
+**Cost.** Ported code keeps the prototype's dense style. New sprites follow the same style, so it stays consistent.
+
+### 25. Pixel buffers are the source of truth; canvases are made on demand
+**Decision.** A sprite is its `Pix` buffer plus metadata. Canvases for the sprite, its shadow and its night layers are created the first time something reads them. Shadows and lamp light are `Pix` buffers, glows are RGBA arrays.
+**Why.** The renderer (decision 2) packs sprites into GPU atlases and never needs one canvas per sprite. Without the DOM, art generation runs in unit tests and can move to a worker if boot time ever needs it. All 228 pieces are drawn in well under a tenth of a second.
+**Cost.** A small difference from the sprite record in the art bible, documented in `ART_PIPELINE.md` section 3. Code written for the prototype's record (`s.c`, `s.shc`, `s.emv[0].c`) still works.
+
+### 26. Tool versions are pinned exactly; Playwright matches the cloud environment
+**Decision.** `package.json` lists exact versions, and `package-lock.json` is committed. `@playwright/test` is pinned to the version whose browser is already installed in the cloud development environment. CI installs the same version's browser itself. Node 22 everywhere.
+**Why.** The art loop depends on rendering screenshots many times a day, and it must work in a fresh container without downloading a browser. Exact pins also mean a build from six months ago can be reproduced.
+**Cost.** Updates are a deliberate step: change the version, run everything, commit.
+
+### 27. Interface art details the art bible leaves open
+The bible's section 14 fixes the frames, the button shape, the bar segment, the font and the colours. Building the first interface kit needed four choices it does not make:
+
+- **The disabled grey.** The bible asks for "a grey ramp" without listing it. Chosen: `#1f1d2e`, `#2c2a40`, `#353349`, `#434159`, `#55536c`, `#6a6883`, muted violet-greys between the panel colours, so a disabled button recedes into the panel instead of standing out. **This is a new ramp and waits for the owner's agreement (question 58).** It is used for interface pieces only.
+- **Label position.** Capitals sit on the top ten of the twelve face rows, so descenders stay on the face and do not touch the lip. Pressing moves the label down 2 art pixels, as the bible says.
+- **Label on gold.** Gold buttons use the darkest wood tone (`#3f2832`) for their label; the cream text colour is too weak on gold.
+- **Button height.** Buttons are never stretched in height (26 CSS px at 2×), so the bevel and lip keep their pixel rows. Only the width follows the label.
+

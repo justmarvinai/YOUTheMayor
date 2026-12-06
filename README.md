@@ -8,7 +8,28 @@ You inherit a sleepy hamlet from the eccentric former mayor, Dindelflute, and gr
 
 ## Status
 
-**Planning.** The design and the technical plan are written, and the owner's answers of 2026-12-06 are worked into them. No game code exists yet; coding starts when the owner gives permission. See `ROADMAP.md` for the path to version 0.0.1 (the first full release) and `USER_QUESTIONS.md` for the answers so far and the few follow-up questions.
+**Milestone M1 is finished: the skeleton and the art toolkit.** The project builds, tests and is ready to deploy, and all of the prototype's art is ported to the game's code and proven pixel-identical. What you see when you run it is a development page with every sprite and the interface kit; the game itself starts with M2 (the world and the renderer), once the owner allows it. See `ROADMAP.md` for the path to version 0.0.1 (the first full release) and `USER_QUESTIONS.md` for the answers so far and any open question.
+
+## Run it
+
+Needs Node 22.
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+| Command | Does |
+|---|---|
+| `npm run dev` | Dev server with the development page |
+| `npm run build` | Production build into `dist/` |
+| `npm test` | Unit tests, including the comparison of every sprite with the prototype |
+| `npm run test:e2e` | Browser tests against the production build |
+| `npm run typecheck`, `npm run lint` | TypeScript and Biome checks |
+| `npm run sheet` | Render the art contact sheet to `shots/sheet.png` |
 
 ## Documents
 
@@ -30,6 +51,6 @@ You inherit a sleepy hamlet from the eccentric former mayor, Dindelflute, and gr
 | `docs/art/art-reference.js` | The prototype's art code, the canonical example |
 | `AGENTS.md`, `CLAUDE.md` | Working rules for AI coding agents |
 
-## Planned technology
+## Technology
 
-TypeScript, Vite, a custom WebGL2 renderer, Preact for the interface, and no image assets: every sprite is drawn by code when the game starts. Hosted on Vercel as a static site. Electron and Steam follow after 0.0.1.
+TypeScript and Vite today; a custom WebGL2 renderer and Preact for the interface from the next milestones. No image assets: every sprite is drawn by code when the game starts. Hosted on Vercel as a static site. Electron and Steam follow after 0.0.1.

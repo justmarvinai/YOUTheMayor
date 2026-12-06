@@ -36,11 +36,13 @@ src/
   art/
     pix.ts               the Pix class (verbatim port)
     palette.ts           PAL and extra ramps
-    helpers.ts           win, door, slab, plasterWall, brickWall, gableRoof, awning, bspr, lit, ...
+    sprite.ts            the sprite record, bspr, ellShadow, ground shadows
+    night.ts             the night layer: emissive, lit
+    helpers.ts           win, door, slab, plasterWall, brickWall, gableRoof, awning, glassWall, ...
     sprites/             one file per family: homes, shops, industry, civic, power, landmarks,
-                         nature, decor, roads, people, vehicles, sky, icons, bubbles, portraits, ui
-    registry.ts          SPR: every finished sprite, addressed by id
-    atlas.ts             packs sprites into GPU atlases (colour, night, shadow), builds LOD sets
+                         nature, decor, roads, people, vehicles, sky, fx, icons, minis, portraits, ui
+    registry.ts          buildArt(): every finished sprite, addressed by id
+    atlas.ts             packs sprites into GPU atlases (colour, night, shadow), builds LOD sets (M2)
   data/                  pure content definitions, no logic
     buildings/           one file per family
     decor.ts  resources.ts  ranks.ts  upgrades.ts  skilltree/  advisors.ts  policies.ts
@@ -64,11 +66,22 @@ src/
   audio/                 sound synthesiser, music, ambience
   save/                  serialise, migrate, IndexedDB, import and export
   platform/              web implementation of storage, fullscreen, achievements. Electron and Steam later.
-tools/                   sheet.html, shot.js, export-png.js, balance simulator, stress-city generator
-tests/                   unit and end-to-end
+tools/                   sheet.html, shot.js, export-png.js, update-hashes.js, balance simulator,
+                         stress-city generator
+tests/
+  unit/                  Vitest. Mirrors src/. Runs in Node, without a browser.
+  e2e/                   Playwright, against the production build
+  helpers/               shared test code, including the harness that runs the art reference
 docs/                    this folder
-public/                  font, favicon, manifest
 ```
+
+There is no `public/` folder. The font lives in `src/ui/fonts/` and is bundled with a hashed file name, so it can be cached for ever; the favicon is drawn by code at boot like everything else.
+
+**How the art code differs from the prototype.** The drawing code is the prototype's, line for line. Three things around it changed, on purpose:
+
+- A sprite's pixel buffer (`Pix`) is the source of truth. The prototype made a canvas for every sprite, shadow and night layer at once; here a canvas is only made when something asks for one (`sprite.c`, `sprite.shc`, `sprite.em`, `emissive.c`, `glow.c`). So sprite generation needs no DOM: it runs in unit tests and later in a worker, and the renderer packs atlases straight from the buffers.
+- Sprites have stable ids (`docs/ART_PIPELINE.md` section 3) on top of the prototype's `SPR` structure.
+- Names of things are not in the art code. Crops, for example, have an id; their names come from the string table.
 
 Dependency direction is one-way: `core` ← `art`, `data` ← `sim` ← `render`, `agents`, `ui`. The simulation never imports rendering or interface code. That keeps it testable in Node and movable to a worker.
 
@@ -222,9 +235,11 @@ All visible text goes through a string table (`strings/en.ts`) from day one, so 
 
 | Tool | Purpose |
 |---|---|
-| `tools/sheet.html` + `tools/shot.js` | The contact sheet and screenshot script from the art bible. The draw, render, look, fix loop. |
-| In-game sprite sheet | Every sprite, inspectable in the running game. |
-| Sprite snapshot test | Hashes every sprite's pixels. An unintended art change fails the test. |
+| `tools/sheet.html` + `tools/shot.js` | The contact sheet and screenshot script from the art bible. The draw, render, look, fix loop. Because the art is TypeScript, the tools start a Vite dev server themselves instead of opening files. |
+| `tools/export-png.js` | Every sprite as a PNG, with night variants, shadows and a manifest. For looking at art in an image editor; the game never loads these. |
+| In-game sprite sheet | Every sprite, inspectable in the running game. Until the game exists it is the development page. |
+| Reference parity test | Runs `docs/art/art-reference.js` as it is and compares every ported sprite with it, pixel for pixel: in Node for each sprite, and in the browser for the finished sheet. |
+| Sprite snapshot test | Hashes every sprite's pixels. An unintended art change fails the test. `npm run hashes:update` accepts a change on purpose. |
 | Stress city generator | Fills the world with a synthetic city of any size for performance tests. |
 | Balance simulator | Runs the economy headless with a scripted player and prints time-to-rank and income curves. |
 | Debug overlay and console | Frame time, draw calls, instance counts, and cheats (give coins, set rank, jump time). Dev builds only. |
@@ -232,6 +247,8 @@ All visible text goes through a string table (`strings/en.ts`) from day one, so 
 ## 10. Deployment
 
 - `npm run build` produces a static `dist/`. Vercel detects Vite and serves it. A small `vercel.json` sets long cache headers for hashed assets.
+- GitHub Actions runs typecheck, lint, unit tests and the build on every push, and the browser tests against the production build. Node 22 everywhere (`.nvmrc`).
+- Tool versions are pinned exactly in `package.json`. Playwright is pinned to the version that is preinstalled in the cloud development environment; CI downloads the same one.
 - No server, no database, no environment variables, no secrets. The game runs entirely in the browser.
 - Each branch gets a preview URL, which is how milestones are reviewed.
 
