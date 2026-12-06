@@ -8,12 +8,10 @@ Working rules for any AI coding agent in this repository. `CLAUDE.md` imports th
 
 ## 0. Development gate (read this first)
 
-> **STATUS: PLANNING. Do not write game code.**
+> **STATUS: IN DEVELOPMENT, milestone M1** (permission given by the owner on 2026-12-06: "you may start coding M1").
 >
 > The project owner has said: *"You will NEVER start coding without me allowing you to."*
-> Until the owner explicitly gives permission in the conversation, only documents may be created or changed. No `src/`, no `package.json`, no tooling.
->
-> When permission is given, replace this box with `STATUS: IN DEVELOPMENT, milestone Mx` and record it in `CHANGELOG.md`.
+> The permission covers **M1 only**. When M1 is finished, stop, report, and ask before starting M2. Update this box whenever the owner allows the next milestone, and record it in `CHANGELOG.md`.
 
 Approval of one milestone or feature is not approval of the next thing that looks related. When in doubt, ask.
 
@@ -32,7 +30,7 @@ Approval of one milestone or feature is not approval of the next thing that look
 
 ## 2. The owner's standing wishes
 
-1. Never start coding without permission (section 0).
+1. Never start coding without permission, milestone by milestone (section 0).
 2. Give the pixel art your absolute best. The art bible is law.
 3. The game must feel directed and designed, but do not overcomplicate anything.
 4. The city must be able to become absurdly large. Nothing may impose a limit.
@@ -80,18 +78,17 @@ Reuse helpers. Write a helper when a third sprite needs the same construction. D
 
 ## 6. Commands
 
-Available from milestone M1.
-
 | Command | Does |
 |---|---|
 | `npm run dev` | Dev server |
 | `npm run build` | Production build into `dist/` |
 | `npm run typecheck` | TypeScript without emitting |
-| `npm run lint` | Biome lint and format check |
-| `npm test` | Unit tests |
-| `npm run test:e2e` | Playwright smoke and art snapshot tests |
-| `npm run sheet` | Render the art contact sheet to a PNG |
-| `npm run balance` | Headless balance simulation |
+| `npm run lint` | Biome lint and format check (`npm run format` fixes what it can) |
+| `npm test` | Unit tests, including the art parity and sprite hash tests |
+| `npm run test:e2e` | Playwright tests against the production build |
+| `npm run sheet` | Render the art contact sheet to `shots/sheet.png` |
+| `npm run hashes:update` | Accept changed sprite pixels on purpose (rewrites the stored hashes) |
+| `npm run balance` | Headless balance simulation (from M8) |
 
 ## 7. Workflow for a task
 
@@ -118,7 +115,7 @@ Available from milestone M1.
 
 ## 9. Do not
 
-- Write game code before permission (section 0).
+- Write game code for a milestone the owner has not allowed yet (section 0).
 - Add image, audio or font assets to the game. The self-hosted Jersey 10 font is the one exception. Review renders under `docs/` are fine.
 - Introduce a negative effect that breaks a fair-trouble rule: a destroyed building, lost progress, a permanent penalty, an unannounced disaster, anything bad while the player is away, a penalty for layout, or a fail state.
 - Hard-code a map size or an entity limit.

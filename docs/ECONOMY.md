@@ -239,7 +239,7 @@ earned while away = active income per second × idle rate × (time away − 2 ho
 - No breakdowns, bubbles, events or trouble happen while away.
 - Sources of idle rate, which together are capped at 25%: the Clockwork Mayor branch of the skill tree (most of it), Dindelflute as an advisor, the Dindelflute Memorial, one policy and a few upgrades.
 
-The table above is my reading of "idle income starts after 2 hours of being away". **Q 5a in `USER_QUESTIONS.md` asks the owner to confirm it.**
+The owner confirmed this reading on 2026-12-06 (follow-up 5a): a closed game or a tab in the background earns nothing for the first 2 hours, and time away counts for at most 7 days.
 
 ## 10. Pacing targets
 

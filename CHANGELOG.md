@@ -32,6 +32,4 @@ The plan was updated on 2026-12-06 with the owner's answers to questions 2, 3, 4
 - `docs/DECISIONS.md`: decisions marked Accepted; two superseded (10 and 11); five added (19 to 23).
 - `USER_QUESTIONS.md`: answers recorded; six follow-up questions added (5a and 53 to 57).
 
-### Notes
-
-- No game code exists yet. Coding starts only when the project owner gives permission.
+- The owner accepted the defaults for the six follow-up questions (5a and 53 to 57) and gave permission to start coding milestone M1. `AGENTS.md` now says "IN DEVELOPMENT, milestone M1".

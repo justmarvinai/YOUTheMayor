@@ -6,12 +6,12 @@ Version **0.0.1 is the first full release.** Everything before it is a developme
 
 | | |
 |---|---|
-| **Current milestone** | M0 Planning |
-| **Status** | Plan written and updated with the owner's answers of 2026-12-06 (questions 2, 3, 4 and 5; recommended defaults for the rest). **Waiting for permission to start coding.** |
-| **Open with the owner** | Six short follow-up questions in `USER_QUESTIONS.md` (5a and 53 to 57). Each has a default that the plan already uses, so none of them blocks M1. |
-| **Next action** | The owner reviews the updated plan. M1 starts when the owner gives permission. |
+| **Current milestone** | M1 Skeleton and art toolkit |
+| **Status** | In progress. The owner gave permission to code M1 on 2026-12-06. |
+| **Open with the owner** | Nothing. All questions are answered. |
+| **Next action** | Finish M1, report, and ask for permission before M2. |
 
-No game code is written until the owner says so.
+Permission is given milestone by milestone. M2 does not start until the owner says so.
 
 ## How to use this file
 
@@ -52,8 +52,8 @@ Art is drawn throughout, in the milestone that first needs it (see the "Art" lin
 - [x] `USER_QUESTIONS.md` with recommended defaults
 - [x] Owner answers the questions (2, 3, 4 and 5 answered; defaults accepted for the rest)
 - [x] Documents updated with the answers; decisions marked Accepted
-- [ ] Owner answers the follow-up questions 5a and 53 to 57 (optional; the defaults are already in the plan)
-- [ ] **Owner gives permission to start coding**
+- [x] Owner answers the follow-up questions 5a and 53 to 57 (defaults accepted)
+- [x] **Owner gives permission to start coding** (M1, on 2026-12-06)
 
 ## M1. Skeleton and art toolkit
 

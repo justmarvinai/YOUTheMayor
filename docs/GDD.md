@@ -136,7 +136,7 @@ Citizens have needs. Meeting them makes citizens happy, and happy citizens are p
 - **Coverage needs** are met by a civic building within range of a home: Water, Leisure, Education, Health, Safety, Culture, Transit, Shopping.
 - **Supply needs** are city-wide: Food, Goods, Power.
 - **Beauty** comes from decorations and nature near the home.
-- **Happiness is two-sided.** A home starts neutral at 50%. Each met need raises it, toward 100%. Trouble lowers it: hunger when Food runs short, brownouts when Power runs short, and local problems such as a crime wave, a flu or a recent disaster. **(Q 55)**
+- **Happiness is two-sided.** A home starts neutral at 50%. Each met need raises it, toward 100%. Trouble lowers it: hunger when Food runs short, brownouts when Power runs short, and local problems such as a crime wave, a flu or a recent disaster.
 - A happy home pays more rent; an unhappy one pays less.
 - **Evolution:** when enough needs are met, a home can evolve to the next tier (Cottage → Townhouse → Apartments → Tower → …) for a fee. Later this can be automated. Homes never devolve.
 - The city's average happiness is a global production multiplier: ×1.0 at neutral, up to ×2.0 when everything is met (higher through the skill tree), and down to ×0.6 at worst.
@@ -192,7 +192,7 @@ This is the heart of the management layer. Without it there would be nothing to 
 
 **Mayor's Dilemmas (Extended).** Every so often a decision card arrives with two or three options, each with a trade-off. "The workers want a raise." "A circus wants the park for a week." "A film crew wants to blow up a warehouse. Tastefully." There is no wrong answer, only different ones.
 
-**A trouble level** can be chosen per city: Calm, Normal or Mayhem. Sandbox mode has none. **(Q 53)**
+**A trouble level** can be chosen per city: Calm, Normal or Mayhem. Sandbox mode has none.
 
 The rules that keep all of this fair are in section 8.
 
@@ -263,13 +263,13 @@ The design direction, agreed with the owner:
 - Prestiging **unlocks a second city in a different theme**, with its own building set and look. Candidate themes: Steampunk, Medieval, Wild West, Cyberpunk. Each theme needs a large amount of new art, which is why this is an update of its own.
 - Cities strengthen each other with permanent bonuses. Further Prestige Levels unlock further themed cities.
 
-In 0.0.1: a Prestige panel with a teaser and the "COMING SOON" banner, and a progress bar toward Prestige Level 1. Progress made now counts when the update arrives. **(Q 56)** The save format and the content system are prepared for several cities and themes from the first version, so the update does not break saves.
+In 0.0.1: a Prestige panel with a teaser and the "COMING SOON" banner, and a progress bar toward Prestige Level 1. Progress made now counts when the update arrives. The save format and the content system are prepared for several cities and themes from the first version, so the update does not break saves.
 
 ### 6.20 Automation and idle income (Core)
 
 - Everything you do by hand early can be automated later, in this order: collecting, harvesting, repairing, dispatching crews, evolving homes, selling surplus, building from blueprints. Automation works **while you play**.
 - **Idle income is deliberately very low.** When you are away the city earns only a small share of what it earns while you play: **1% at the start, upgradeable to a maximum of 25%.**
-- **Idle income starts after 2 hours away.** As understood: a closed or hidden game earns nothing for the first 2 hours and the idle rate after that; a game left open but untouched keeps running normally for up to 2 hours and then drops to the idle rate until you return. **(Q 5a asks you to confirm this reading.)**
+- **Idle income starts after 2 hours away.** A closed or hidden game earns nothing for the first 2 hours and the idle rate after that; a game left open but untouched keeps running normally for up to 2 hours and then drops to the idle rate until you return.
 - Nothing bad happens while you are away: no breakdowns, no trouble, no disasters.
 - A "Welcome back" panel shows what was earned, with a comment from Dindelflute.
 - **Mayor's Momentum (Extended):** a meter that fills as you play hands-on and gives up to ×2 income. It fades over a few minutes when you stop.

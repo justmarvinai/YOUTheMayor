@@ -185,7 +185,7 @@ A **stress city generator** is built in milestone M2, before any content, to pro
 
 ### Idle income
 
-Time away is never replayed. On return the simulation computes one closed-form result: nothing for the first 2 hours of a closed or hidden game, then active income × idle rate (1% to 25%) × the remaining time, up to 7 days. A game left open but untouched keeps ticking normally for 2 hours and then switches to the same idle rate until the next input. The exact reading of the 2-hour rule is awaiting the owner's confirmation (Q 5a).
+Time away is never replayed. On return the simulation computes one closed-form result: nothing for the first 2 hours of a closed or hidden game, then active income × idle rate (1% to 25%) × the remaining time, up to 7 days. A game left open but untouched keeps ticking normally for 2 hours and then switches to the same idle rate until the next input.
 
 ### Cosmetic agents
 

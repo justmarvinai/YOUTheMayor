@@ -2,7 +2,10 @@
 
 ## Status
 
-**Answered on 2026-12-06.** You answered questions 2, 3, 4 and 5 and accepted the recommended default (★) for everything else. All documents are updated to match.
+**Everything is answered. There are no open questions.**
+
+- 2026-12-06: you answered questions 2, 3, 4 and 5 and accepted the recommended default (★) for everything else.
+- 2026-12-06: you accepted the defaults for all six follow-up questions (5a and 53 to 57) and gave permission to start coding milestone M1.
 
 Your answers changed the plan in three big ways:
 
@@ -10,17 +13,11 @@ Your answers changed the plan in three big ways:
 2. **An active game.** Idle income is 1% of active income, upgradeable to 25% at most, and starts after 2 hours away.
 3. **About 32 hours to the top, then Prestige later.** No hard end. Prestige (a second city in a new theme) comes after 0.0.1 and is "COMING SOON" until then.
 
-Working these in raised **six short follow-up questions**, in Part 1 below. Each has a recommended default that the plan already uses, so none of them blocks anything. Part 2 is the record of all 52 original questions with your answers.
-
-## How to answer
-
-Reply **"defaults"** to accept all six, or list only what you want changed, for example:
-
-> Defaults, except: 5a = B, 53 = B.
+New questions that come up during development are added at the top of this file, each with a recommended default, and you are told about them.
 
 ---
 
-# Part 1. Follow-up questions (open)
+# Part 1. Follow-up questions (answered)
 
 ### 5a. The 2-hour rule for idle income
 You wrote: "Idle income starts after 2 hours of being away/closed game." I can read that in two ways, and they differ in what the first 2 hours are worth.
@@ -36,13 +33,13 @@ You wrote: "Idle income starts after 2 hours of being away/closed game." I can r
 
 Two details I assumed, both ★: a browser tab in the background counts as "closed", and time away is counted for at most 7 days.
 
-Your answer:
+**Answer (2026-12-06):** recommended default ★ accepted.
 
 ### 53. A trouble level setting
 - ★ **A.** Yes, per city, changeable at any time: **Calm** (trouble half as often and milder), **Normal**, **Mayhem** (more trouble, bigger rewards). It lets cozy players and management fans both enjoy the same game.
 - **B.** No setting. One tuned level for everyone.
 
-Your answer:
+**Answer (2026-12-06):** recommended default ★ accepted.
 
 ### 54. How hard may trouble hit?
 The plan's limits: a building can be **Damaged** (out of service until repaired, and it repairs itself for free if you wait) but is never destroyed. You never lose citizens, a City Rank or anything you bought. A coin loss is never more than a few minutes of income. At most about a tenth of the city is out of service at once.
@@ -50,13 +47,13 @@ The plan's limits: a building can be **Damaged** (out of service until repaired,
 - **B.** Harder. Disasters can destroy buildings (rebuilt at a discount) and citizens can move away.
 - **C.** Softer. Nothing ever goes fully out of service; trouble only slows things down.
 
-Your answer:
+**Answer (2026-12-06):** recommended default ★ accepted.
 
 ### 55. Unhappy citizens
 - ★ **A.** Happiness works in both directions. Met needs raise production up to ×2. Unmet needs and trouble can lower it, to ×0.6 at the very worst. A city that is simply left alone sits at ×1.
 - **B.** Bonus only. Happiness can never lower production; trouble only affects the buildings it hits.
 
-Your answer:
+**Answer (2026-12-06):** recommended default ★ accepted.
 
 ### 56. Prestige in 0.0.1
 - ★ **A.** A Prestige button is visible from City rank with a "COMING SOON" ribbon. Its panel teases other-themed skylines and shows a progress bar toward Prestige Level 1. Progress counts when the update arrives.
@@ -65,13 +62,13 @@ Your answer:
 
 I assumed ★ that Prestige Level 1 is earned by reaching the last City Rank, Absolute Madness (about 32 hours). Tell me if you imagine a different condition.
 
-Your answer:
+**Answer (2026-12-06):** recommended default ★ accepted.
 
 ### 57. Themes for the second city
 - ★ **A.** The teaser hints at four themes (Steampunk, Medieval, Wild West, Cyberpunk) without promising an order. We choose the first one when the update is planned.
 - **B.** You already know which theme comes first (tell me).
 
-Your answer:
+**Answer (2026-12-06):** recommended default ★ accepted.
 
 ---
 

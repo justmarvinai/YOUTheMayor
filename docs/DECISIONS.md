@@ -2,7 +2,7 @@
 
 Short records of decisions that shape the project. A decision is changed by adding a new entry that supersedes it, not by rewriting the old one.
 
-On 2026-12-06 the owner answered questions 2, 3, 4 and 5 and accepted the recommended default for every other question. That accepted most entries below, replaced two (10 and 11) and added five (19 to 23).
+On 2026-12-06 the owner answered questions 2, 3, 4 and 5 and accepted the recommended default for every other question. That accepted most entries below, replaced two (10 and 11) and added five (19 to 23). Later the same day the owner accepted the defaults for the six follow-up questions (5a and 53 to 57), which settled the details of 19, 20 and 21.
 
 | # | Decision | Status |
 |---|---|---|
@@ -24,9 +24,9 @@ On 2026-12-06 the owner answered questions 2, 3, 4 and 5 and accepted the recomm
 | 16 | npm, Biome, Vitest, Playwright, GitHub Actions, Vercel static hosting | Accepted |
 | 17 | Platform layer for a later Electron and Steam port | Accepted |
 | 18 | Procedural audio | Accepted |
-| 19 | Fair trouble: negative effects and disasters, with guardrails | Accepted (owner, Q 3). Details pending Q 53 to Q 55 |
-| 20 | Prestige unlocks a themed second city, ships after 0.0.1, shown as "COMING SOON" | Accepted (owner, Q 2). Teaser detail pending Q 56 |
-| 21 | Idle income is 1% to 25% of active income and starts after 2 hours away | Accepted (owner, Q 5). Exact reading pending Q 5a |
+| 19 | Fair trouble: negative effects and disasters, with guardrails | Accepted (owner, Q 3 and follow-ups 53 to 55) |
+| 20 | Prestige unlocks a themed second city, ships after 0.0.1, shown as "COMING SOON" | Accepted (owner, Q 2 and follow-ups 56 and 57) |
+| 21 | Idle income is 1% to 25% of active income and starts after 2 hours away | Accepted (owner, Q 5 and follow-up 5a) |
 | 22 | About 30 to 35 hours to Prestige Level 1; no hard end | Accepted (owner, Q 4) |
 | 23 | Saves and content are structured for several cities and themes from the first version | Accepted (follows from 20) |
 
@@ -100,17 +100,17 @@ npm (Vercel's default), Biome (lint and format in one), Vitest (fast unit tests 
 **Guardrails** (the fair-trouble rules, `GDD.md` section 8): nothing built is ever destroyed; progress never goes backwards; everything resolves by itself in time; every setback has prevention, a response and a recovery; disasters are announced; harm is capped; there is always a silver lining; nothing happens while the player is away; layout is never punished.
 **Why.** The owner's words: there should be disasters and random positive and negative events and negative effects, otherwise there is not much management to handle, and they should never feel extremely depressing. The guardrails are how "never depressing" is made concrete and testable.
 **Cost.** A trouble system, a damaged look for every building (solved with one generic transform), more balance work. The economy must be tuned so that a careless player still progresses.
-**Still open.** Whether there is a trouble-level setting (Q 53), how hard trouble may hit (Q 54), and whether two-sided happiness is what the owner meant (Q 55).
+**Settled with the follow-ups.** A trouble level per city, Calm, Normal or Mayhem (53). The limits on harm as listed above (54). Happiness works in both directions, from ×0.6 to ×2 (55).
 
 ### 20. Prestige unlocks a themed second city, after 0.0.1
-**Decision.** Prestige never wipes. Reaching Prestige Level 1 unlocks a second city in a different theme (Steampunk, Medieval, Wild West and Cyberpunk are the candidates), and the first city stays. It is an update after 0.0.1. In 0.0.1 it appears as "COMING SOON" with a progress bar toward Prestige Level 1.
+**Decision.** Prestige never wipes. Reaching Prestige Level 1 unlocks a second city in a different theme (Steampunk, Medieval, Wild West and Cyberpunk are the candidates), and the first city stays. It is an update after 0.0.1. In 0.0.1 it appears as "COMING SOON" from City rank, with a teaser of four themes in no promised order and a progress bar toward Prestige Level 1, which is earned by reaching Absolute Madness (56, 57).
 **Why.** The owner's direction. A themed city needs a full new art set, which is too much for the first release.
 **Consequence now.** See 23.
 
 ### 21. Idle income is 1% to 25% and starts after 2 hours away
 **Decision.** Mayor Madness is an active game. While the player is away the city earns 1% of its active income, upgradeable to a hard maximum of 25%, and idle income only starts after 2 hours away.
 **Why.** The owner's direction.
-**Reading applied in the documents.** A closed or hidden game earns nothing for the first 2 hours, then the idle rate, for up to 7 days. A game left open but untouched earns normally for 2 hours, then the idle rate. Q 5a asks the owner to confirm.
+**Reading confirmed by the owner (5a).** A closed or hidden game earns nothing for the first 2 hours, then the idle rate, for up to 7 days. A game left open but untouched earns normally for 2 hours, then the idle rate.
 **Consequence.** Session goals must be strong, because the game does not pull players back with accumulated earnings. Trouble never happens while away.
 
 ### 22. About 30 to 35 hours to Prestige Level 1; no hard end
