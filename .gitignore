@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.vercel/
+coverage/
+playwright-report/
+test-results/
+shots/
+art-out/
+*.log
+.DS_Store
+.env
+.env.*

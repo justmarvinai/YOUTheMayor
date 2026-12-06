@@ -1,0 +1,254 @@
+# Mayor Madness: Roadmap to 0.0.1
+
+Version **0.0.1 is the first full release.** Everything before it is a development build, tagged `0.0.1-dev.N` where N is the milestone number. Electron and Steam start after 0.0.1.
+
+## Where we are
+
+| | |
+|---|---|
+| **Current milestone** | M0 Planning |
+| **Status** | Plan written. **Waiting for the user's answers in `USER_QUESTIONS.md` and for permission to start coding.** |
+| **Next action** | User reviews the plan. Then M1. |
+
+No game code is written until the user says so.
+
+## How to use this file
+
+- Work milestones in order. Each ends with something playable on a Vercel preview and a short entry in `CHANGELOG.md`.
+- Tick a box when the item is done **and** its acceptance check passes.
+- Sizes are relative effort: S, M, L, XL. They are not time estimates.
+- If a decision changes, record it in `docs/DECISIONS.md` and adjust the affected items here.
+
+## Overview
+
+| # | Milestone | Size | Result |
+|---|---|---|---|
+| M0 | Planning | M | This plan, approved |
+| M1 | Skeleton and art toolkit | M | Project builds and deploys; all prototype art ported and verified |
+| M2 | World and renderer | XL | An infinite landscape you can fly over at any zoom, with a 100,000-building stress city at 60 fps |
+| M3 | Building and saving | L | Place, move and remove buildings and roads on owned land; it persists |
+| M4 | First playable loop | L | Hamlet to Village: homes, farms, shops, coins, bubbles, costs, HUD, offline |
+| M5 | Life | L | Citizens, traffic, smoke, animation, sky; the city feels alive |
+| M6 | Management layer | L | Materials, power, needs, happiness, evolution, synergy, overlays |
+| M7 | Breakdowns and minigames | M | Ten minigames, Overclock, repair depots |
+| M8 | Progression | XL | Ranks, upgrades, Mayor levels, the Master Plan, first full balance pass |
+| M9 | Citizens' wants and flavour | L | Requests, council, policies, events, weather, achievements, album |
+| M10 | Content waves | XL | The full building and decoration lists, landmarks, biomes |
+| M11 | Onboarding and title | L | Dindelflute, the tutorial, the handbook, the title screen, settings |
+| M12 | Audio | M | Sound effects, music, ambience |
+| M13 | Scale tools and late game | L | Brushes, blueprints, drones, re-election, charter, Madness content, photo mode |
+| M14 | Polish and release | L | Balance, performance, accessibility, QA, **0.0.1** |
+
+Art is drawn throughout, in the milestone that first needs it (see the "Art" line in each milestone). M10 is the big content push, not the first time new art appears.
+
+---
+
+## M0. Planning
+
+- [x] Read the art bible and the reference code; render the reference sprites
+- [x] Game design document, content bible, economy, skill tree, tutorial, interface, architecture, art pipeline, decision log
+- [x] `CLAUDE.md`, `AGENTS.md`, `ROADMAP.md`, `CHANGELOG.md`, `README.md`
+- [x] `USER_QUESTIONS.md` with recommended defaults
+- [ ] User answers the questions (or accepts the defaults)
+- [ ] Documents updated with the answers; decisions marked Accepted
+- [ ] **User gives permission to start coding**
+
+## M1. Skeleton and art toolkit
+
+Goal: a project that builds, tests and deploys, with the prototype's art running in it unchanged.
+
+- [ ] Vite, TypeScript strict, Biome, Vitest, Playwright; npm scripts for dev, build, test, lint, typecheck
+- [ ] GitHub Actions workflow: typecheck, lint, test, build
+- [ ] Vercel configuration; first preview deployment
+- [ ] Port `Pix`, palette, random and colour helpers to `src/core` and `src/art`
+- [ ] Port every building helper and every prototype sprite; sprite registry with stable ids
+- [ ] `tools/sheet.html`, `tools/shot.js`, `tools/export-png.js` working against the TypeScript art
+- [ ] Snapshot test: ported sprites are pixel-identical to `docs/art/art-reference.js`
+- [ ] Sprite hash test for future changes
+- [ ] A bare page that shows the in-game sprite sheet
+- [ ] Self-hosted Jersey 10; UI frames, buttons and bars generated and shown on a test page
+
+Acceptance: `npm run build` and `npm test` pass in CI; the preview URL shows the sprite sheet, identical to `docs/art/reference-sheet.png`.
+
+## M2. World and renderer
+
+Goal: prove the hardest technical promise first.
+
+- [ ] WebGL2 context, shader and buffer utilities, atlas packer (colour, night, shadow)
+- [ ] Camera: integer zoom levels, snapped origin, pan, zoom toward the cursor, keyboard and mouse
+- [ ] Infinite seeded terrain: height field, water classes, sand, grass tones, forests, rivers and lakes
+- [ ] Ground chunk painter in a worker, texture cache with a memory limit
+- [ ] Nature objects from the terrain (trees, bushes, rocks) with jitter and variants
+- [ ] Instanced sprite batches per region with depth-buffer sorting
+- [ ] Shadow pass composited once; water sparkle; cloud shadows; gulls
+- [ ] Day and night grade; night light layer; stepped glows; street lamps
+- [ ] Shader-driven frame animation and placement pop-in
+- [ ] Stress city generator and a performance scene with an automated frame-time check
+- [ ] Far zoom: half-size sprite generation in two candidate styles, region impostors, traffic dots
+- [ ] Debug overlay: frame time, draw calls, instances, chunks
+- [ ] **Decision gate:** show the user far-zoom renders in both styles and close zoom by day and night; lock Q 15
+
+Acceptance: 100,000 synthetic buildings; 60 fps at 2× zoom and at 1/8 zoom on the reference machine; pixel-perfect at every integer zoom (screenshots compared with the reference look).
+
+## M3. Building and saving
+
+- [ ] World data: chunks, tile arrays, entity table, land plots
+- [ ] Placement rules, ghost with validity, pixel-accurate picking, selection brackets
+- [ ] Roads and paths with auto-tiling, drag to paint, lamp posts
+- [ ] Bulldoze, move, undo
+- [ ] Land ownership: starting area, plot purchase, land overlay
+- [ ] Save and load: format v1, IndexedDB, compression in a worker, autosave, three slots, export and import, rolling backups
+- [ ] Migration framework with its first test
+- [ ] Temporary build bar
+
+Acceptance: build a small town, reload the page, everything is where it was; export, wipe and import restores it.
+
+## M4. First playable loop
+
+- [ ] Simulation core: fixed tick, scheduler, seeded random streams, modifier system
+- [ ] Coins as `Decimal`; number formatting; cost curves; refunds
+- [ ] Homes and population; rent
+- [ ] Farm fields with growth stages and harvest; Food
+- [ ] Shops with the customer bonus
+- [ ] Bonus bubbles with a per-screen cap; coins flying to the counter; floating numbers
+- [ ] HUD v1: coins, income, population, rank bar; build bar v1 with mini icons, prices, counts
+- [ ] Selection card with the multiplier breakdown
+- [ ] First type upgrades and count milestones
+- [ ] City Rank 1 → 2 with a celebration
+- [ ] Offline progress and the summary panel
+- [ ] Temporary title screen (Continue, New City)
+- Art: Lemonade Stand, Bakery, General Store, Well, Dirt Track, first 30 decorations
+
+Acceptance: a new player reaches Village in about 10 minutes without instructions, and wants to keep going.
+
+## M5. Life
+
+- [ ] Road graph for agents
+- [ ] Citizens: spawn by local population, walk pavements, enter and leave buildings, budgets
+- [ ] Vehicles: lanes, junction turns, spacing, headlights at night
+- [ ] Particles: chimney smoke, dust, sparks, coins, confetti
+- [ ] Animated buildings wired up (fountain, turbine, flag, crops)
+- [ ] Clicking a citizen shows a name and a thought
+- [ ] Blimp crossing (not clickable yet), boats on water
+- [ ] Performance settings: automatic scaling of agents and particles
+- Art: citizen extras (hats, children, workers), bus, van, truck, boats, blimp
+
+Acceptance: leave the game alone for two minutes and it is pleasant to watch at zoom 1, 3 and 1/4.
+
+## M6. Management layer
+
+- [ ] Materials, recipes, stockpile, storage, auto-sale of surplus
+- [ ] Production chain to Planks and Goods; City Ledger panel
+- [ ] Power supply and demand
+- [ ] Aura grids; coverage needs; supply needs; Beauty
+- [ ] Home happiness; city happiness multiplier; evolution of homes
+- [ ] Synergy system with caps; ghost preview of the placement's yield
+- [ ] Overlays: needs, synergy, beauty, power, productivity
+- [ ] Ranks 2 → 4
+- Art: Lumber Camp, Quarry, Sawmill, Fishing Hut, Windmill, Brickworks, Park, Playground, School, Clinic, Bus Stop, Water Tower, Hamster Wheel Station, Water Wheel, Solar Farm, Warehouse, Trading Post
+
+Acceptance: every amber line in the Ledger tells the player what to build; placing a school visibly changes the homes around it.
+
+## M7. Breakdowns and minigames
+
+- [ ] Breakdown scheduler with caps and auto-resolve; broken looks and dark smoke
+- [ ] Minigame window framework (pixel canvas, input, result)
+- [ ] Ten minigames
+- [ ] Overclock effect and visuals; rewards
+- [ ] Repair Depot; golden breakdowns
+- Art: minigame scenes, broken variants for the main families, Repair Depot
+
+Acceptance: each minigame is understood without text and finished in under 8 seconds by a first-time player.
+
+## M8. Progression
+
+- [ ] All twelve ranks with requirements, rewards and celebrations; Town Hall looks
+- [ ] Upgrades shop with generated tiers and unique upgrades
+- [ ] Mayor XP, levels, points
+- [ ] Master Plan: data, layout function, canvas interface, search, respec
+- [ ] First 200 nodes; all keystone rules implemented
+- [ ] Basic line and area brushes (needed to playtest the later ranks; the full tool set comes in M13)
+- [ ] Balance simulator; first full pass against the pacing table
+- [ ] Statistics screen
+- Art: skill-node icons, rank banners, City Hall and Capitol looks
+
+Acceptance: the simulator's time-to-rank is within 25% of the targets up to Metropolis; a hand-played first two hours feel right.
+
+## M9. Citizens' wants and flavour
+
+- [ ] Dialogue box and portrait system
+- [ ] Requests: templates, generator, board, tracker, rewards, Approval
+- [ ] City Council: hiring, levels, automations
+- [ ] Policies and slots
+- [ ] Events: clickable blimp, festival, market day, visitors, meteor shower
+- [ ] Weather with visuals and small bonuses
+- [ ] Achievements and the City Album
+- Art: council portraits, request characters, festival props, weather effects, achievement icons
+
+Acceptance: fifteen minutes of play always includes at least one request, one event and one reason to open the council.
+
+## M10. Content waves
+
+Each wave: draw the family, review sheet for the user, definitions, strings, balance.
+
+- [ ] Wave A: remaining shops
+- [ ] Wave B: remaining industry and the chain to Steel, Glass and Tech
+- [ ] Wave C: remaining civic and transit
+- [ ] Wave D: remaining power
+- [ ] Wave E: home tiers 5 and 6 and the special homes
+- [ ] Wave F: decorations to 250+
+- [ ] Wave G: landmarks with staged construction and their animations
+- [ ] Wave H: road and path types, bridges, boardwalk
+- [ ] Wave I: desert and snow biomes with their sets
+- [ ] Remaining skill nodes (to about 350), upgrades (to about 400), requests, achievements
+
+Acceptance: `docs/CONTENT.md` is fully ticked; every sprite has passed the art checklist and has a review sheet.
+
+## M11. Onboarding and title
+
+- [ ] Dindelflute portrait with expressions and world sprite
+- [ ] Tutorial step engine, spotlight and arrow
+- [ ] The opening sequence and every unlock lesson; To-Do list; hints
+- [ ] Mayor's Handbook
+- [ ] Title screen: showcase city, camera path, logo, menu, Dindelflute, loading bar
+- [ ] Settings screen complete; save slots screen; credits
+- [ ] Final text pass for voice and humour
+
+Acceptance: someone who has never seen the game reaches Town using only what the game tells them.
+
+## M12. Audio
+
+- [ ] Sound engine and effect synthesiser; about 60 effects
+- [ ] Music: main theme and day and night variations
+- [ ] Ambience that follows zoom and time of day
+- [ ] Volume settings; mute in background
+
+## M13. Scale tools and late game
+
+- [ ] Brushes completed: area evolve and upgrade, cost preview
+- [ ] Blueprints: capture, library, stamp, cost preview
+- [ ] Construction Drones
+- [ ] Re-election, terms, Golden Keys, City Charter
+- [ ] Madness ring of the Master Plan; Stardust; Madness Levels
+- [ ] Photo mode with whole-city export
+- [ ] Terraforming tool (if Q 16 says yes)
+- [ ] Sandbox mode (if Q 11 says yes)
+
+Acceptance: a 20,000-building city can be extended by 1,000 buildings in under a minute of input.
+
+## M14. Polish and release
+
+- [ ] Second and third balance passes with all three player profiles
+- [ ] Performance pass on the reference machine and a weak one; memory check with a huge city
+- [ ] Accessibility pass
+- [ ] Save migration tests from every dev build still in use
+- [ ] Browser check: Chrome, Edge, Firefox, Safari
+- [ ] Error handling: a crash never loses a save
+- [ ] Bug bash from a full playthrough
+- [ ] Release notes; `CHANGELOG.md`; tag `v0.0.1`; production deployment
+
+---
+
+## After 0.0.1
+
+In rough order: Electron and Steam (achievements, cloud saves, Steam Deck), seasons, more biomes and landmarks, several cities in a region, more languages, key rebinding and controller support, mod support.
