@@ -4,6 +4,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { TS } from '../../src/core/units';
 import { buildingIndex } from '../../src/data/buildings';
 import { t } from '../../src/data/strings';
+import { foundCity } from '../../src/sim/city';
 import { buildStressCity } from '../../src/sim/world/stress';
 import { mainland } from '../../src/sim/world/terrain';
 import { World } from '../../src/sim/world/world';
@@ -15,10 +16,11 @@ const SEED = 4242;
 // Without a graphics card everything here is drawn by a software renderer, and shared test machines are slow.
 test.describe.configure({ timeout: 120_000 });
 
-/** The same world as the page builds, made here. */
+/** The same world as the page builds, made here: a new city, or a test city with the stress city in it. */
 function sameWorld(stress = 0): World {
+  if (!stress) return foundCity({ seed: SEED }).world;
   const world = new World(mainland(SEED));
-  if (stress) buildStressCity(world, stress);
+  buildStressCity(world, stress);
   return world;
 }
 
@@ -213,50 +215,92 @@ test('a new building pops in from 55% of its height and settles on its exact pix
   expect(difference(done, want, view.width).first).toEqual([]);
 });
 
-test('the controls work: tools place and remove, the wheel zooms at the pointer, dragging moves the map', async ({
+test('the build bar builds, lays roads, bulldozes, undoes and buys land; wheel and drag move the view', async ({
   page,
 }) => {
-  const { errors } = await openWorld(page, 'day=0.3&t=0&x=4&y=4');
+  const { errors } = await openWorld(page, 'day=0.3&t=0&x=12&y=4');
   const handle = <T>(fn: (mm: WorldHandle) => T): Promise<T> =>
     page.evaluate(`(${fn.toString()})(window.mm)`) as Promise<T>;
-  const tool = (name: 'none' | 'road' | 'house' | 'erase'): Promise<void> =>
-    page.getByRole('button', { name: t(`world.tool.${name}`), exact: true }).click();
-  // Screen position of a tile's middle at zoom 2 with the camera on tile (4, 4).
-  const at = (tx: number, ty: number): [number, number] => [640 + (tx + 0.5 - 4) * 32, 450 + (ty + 0.5 - 4) * 32];
+  const bar = (name: string): Promise<void> =>
+    page.locator('.buildbar').getByRole('button', { name, exact: true }).click();
+  const status = page.locator('.status');
+  // Screen position of a tile's middle at zoom 2 with the camera on tile (12, 4).
+  const at = (tx: number, ty: number): [number, number] => [640 + (tx + 0.5 - 12) * 32, 450 + (ty + 0.5 - 4) * 32];
   await page.evaluate(() => {
     const mm = (window as unknown as { mm: WorldHandle }).mm;
-    for (let ty = -6; ty < 14; ty++) for (let tx = -10; tx < 18; tx++) mm.world.setNature(tx, ty, 0);
+    for (let ty = -6; ty < 14; ty++) for (let tx = -8; tx < 34; tx++) mm.world.setNature(tx, ty, 0);
   });
+  // A new city: the Town Hall on 3 by 3 plots of land. The development panel folds away, off the map.
+  expect(await handle((mm) => [mm.world.entities.count, mm.city.land.count, mm.city.test])).toEqual([1, 9, false]);
+  await page.locator('.hud-toggle').click();
+  await expect(page.locator('.hud-controls')).toBeHidden();
 
   // A cottage with a click.
-  await tool('house');
+  await bar(t('building.home.cottage'));
   await page.mouse.click(...at(2, 2));
-  expect(await handle((mm) => [mm.world.entities.count, mm.world.occupant(2, 2)])).toEqual([1, 0]);
-  // A second click on the same plot changes nothing: the plot is taken.
+  expect(await handle((mm) => [mm.world.entities.count, mm.world.occupant(2, 2), mm.world.occupant(3, 3)])).toEqual([
+    2, 1, 1,
+  ]);
+  // A second click on the same place builds nothing, and the status line says why.
   await page.mouse.click(...at(2, 2));
-  expect(await handle((mm) => mm.world.entities.count)).toBe(1);
+  expect(await handle((mm) => mm.world.entities.count)).toBe(2);
+  await expect(status).toContainText(t('problem.blocked'));
 
   // A street with a drag.
-  await tool('road');
+  await bar(t('cover.road.asphalt'));
   await page.mouse.move(...at(0, 5));
   await page.mouse.down();
   await page.mouse.move(...at(3, 5), { steps: 6 });
   await page.mouse.move(...at(6, 5), { steps: 6 });
   await page.mouse.up();
-  expect(await handle((mm) => [0, 1, 2, 3, 4, 5, 6, 7].map((tx) => mm.world.cover(tx, 5)))).toEqual([
-    1, 1, 1, 1, 1, 1, 1, 0,
-  ]);
+  const street = (): Promise<number[]> => handle((mm) => [0, 1, 2, 3, 4, 5, 6, 7].map((tx) => mm.world.cover(tx, 5)));
+  expect(await street()).toEqual([1, 1, 1, 1, 1, 1, 1, 0]);
 
-  // The bulldozer takes both away again.
-  await tool('erase');
+  // The bulldozer: a click takes the cottage, a box takes part of the street.
+  await bar(t('tool.bulldoze'));
   await page.mouse.click(...at(2, 2));
-  await page.mouse.click(...at(3, 5));
-  expect(await handle((mm) => [mm.world.entities.count, mm.world.cover(3, 5), mm.world.cover(2, 5)])).toEqual([
-    0, 0, 1,
-  ]);
+  expect(await handle((mm) => [mm.world.entities.count, mm.world.occupant(2, 2)])).toEqual([1, -1]);
+  await page.mouse.move(...at(2, 4));
+  await page.mouse.down();
+  await page.mouse.move(...at(4, 6), { steps: 6 });
+  await page.mouse.up();
+  expect(await street()).toEqual([1, 1, 0, 0, 0, 1, 1, 0]);
 
-  // Looking around: the wheel zooms towards the pointer, dragging moves the map with it.
-  await tool('none');
+  // Undo, with the keyboard and with the button: the street comes back, then the cottage.
+  await page.keyboard.press('Control+z');
+  expect(await street()).toEqual([1, 1, 1, 1, 1, 1, 1, 0]);
+  await bar(t('tool.undo'));
+  expect(await handle((mm) => [mm.world.entities.count, mm.world.occupant(2, 2)])).toEqual([2, 1]);
+
+  // Beyond the starting land nothing can be built until the plot is bought with the Land tool.
+  await bar(t('building.home.cottage'));
+  await page.mouse.click(...at(26, 2));
+  await expect(status).toContainText(t('problem.land'));
+  expect(await handle((mm) => mm.world.occupant(26, 2))).toBe(-1);
+  await bar(t('tool.land'));
+  await page.mouse.click(...at(26, 2));
+  await expect(status).toContainText(t('done.bought'));
+  expect(await handle((mm) => [mm.city.land.count, mm.city.land.owns(24, -8), mm.city.land.owns(39, 7)])).toEqual([
+    10,
+    true,
+    true,
+  ]);
+  await bar(t('building.home.cottage'));
+  await page.mouse.click(...at(26, 2));
+  expect(await handle((mm) => mm.world.occupant(26, 2))).toBeGreaterThan(0);
+
+  // The Town Hall can be selected and moved, but its Demolish button is off.
+  await page.keyboard.press('Escape');
+  expect(await handle((mm) => mm.tools.tool.kind)).toBe('select');
+  await page.mouse.click(...at(0, -1));
+  expect(await handle((mm) => mm.tools.selected)).toBe(0);
+  await expect(status.getByRole('button', { name: t('select.demolish'), exact: true })).toBeDisabled();
+  await page.keyboard.press('Escape');
+
+  // Looking around: the wheel zooms towards the pointer, dragging moves the map with it. F3 opens the
+  // development panel again, which shows the zoom.
+  await page.keyboard.press('F3');
+  await expect(page.locator('.hud-controls')).toBeVisible();
   const tileUnder = (x: number, y: number): Promise<number[]> =>
     page.evaluate(
       ([sx, sy]) => {
@@ -269,7 +313,7 @@ test('the controls work: tools place and remove, the wheel zooms at the pointer,
       },
       [x, y],
     );
-  const [px, py] = at(9, 1);
+  const [px, py] = at(17, 1);
   const before = await tileUnder(px, py);
   await page.mouse.move(px, py);
   // One notch is one step, however large the notch: 2x, 3x, then back through 2x to 1x.
@@ -283,20 +327,82 @@ test('the controls work: tools place and remove, the wheel zooms at the pointer,
     expect(await tileUnder(px, py)).toEqual(before);
   }
 
+  // A drag on the map moves it by the whole distance, the first few pixels included.
   const camera = await handle((mm) => [mm.camera.x, mm.camera.y]);
-  await page.mouse.move(500, 400);
+  await page.mouse.move(760, 420);
   await page.mouse.down();
-  await page.mouse.move(560, 370, { steps: 4 });
+  await page.mouse.move(820, 390, { steps: 4 });
   await page.mouse.up();
   expect(await handle((mm) => [mm.camera.x, mm.camera.y])).toEqual([
     (camera[0] as number) - 60,
     (camera[1] as number) + 30,
   ]);
+  expect(await handle((mm) => mm.tools.selected)).toBe(-1);
 
   // The keyboard zooms about the middle of the screen.
   await page.keyboard.press('+');
   await expect(page.locator('.hud-controls')).toContainText(t('world.zoom', { zoom: '2x' }));
   expect(errors).toEqual([]);
+});
+
+test('touch: a tap builds, two taps lay a road, one finger pans and two fingers zoom one whole step', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({ hasTouch: true, viewport: { width: 1280, height: 900 } });
+  const page = await context.newPage();
+  const { errors } = await openWorld(page, 'day=0.3&t=0&x=4&y=4');
+  const handle = <T>(fn: (mm: WorldHandle) => T): Promise<T> =>
+    page.evaluate(`(${fn.toString()})(window.mm)`) as Promise<T>;
+  const bar = (name: string): Promise<void> =>
+    page.locator('.buildbar').getByRole('button', { name, exact: true }).tap();
+  const at = (tx: number, ty: number): [number, number] => [640 + (tx + 0.5 - 4) * 32, 450 + (ty + 0.5 - 4) * 32];
+  await page.evaluate(() => {
+    const mm = (window as unknown as { mm: WorldHandle }).mm;
+    for (let ty = -6; ty < 14; ty++) for (let tx = -10; tx < 18; tx++) mm.world.setNature(tx, ty, 0);
+  });
+  const cdp = await context.newCDPSession(page);
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: [number, number][]): Promise<unknown> =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+    });
+
+  await bar(t('building.home.cottage'));
+  await page.touchscreen.tap(...at(6, 2));
+  expect(await handle((mm) => [mm.world.entities.count, mm.world.occupant(6, 2)])).toEqual([2, 1]);
+
+  await bar(t('cover.road.asphalt'));
+  await page.touchscreen.tap(...at(2, 6));
+  await expect(page.locator('.status')).toContainText(t('hint.cover.end'));
+  await page.touchscreen.tap(...at(8, 6));
+  expect(await handle((mm) => [1, 2, 3, 8, 9].map((tx) => mm.world.cover(tx, 6)))).toEqual([0, 1, 1, 1, 0]);
+
+  // One finger dragging pans, and builds nothing.
+  const camera = await handle((mm) => [mm.camera.x, mm.camera.y, mm.camera.zoom]);
+  await touch('touchStart', [[600, 300]]);
+  await touch('touchMove', [[620, 310]]);
+  await touch('touchMove', [[640, 320]]);
+  await touch('touchEnd', []);
+  expect(await handle((mm) => [mm.camera.x, mm.camera.y, mm.world.cover(4, 6)])).toEqual([
+    (camera[0] as number) - 40 / (camera[2] as number),
+    (camera[1] as number) - 20 / (camera[2] as number),
+    1,
+  ]);
+
+  // Two fingers spreading: one step in, from 2x to 3x, and nothing is built.
+  await touch('touchStart', [
+    [600, 450],
+    [680, 450],
+  ]);
+  await touch('touchMove', [
+    [560, 450],
+    [720, 450],
+  ]);
+  await touch('touchEnd', []);
+  expect(await handle((mm) => [mm.camera.zoom, mm.world.entities.count])).toEqual([3, 2]);
+  await expect(page.locator('.hud-controls')).toContainText(t('world.zoom', { zoom: '3x' }));
+  expect(errors).toEqual([]);
+  await context.close();
 });
 
 test('on a 1920 x 947 screen, at 100% and at 150% scaling, the wheel visits every zoom step', async ({ browser }) => {

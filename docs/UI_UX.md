@@ -71,6 +71,8 @@ Status: **accepted direction** (owner's answers of 2026-12-06 applied). All inte
 | Rotate variant or flip | | R |
 | Bulldoze, Move, Blueprint | | B, V, C |
 | Undo | | Ctrl+Z |
+| Demolish the selected building | | Delete |
+| Debug panel (development builds) | | F3 |
 | Open panels | | U upgrades, P plan, Q requests, L ledger, X City Watch |
 | Jump to the next trouble | | Space |
 | Repair all | | Shift+R |

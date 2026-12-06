@@ -42,13 +42,13 @@ export function canvasPixels(page: Page, selector: string): Promise<{ w: number;
 export interface WorldHandle {
   world: {
     now: number;
-    entities: { count: number };
     chunkCount: number;
     place(def: number, tx: number, ty: number, variant?: number, born?: number): number;
     setNature(tx: number, ty: number, nature: number): void;
     setCover(tx: number, ty: number, cover: number): boolean;
     cover(tx: number, ty: number): number;
     occupant(tx: number, ty: number): number;
+    entities: { count: number; def: ArrayLike<number> };
   };
   renderer: {
     gl: WebGL2RenderingContext;
@@ -57,7 +57,9 @@ export interface WorldHandle {
     readScene(): { width: number; height: number; pixels: Uint8Array };
   };
   camera: { x: number; y: number; zoom: number };
-  state: { day: number; time: number; clock: boolean; tool: string };
+  state: { day: number; time: number; clock: boolean; animate: boolean };
+  city: { name: string; test: boolean; land: { count: number; owns(tx: number, ty: number): boolean } };
+  tools: { tool: { kind: string }; selected: number; history: { size: number } };
   settled(): Promise<void>;
   timings(): { frame: number[]; cpu: number[] };
   stress(count: number): Promise<number>;

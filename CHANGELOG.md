@@ -50,6 +50,20 @@ After M2 (2026-12-06):
 - **Scaled displays.** On a display set to 125% or 150%, the game now opens at the zoom closest to the art bible's two pixels per art pixel, and a browser that misreports the size of the canvas can no longer stretch the picture.
 - The owner gave permission to start milestone M3 (building and saving). `AGENTS.md` now says "IN DEVELOPMENT, milestone M3".
 
+Milestone M3, "Building and saving" (in progress):
+
+- **A city of your own.** A new city starts with its Town Hall and 3 by 3 plots of land around it (48 by 48 tiles), and gets a generated name such as "Fernfield". The Town Hall can be moved but never demolished.
+- **A temporary build bar** at the bottom of the screen: roads, every building and the tools. The real build bar, with icons, prices and counts, comes with coins in M4.
+- **Every click is shown before it happens.** A see-through ghost of the building, green tiles where it fits and red where it does not. A status line above the bar says what the tool does, and why a click did nothing.
+- **Roads, and a new gravel path.** Click for one tile or drag a line with one bend. They join up by themselves, and roads bring their street lamps. The gravel path is new art; question 60 asks the owner whether it stays as it is.
+- **Bulldoze, move, undo.** The bulldozer clears the top thing on a tile, or everything in a box you drag (trees only where nothing is built). Move picks a building up and puts it down somewhere else. Ctrl+Z or the Undo button takes back the last 100 actions.
+- **Land.** You build on your own land. The Land tool shows the plots for sale in gold; until coins exist, buying one is free. While you build, land you do not own is dimmed and the edge of yours is drawn.
+- **Selecting** a building puts pulsing brackets round it and offers Next look, Move and Demolish. Picking is exact to the pixel, so a tall tower is selected where you see it.
+- **Keyboard:** B bulldoze, V move, R next look, Esc cancel, Delete demolish, Ctrl+Z undo, F3 the debug panel.
+- **Touch**, at a basic level: tap to build, tap twice for a road, one finger pans, two fingers zoom one whole step at a time.
+- The debug panel folds away behind a small "Debug" button. "Build 100,000" now opens a test city of its own, so the stress test never ends up in a real city.
+- A day now lasts 12 minutes, as the game design says (it was 4 minutes for testing in M2).
+
 ### Changed
 
 The plan was updated on 2026-12-06 with the owner's answers to questions 2, 3, 4 and 5. Every other question keeps its recommended default.

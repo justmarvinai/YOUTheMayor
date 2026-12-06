@@ -1,40 +1,41 @@
-// The world view of milestone M2: the renderer on a full-window canvas, camera controls, a debug overlay and a
-// few development tools (time of day, placing things, the stress city). The game's interface replaces the tools
-// later; the camera handling and the overlay stay.
+// The game page: a city on a full-window canvas, the temporary build bar and status line of milestone M3, the
+// city's name, and the development panel (debug lines, zoom, time of day, the stress city). One city is shown at
+// a time. A renderer belongs to one world, so another city gets a canvas and a renderer of its own.
 import type { Art } from '../art/registry';
+import { randomSeed } from '../core/ids';
 import { TS } from '../core/units';
-import { BUILDINGS, type BuildingDef, buildingIndex } from '../data/buildings';
-import { COVER_NONE, coverCode } from '../data/covers';
+import { START } from '../data/start';
 import { type StringKey, t } from '../data/strings';
-import { type Camera, pan, screenToWorld, ZOOMS, zoomAt, zoomIndex } from '../render/camera';
+import { type Camera, pan, screenToWorld, viewOf, ZOOMS, zoomAt, zoomIndex } from '../render/camera';
 import { Renderer } from '../render/renderer';
+import { City, foundCity } from '../sim/city';
 import { stressCity } from '../sim/world/stress';
-import { mainland } from '../sim/world/terrain';
-import { World } from '../sim/world/world';
+import type { World } from '../sim/world/world';
+import { BuildBar } from './buildbar';
 import { el } from './dom';
+import { attachPointer } from './pointer';
+import { Tools } from './tools';
 import { WheelZoom } from './wheel';
 
-/** Seconds of real time for one day while the clock runs. */
-const DAY_SECONDS = 240;
+/** Seconds of real time for one day while the clock runs (docs/GDD.md: a day lasts 12 real minutes). */
+const DAY_SECONDS = 720;
 const STRESS_COUNT = 100_000;
-const TOOLS = ['none', 'road', 'house', 'tower', 'turbine', 'erase'] as const;
-type Tool = (typeof TOOLS)[number];
-const TOOL_BUILDING: Partial<Record<Tool, string>> = {
-  house: 'home.cottage',
-  tower: 'home.glass-tower',
-  turbine: 'power.wind-turbine',
-};
+/** The seed of the city that tests and screenshots get when they name none. */
+const TEST_SEED = 4242;
 
 /** What tests and tools may reach when the page is opened with ?test=1. */
 export interface TestHandle {
-  world: World;
-  renderer: Renderer;
-  camera: Camera;
-  state: { day: number; time: number; clock: boolean; tool: Tool };
+  readonly city: City;
+  readonly world: World;
+  readonly renderer: Renderer;
+  readonly camera: Camera;
+  readonly state: { day: number; time: number; clock: boolean; animate: boolean };
+  readonly tools: Tools;
   /** Resolves when nothing is being loaded, built or painted any more. */
   settled(): Promise<void>;
   /** Frame times of the last frames in milliseconds: time between frames, and main-thread time in the renderer. */
   timings(): { frame: number[]; cpu: number[] };
+  /** Build the stress city, in a test city of its own unless the city shown is one already. */
   stress(count: number): Promise<number>;
 }
 
@@ -43,55 +44,51 @@ const num = (q: URLSearchParams, key: string): number | undefined => {
   return v === null || v === '' || Number.isNaN(Number(v)) ? undefined : Number(v);
 };
 
-function button(label: string, onclick: () => void, cls = ''): HTMLButtonElement {
-  return el('button', { class: `btn ${cls}`, type: 'button', onclick }, el('span', {}, label));
+function button(label: string, onclick: () => void, cls = '', title?: string): HTMLButtonElement {
+  return el('button', { class: `btn ${cls}`, type: 'button', title, onclick }, el('span', {}, label));
 }
 
 /**
  * Query parameters, all optional, for screenshots and tests:
  *   seed, x, y (tiles), zoom, day (0..1, stops the clock), t (seconds, stops animation), sky=0,
- *   stress (number of buildings), hud=0, test=1
+ *   stress (number of buildings, in a test city where all land is open), hud=0, test=1
+ * Without `stress`, the page founds a city as a player gets it: with ?test=1 or a seed always the same one.
  */
 export function mountWorldPage(root: HTMLElement, art: Art): void {
   const q = new URLSearchParams(location.search);
-  const world = new World(mainland(num(q, 'seed') ?? 4242));
-  const canvas = el('canvas', { class: 'world-canvas' });
-  const page = el('div', { class: 'world' }, canvas);
+  const testing = q.get('test') === '1';
+  const stage = el('div', { class: 'world-stage' });
+  const page = el('div', { class: 'world' }, stage);
   root.replaceChildren(page);
 
-  let renderer: Renderer;
-  try {
-    renderer = new Renderer(canvas, world, art, { sky: q.get('sky') !== '0' });
-  } catch {
-    page.append(el('div', { class: 'panel world-message' }, t('world.no-webgl')));
-    document.documentElement.dataset.ready = '1';
-    return;
-  }
-
   const camera: Camera = {
-    x: (num(q, 'x') ?? 6.5) * TS,
-    y: (num(q, 'y') ?? 3) * TS,
+    x: (num(q, 'x') ?? START.camera.x) * TS,
+    y: (num(q, 'y') ?? START.camera.y) * TS,
     // Two CSS pixels per art pixel, as the art bible shows it, rounded to the nearest whole zoom of the screen.
     zoom: ZOOMS[zoomIndex(num(q, 'zoom') ?? 2 * Math.max(1, window.devicePixelRatio || 1))] as number,
   };
   const state = {
-    day: num(q, 'day') ?? 0.3,
+    day: num(q, 'day') ?? START.day,
     time: num(q, 't') ?? 0,
     clock: num(q, 'day') === undefined,
     animate: num(q, 't') === undefined,
-    tool: 'none' as Tool,
   };
 
-  // ── canvas size: exactly one canvas pixel per screen pixel ──
-  const resize = (w: number, h: number): void => {
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
+  // ── the city on screen, its canvas and its renderer ──
+  let city: City | undefined;
+  let renderer: Renderer | undefined;
+  let canvas: HTMLCanvasElement | undefined;
+
+  const sizeTo = (c: HTMLCanvasElement, w: number, h: number): void => {
+    if (c.width !== w || c.height !== h) {
+      c.width = w;
+      c.height = h;
     }
   };
-  new ResizeObserver((entries) => {
+  // Exactly one canvas pixel per screen pixel.
+  const observer = new ResizeObserver((entries) => {
     const entry = entries[0];
-    if (!entry) return;
+    if (!entry || !canvas) return;
     const w = Math.round(entry.contentRect.width * devicePixelRatio);
     const h = Math.round(entry.contentRect.height * devicePixelRatio);
     // The device-pixel box is exact to the pixel where a browser has it. Some report the CSS size there instead
@@ -99,74 +96,72 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
     // ignored.
     const box = entry.devicePixelContentBoxSize?.[0];
     if (box && Math.abs(box.inlineSize - w) <= 1 && Math.abs(box.blockSize - h) <= 1)
-      resize(box.inlineSize, box.blockSize);
-    else resize(w, h);
-  }).observe(canvas);
-  resize(Math.round(canvas.clientWidth * devicePixelRatio), Math.round(canvas.clientHeight * devicePixelRatio));
+      sizeTo(canvas, box.inlineSize, box.blockSize);
+    else sizeTo(canvas, w, h);
+  });
   /** Screen pixels per CSS pixel, as the canvas actually has them. */
-  const ratio = (): number => canvas.width / Math.max(1, canvas.clientWidth);
+  const ratio = (): number => (canvas ? canvas.width / Math.max(1, canvas.clientWidth) : devicePixelRatio);
 
-  // ── tools ──
-  const tileAt = (e: PointerEvent, def?: BuildingDef): [number, number] => {
-    const r = canvas.getBoundingClientRect();
-    const [wx, wy] = screenToWorld(
-      camera,
-      canvas.width,
-      canvas.height,
-      (e.clientX - r.left) * ratio(),
-      (e.clientY - r.top) * ratio(),
-    );
-    // A building is placed with the pointer in its middle, like the prototype's ghost.
-    return [Math.floor(wx / TS - ((def?.fw ?? 1) - 1) / 2), Math.floor(wy / TS - ((def?.fh ?? 1) - 1) / 2)];
-  };
-  const apply = (e: PointerEvent): void => {
-    const building = TOOL_BUILDING[state.tool];
-    if (building) {
-      const index = buildingIndex(building);
-      const def = BUILDINGS[index] as BuildingDef;
-      const [tx, ty] = tileAt(e, def);
-      world.place(index, tx, ty, Math.floor(Math.random() * def.variants.length));
-      return;
+  let bar: BuildBar | undefined;
+  const tools = new Tools({
+    city: () => city as City,
+    art,
+    say: (text, tone) => bar?.say(text, tone),
+    changed: () => {
+      bar?.sync();
+      stage.classList.toggle('is-tool', tools.tool.kind !== 'select');
+    },
+  });
+  bar = new BuildBar(tools, () => city as City);
+
+  /** Show a city: a fresh canvas and renderer for its world. False if this browser cannot draw it. */
+  const show = (next: City): boolean => {
+    const c = el('canvas', { class: 'world-canvas' });
+    let r: Renderer;
+    try {
+      r = new Renderer(c, next.world, art, { sky: q.get('sky') !== '0' });
+    } catch {
+      return false;
     }
-    const [tx, ty] = tileAt(e);
-    if (state.tool === 'road') world.setCover(tx, ty, coverCode('road.asphalt'));
-    else if (state.tool === 'erase') {
-      const id = world.occupant(tx, ty);
-      if (id >= 0) world.remove(id);
-      else world.setCover(tx, ty, COVER_NONE);
+    renderer?.dispose();
+    stopStress();
+    stage.replaceChildren(c);
+    if (canvas) observer.unobserve(canvas);
+    sizeTo(c, Math.round(stage.clientWidth * devicePixelRatio), Math.round(stage.clientHeight * devicePixelRatio));
+    observer.observe(c);
+    const first = city === undefined;
+    city = next;
+    renderer = r;
+    canvas = c;
+    if (!first) {
+      camera.x = START.camera.x * TS;
+      camera.y = START.camera.y * TS;
     }
+    if (!first || state.clock) state.day = next.day;
+    tools.reset();
+    showCity();
+    return true;
   };
 
-  // ── camera input ──
-  let dragging = false;
-  let painting = false;
-  let lastX = 0;
-  let lastY = 0;
-  canvas.addEventListener('pointerdown', (e) => {
-    canvas.setPointerCapture(e.pointerId);
-    lastX = e.clientX;
-    lastY = e.clientY;
-    if (e.button === 0 && state.tool !== 'none') {
-      painting = true;
-      apply(e);
-    } else dragging = true;
-  });
-  canvas.addEventListener('pointermove', (e) => {
-    if (dragging) pan(camera, (e.clientX - lastX) * ratio(), (e.clientY - lastY) * ratio());
-    // Roads and the bulldozer work while the pointer is dragged; buildings need a click each.
-    else if (painting && (state.tool === 'road' || state.tool === 'erase')) apply(e);
-    lastX = e.clientX;
-    lastY = e.clientY;
-  });
-  const release = (): void => {
-    dragging = false;
-    painting = false;
+  // ── input ──
+  const toWorld = (sx: number, sy: number): [number, number] =>
+    canvas ? screenToWorld(camera, canvas.width, canvas.height, sx, sy) : [0, 0];
+  const zoomTo = (dir: number, sx: number, sy: number): void => {
+    if (canvas) zoomAt(camera, dir, canvas.width, canvas.height, sx, sy);
+    syncZoom();
   };
-  canvas.addEventListener('pointerup', release);
-  canvas.addEventListener('pointercancel', release);
-  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  const zoomCentre = (dir: number): void => {
+    if (canvas) zoomTo(dir, canvas.width / 2, canvas.height / 2);
+  };
+  const pointer = attachPointer(stage, {
+    tools,
+    world: toWorld,
+    pan: (dx, dy) => pan(camera, dx, dy),
+    zoom: zoomTo,
+    ratio,
+  });
   const wheel = new WheelZoom();
-  canvas.addEventListener(
+  stage.addEventListener(
     'wheel',
     (e) => {
       e.preventDefault();
@@ -179,67 +174,71 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
         wheelDeltaY: (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY,
       });
       if (!dir) return;
-      const r = canvas.getBoundingClientRect();
-      zoomAt(camera, dir, canvas.width, canvas.height, (e.clientX - r.left) * ratio(), (e.clientY - r.top) * ratio());
-      syncZoom();
+      const r = stage.getBoundingClientRect();
+      zoomTo(dir, (e.clientX - r.left) * ratio(), (e.clientY - r.top) * ratio());
     },
     { passive: false },
   );
   const keys = new Set<string>();
-  const zoomCentre = (dir: number): void => {
-    zoomAt(camera, dir, canvas.width, canvas.height, canvas.width / 2, canvas.height / 2);
-    syncZoom();
-  };
   window.addEventListener('keydown', (e) => {
+    if (!city) return;
+    const key = e.key.toLowerCase();
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && key === 'z') {
+      e.preventDefault();
+      if (!e.repeat) tools.undo();
+      return;
+    }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === '+' || e.key === '=') zoomCentre(1);
-    else if (e.key === '-' || e.key === '_') zoomCentre(-1);
-    else keys.add(e.key.toLowerCase());
+    // Held keys repeat: that moves the map, but must not switch a tool on and off again.
+    if (e.repeat && !['w', 'a', 's', 'd', 'arrowleft', 'arrowright', 'arrowup', 'arrowdown'].includes(key)) return;
+    if (key === 'f3') {
+      e.preventDefault();
+      openDev(debug.hidden === true);
+    } else if (key === 'escape') tools.cancel();
+    else if (key === 'r') tools.rotate();
+    else if (key === 'b') tools.toggle({ kind: 'bulldoze' });
+    else if (key === 'v') tools.toggle({ kind: 'move' });
+    else if (key === 'delete' || key === 'backspace') tools.demolishSelected();
+    else if (key === '+' || key === '=') zoomCentre(1);
+    else if (key === '-' || key === '_') zoomCentre(-1);
+    else keys.add(key);
   });
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   window.addEventListener('blur', () => keys.clear());
 
-  // ── overlay and controls ──
+  // ── panels ──
   const lines = Array.from({ length: 9 }, () => el('div', {}));
-  const debug = el('div', { class: 'panel hud hud-debug' }, el('h3', {}, t('debug.title')), ...lines);
+  const debug = el('div', { class: 'panel hud-debug' }, ...lines);
   const zoomLabel = el('span', { class: 'hud-label' });
   const syncZoom = (): void => {
     zoomLabel.textContent = t('world.zoom', {
       zoom: camera.zoom >= 1 ? `${camera.zoom}x` : `1/${Math.round(1 / camera.zoom)}`,
     });
   };
-  const group = <K extends string>(
-    keys: readonly K[],
-    label: (k: K) => string,
-    pick: (k: K) => void,
-    current: () => K,
-  ): HTMLElement[] => {
-    const buttons = keys.map((k) =>
-      button(label(k), () => {
-        pick(k);
-        sync();
-      }),
-    );
-    const sync = (): void => {
-      buttons.forEach((b, i) => {
-        b.classList.toggle('is-down', keys[i] === current());
-      });
-    };
-    sync();
-    return buttons;
-  };
   const times = ['run', 'noon', 'dusk', 'night'] as const;
   const DAY_AT = { noon: 0.3, dusk: 0.7, night: 0.85 } as const;
   let timeMode: (typeof times)[number] = state.clock ? 'run' : 'noon';
-  const stressButton = button(
-    t('world.stress.build', { count: STRESS_COUNT.toLocaleString('en') }),
-    () => void stress(STRESS_COUNT),
+  const timeButtons = times.map((k) =>
+    button(t(`world.time.${k}`), () => {
+      timeMode = k;
+      state.clock = k === 'run';
+      if (k !== 'run') state.day = DAY_AT[k];
+      syncTime();
+    }),
   );
+  const syncTime = (): void => {
+    timeButtons.forEach((b, i) => {
+      b.classList.toggle('is-down', times[i] === timeMode);
+    });
+  };
+  syncTime();
+  const stressLabel = (): string => t('world.stress.build', { count: STRESS_COUNT.toLocaleString('en') });
+  const stressButton = button(stressLabel(), () => void stress(STRESS_COUNT), '', t('world.stress.note'));
   const row = (label: StringKey, ...children: HTMLElement[]): HTMLElement =>
     el('div', { class: 'hud-row' }, el('span', { class: 'hud-label dim' }, t(label)), ...children);
   const controls = el(
     'div',
-    { class: 'panel hud hud-controls' },
+    { class: 'panel hud-controls' },
     el(
       'div',
       { class: 'hud-row' },
@@ -247,36 +246,35 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
       button(t('world.zoom.out'), () => zoomCentre(-1)),
       button(t('world.zoom.in'), () => zoomCentre(1)),
     ),
-    row(
-      'world.time',
-      ...group(
-        times,
-        (k) => t(`world.time.${k}`),
-        (k) => {
-          timeMode = k;
-          state.clock = k === 'run';
-          if (k !== 'run') state.day = DAY_AT[k];
-        },
-        () => timeMode,
-      ),
-    ),
-    row(
-      'world.tool',
-      ...group(
-        TOOLS,
-        (k) => t(`world.tool.${k}`),
-        (k) => {
-          state.tool = k;
-          canvas.classList.toggle('is-tool', k !== 'none');
-        },
-        () => state.tool,
-      ),
-    ),
+    row('world.time', ...timeButtons),
     row('world.stress', stressButton),
     el('div', { class: 'hud-row dim' }, t('world.help')),
     el('div', { class: 'hud-row' }, el('a', { class: 'hud-link', href: '?view=art' }, t('world.art'))),
   );
-  if (q.get('hud') !== '0') page.append(debug, controls);
+  // The development panel folds away behind one button, so that it does not cover the city. Tests open it.
+  const devButton = button(
+    t('debug.title'),
+    () => openDev(debug.hidden === true),
+    'hud-toggle',
+    t('tool.key', { name: t('debug.title'), key: t('key.debug') }),
+  );
+  const openDev = (open: boolean): void => {
+    debug.hidden = !open;
+    controls.hidden = !open;
+    devButton.classList.toggle('is-down', open);
+  };
+  openDev(testing || q.get('debug') === '1');
+  const cityName = el('h3', {});
+  const cityLine = el('div', { class: 'dim' });
+  const cityPanel = el('div', { class: 'panel hud-city' }, cityName, cityLine);
+  const showCity = (): void => {
+    if (!city) return;
+    cityName.textContent = city.name;
+    const line = city.test ? t('city.test') : t('city.plots', { count: city.land.count.toLocaleString('en') });
+    if (cityLine.textContent !== line) cityLine.textContent = line;
+  };
+  if (q.get('hud') !== '0')
+    page.append(el('div', { class: 'hud-left' }, devButton, debug, controls), cityPanel, (bar as BuildBar).element);
   syncZoom();
 
   // ── the stress city, built a slice per frame ──
@@ -284,10 +282,18 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
   let buildingDone: ((n: number) => void) | undefined;
   let buildingCount = 0;
   let buildingSlice = 10;
+  function stopStress(): void {
+    if (!building) return;
+    building = undefined;
+    (stressButton.firstElementChild as HTMLElement).textContent = stressLabel();
+    buildingDone?.(0);
+  }
   /** Start building the test city. `slice` is the time it may take out of every frame, in milliseconds. */
   const stress = (count: number, slice = 10): Promise<number> => {
-    if (building) return Promise.resolve(0);
-    building = stressCity(world, count);
+    if (building || !city) return Promise.resolve(0);
+    // A real city never gets the stress city: it is built in a test city of its own, which is never saved.
+    if (!city.test && !show(new City({ seed: city.seed, test: true }))) return Promise.resolve(0);
+    building = stressCity((city as City).world, count);
     buildingCount = count;
     buildingSlice = slice;
     stressButton.disabled = true;
@@ -303,7 +309,7 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
     const label = stressButton.firstElementChild as HTMLElement;
     if (step.done) {
       building = undefined;
-      label.textContent = t('world.stress.build', { count: STRESS_COUNT.toLocaleString('en') });
+      label.textContent = stressLabel();
       buildingDone?.(step.value);
     } else
       label.textContent = t('world.stress.progress', {
@@ -311,6 +317,18 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
         count: buildingCount.toLocaleString('en'),
       });
   };
+
+  // ── the first city ──
+  const wanted = num(q, 'stress');
+  const seed = num(q, 'seed');
+  const first = wanted
+    ? new City({ seed: seed ?? TEST_SEED, test: true })
+    : foundCity({ seed: seed ?? (testing ? TEST_SEED : randomSeed()) });
+  if (!show(first)) {
+    page.append(el('div', { class: 'panel world-message' }, t('world.no-webgl')));
+    document.documentElement.dataset.ready = '1';
+    return;
+  }
 
   // ── the frame loop ──
   const frameMs: number[] = [];
@@ -320,13 +338,18 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
   let shownAt = 0;
   const waiting: (() => void)[] = [];
   const frame = (now: number): void => {
+    const c = city as City;
+    const r = renderer as Renderer;
+    const cv = canvas as HTMLCanvasElement;
     const dt = Math.min(0.25, (now - last) / 1000);
     frameMs.push(now - last);
     if (frameMs.length > 240) frameMs.shift();
     last = now;
     if (state.animate) state.time += dt;
     if (state.clock) state.day = (state.day + dt / DAY_SECONDS) % 1;
-    world.now += dt * 1000;
+    c.day = state.day;
+    c.playMs += dt * 1000;
+    c.world.now += dt * 1000;
     const speed = (700 * dt * ratio()) / camera.zoom;
     if (keys.has('a') || keys.has('arrowleft')) camera.x -= speed;
     if (keys.has('d') || keys.has('arrowright')) camera.x += speed;
@@ -334,8 +357,12 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
     if (keys.has('s') || keys.has('arrowdown')) camera.y += speed;
     stepStress();
 
-    renderer.render({ camera, day: state.day, time: state.time });
-    const s = renderer.stats;
+    // What the next click would do, where the pointer is now: the map may have moved under a still mouse.
+    const hover = pointer.hover;
+    if (hover) tools.point(...toWorld(hover[0], hover[1]));
+    tools.draw(r.overlay, viewOf(camera, cv.width, cv.height), state.time);
+    r.render({ camera, day: state.day, time: state.time });
+    const s = r.stats;
     cpuMs.push(s.cpuMs);
     if (cpuMs.length > 240) cpuMs.shift();
 
@@ -351,6 +378,9 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
 
     if (now - shownAt > 250) {
       shownAt = now;
+      showCity();
+    }
+    if (shownAt === now && !debug.hidden) {
       const recent = frameMs.slice(-60);
       const mean = recent.reduce((a, b) => a + b, 0) / Math.max(1, recent.length);
       const cpu = cpuMs.slice(-60).reduce((a, b) => a + b, 0) / Math.max(1, Math.min(60, cpuMs.length));
@@ -369,8 +399,8 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
         t('debug.regions', { shown: s.regions, held: s.regionsHeld }),
         t('debug.jobs', { pending: s.pending }),
         t('debug.world', {
-          buildings: world.entities.count.toLocaleString('en'),
-          chunks: world.chunkCount.toLocaleString('en'),
+          buildings: c.world.entities.count.toLocaleString('en'),
+          chunks: c.world.chunkCount.toLocaleString('en'),
         }),
         t('debug.camera', { x: Math.floor(camera.x / TS), y: Math.floor(camera.y / TS) }),
       ];
@@ -386,12 +416,20 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
       quiet = 0;
       waiting.push(resolve);
     });
-  if (q.get('test') === '1') {
+  if (testing) {
     const handle: TestHandle = {
-      world,
-      renderer,
+      get city() {
+        return city as City;
+      },
+      get world() {
+        return (city as City).world;
+      },
+      get renderer() {
+        return renderer as Renderer;
+      },
       camera,
       state,
+      tools,
       settled,
       timings: () => ({ frame: [...frameMs], cpu: [...cpuMs] }),
       stress,
@@ -400,7 +438,6 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
   }
 
   requestAnimationFrame(frame);
-  const wanted = num(q, 'stress');
   // The page counts as ready when the first view is complete, so screenshots never catch it half drawn.
   // A city asked for in the address is built before anything is shown, so it may take most of each frame.
   void (wanted ? stress(wanted, 60) : Promise.resolve(0)).then(settled).then(() => {

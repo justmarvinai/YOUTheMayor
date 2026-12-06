@@ -338,16 +338,22 @@ canvas,
   overflow: hidden;
 }
 
-.world-canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
+/* The stage takes the pointer; the canvas in it is replaced when another city is shown. */
+.world-stage {
+  position: absolute;
+  inset: 0;
   touch-action: none;
   cursor: grab;
 }
 
-.world-canvas.is-tool {
+.world-stage.is-tool {
   cursor: crosshair;
+}
+
+.world-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .world-message {
@@ -357,20 +363,42 @@ canvas,
   transform: translate(-50%, -50%);
 }
 
-.hud {
+/* Panels let the pointer through to the map wherever they have nothing to click. */
+.hud-left,
+.hud-bottom {
   position: absolute;
-  left: 8px;
-}
-
-.hud-debug {
-  top: 8px;
-  min-width: 300px;
-  white-space: pre;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   pointer-events: none;
 }
 
-.hud-controls {
+.hud-left {
+  top: 8px;
+  left: 8px;
+  align-items: flex-start;
+}
+
+.hud-bottom {
+  left: 8px;
+  right: 8px;
   bottom: 8px;
+  align-items: center;
+  gap: 6px;
+}
+
+.hud-bottom > *,
+.hud-toggle,
+.hud-controls {
+  pointer-events: auto;
+}
+
+.hud-debug {
+  min-width: 300px;
+  white-space: pre;
+}
+
+.hud-controls {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -389,4 +417,57 @@ canvas,
 
 .hud-link {
   color: var(--info);
+}
+
+.hud-city {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 160px;
+}
+
+/* ── The temporary build bar of milestone M3, with its status line ── */
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  max-width: 100%;
+}
+
+.status-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.buildbar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 20px;
+}
+
+.bar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.bar-label {
+  margin-right: 4px;
+}
+
+/* An element of the world view switched off with the hidden attribute stays off, whatever display its class
+   gives it. */
+.world [hidden] {
+  display: none;
 }
