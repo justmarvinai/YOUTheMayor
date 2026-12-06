@@ -40,6 +40,12 @@ export class City {
   playMs = 0;
   /** Time of day, 0 to 1. */
   day: number = START.day;
+  /**
+   * Where the camera looked when the city was last played, in art pixels, and its zoom; null for a new city.
+   * Not part of the simulation: the page keeps it up to date and a save carries it, so a city opens where it was
+   * left.
+   */
+  view: { x: number; y: number; zoom: number } | null = null;
 
   constructor(init: CityInit) {
     this.seed = init.seed | 0;

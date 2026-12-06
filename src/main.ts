@@ -23,7 +23,7 @@ async function boot(): Promise<void> {
   } else {
     // The world page sets the ready flag itself, once its first view is complete.
     const { mountWorldPage } = await import('./ui/worldpage');
-    mountWorldPage(app, art);
+    await mountWorldPage(app, art);
   }
 }
 

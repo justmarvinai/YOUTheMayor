@@ -420,9 +420,9 @@ canvas,
 }
 
 .hud-city {
-  position: absolute;
-  top: 8px;
-  right: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   min-width: 160px;
 }
 
@@ -464,6 +464,62 @@ canvas,
 
 .bar-label {
   margin-right: 4px;
+}
+
+/* ── The city panel and the save panel of milestone M3, at the top right ── */
+.hud-right {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.hud-right > * {
+  pointer-events: auto;
+}
+
+.saves {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 460px;
+  max-width: calc(100vw - 16px);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.saves-head,
+.save-slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.save-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+}
+
+.save-slot-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+
+.save-slot-actions,
+.saves-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
 }
 
 /* An element of the world view switched off with the hidden attribute stays off, whatever display its class

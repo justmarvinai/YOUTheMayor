@@ -47,8 +47,17 @@ export interface WorldHandle {
     setNature(tx: number, ty: number, nature: number): void;
     setCover(tx: number, ty: number, cover: number): boolean;
     cover(tx: number, ty: number): number;
+    nature(tx: number, ty: number): number;
     occupant(tx: number, ty: number): number;
-    entities: { count: number; def: ArrayLike<number> };
+    entities: {
+      count: number;
+      span: number;
+      alive(id: number): boolean;
+      def: ArrayLike<number>;
+      x: ArrayLike<number>;
+      y: ArrayLike<number>;
+      variant: ArrayLike<number>;
+    };
   };
   renderer: {
     gl: WebGL2RenderingContext;
@@ -63,6 +72,7 @@ export interface WorldHandle {
   settled(): Promise<void>;
   timings(): { frame: number[]; cpu: number[] };
   stress(count: number): Promise<number>;
+  saving: { slot: number; idle(): Promise<void> };
 }
 
 export interface SceneInfo {

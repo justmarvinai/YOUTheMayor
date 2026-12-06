@@ -1,6 +1,7 @@
 // The game page: a city on a full-window canvas, the temporary build bar and status line of milestone M3, the
-// city's name, and the development panel (debug lines, zoom, time of day, the stress city). One city is shown at
-// a time. A renderer belongs to one world, so another city gets a canvas and a renderer of its own.
+// city's name with the save panel, and the development panel (debug lines, zoom, time of day, the stress city).
+// One city is shown at a time. A renderer belongs to one world, so another city gets a canvas and a renderer of
+// its own.
 import type { Art } from '../art/registry';
 import { randomSeed } from '../core/ids';
 import { TS } from '../core/units';
@@ -14,6 +15,8 @@ import type { World } from '../sim/world/world';
 import { BuildBar } from './buildbar';
 import { el } from './dom';
 import { attachPointer } from './pointer';
+import { SavePanel } from './savepanel';
+import { Saving } from './saving';
 import { Tools } from './tools';
 import { WheelZoom } from './wheel';
 
@@ -37,6 +40,7 @@ export interface TestHandle {
   timings(): { frame: number[]; cpu: number[] };
   /** Build the stress city, in a test city of its own unless the city shown is one already. */
   stress(count: number): Promise<number>;
+  readonly saving: Saving;
 }
 
 const num = (q: URLSearchParams, key: string): number | undefined => {
@@ -51,22 +55,26 @@ function button(label: string, onclick: () => void, cls = '', title?: string): H
 /**
  * Query parameters, all optional, for screenshots and tests:
  *   seed, x, y (tiles), zoom, day (0..1, stops the clock), t (seconds, stops animation), sky=0,
- *   stress (number of buildings, in a test city where all land is open), hud=0, test=1
- * Without `stress`, the page founds a city as a player gets it: with ?test=1 or a seed always the same one.
+ *   stress (number of buildings, in a test city where all land is open), hud=0, test=1, debug=1
+ * Without them the page continues the city played last, or founds one (with ?test=1 always the same one). With
+ * `seed` or `stress` it shows the city asked for and does not touch the saves.
  */
-export function mountWorldPage(root: HTMLElement, art: Art): void {
+export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void> {
   const q = new URLSearchParams(location.search);
   const testing = q.get('test') === '1';
   const stage = el('div', { class: 'world-stage' });
   const page = el('div', { class: 'world' }, stage);
   root.replaceChildren(page);
 
+  // Two CSS pixels per art pixel, as the art bible shows it, rounded to the nearest whole zoom of the screen.
+  const startZoom = ZOOMS[zoomIndex(2 * Math.max(1, window.devicePixelRatio || 1))] as number;
   const camera: Camera = {
     x: (num(q, 'x') ?? START.camera.x) * TS,
     y: (num(q, 'y') ?? START.camera.y) * TS,
-    // Two CSS pixels per art pixel, as the art bible shows it, rounded to the nearest whole zoom of the screen.
-    zoom: ZOOMS[zoomIndex(num(q, 'zoom') ?? 2 * Math.max(1, window.devicePixelRatio || 1))] as number,
+    zoom: num(q, 'zoom') === undefined ? startZoom : (ZOOMS[zoomIndex(num(q, 'zoom') as number)] as number),
   };
+  /** The address placed the camera: then the first city opens there, not where it was left. */
+  const placed = ['x', 'y', 'zoom'].some((k) => num(q, k) !== undefined);
   const state = {
     day: num(q, 'day') ?? START.day,
     time: num(q, 't') ?? 0,
@@ -133,15 +141,39 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
     city = next;
     renderer = r;
     canvas = c;
-    if (!first) {
+    // A city opens where it was left; a new one at the Town Hall.
+    const view = next.view;
+    if (view && !(first && placed)) {
+      camera.x = view.x;
+      camera.y = view.y;
+      camera.zoom = ZOOMS[zoomIndex(view.zoom)] as number;
+    } else if (!first) {
       camera.x = START.camera.x * TS;
       camera.y = START.camera.y * TS;
+      camera.zoom = startZoom;
     }
+    syncZoom();
     if (!first || state.clock) state.day = next.day;
     tools.reset();
     showCity();
     return true;
   };
+  /** Keep where the camera is in a city, for its save. */
+  const storeView = (c: City): void => {
+    c.view = { x: camera.x, y: camera.y, zoom: camera.zoom };
+  };
+  const saving = new Saving({
+    show,
+    shown: () => city,
+    store: storeView,
+    seed: () => (testing ? TEST_SEED : randomSeed()),
+    say: (text, tone) => bar?.say(text, tone),
+    changed: () => {
+      savePanel.sync();
+      showCity();
+    },
+  });
+  const savePanel = new SavePanel(saving, () => city !== undefined && !city.test);
 
   // ── input ──
   const toWorld = (sx: number, sy: number): [number, number] =>
@@ -194,8 +226,9 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
     if (key === 'f3') {
       e.preventDefault();
       openDev(debug.hidden === true);
-    } else if (key === 'escape') tools.cancel();
-    else if (key === 'r') tools.rotate();
+    } else if (key === 'escape') {
+      if (!tools.cancel() && savePanel.isOpen) savePanel.close();
+    } else if (key === 'r') tools.rotate();
     else if (key === 'b') tools.toggle({ kind: 'bulldoze' });
     else if (key === 'v') tools.toggle({ kind: 'move' });
     else if (key === 'delete' || key === 'backspace') tools.demolishSelected();
@@ -266,15 +299,36 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
   openDev(testing || q.get('debug') === '1');
   const cityName = el('h3', {});
   const cityLine = el('div', { class: 'dim' });
-  const cityPanel = el('div', { class: 'panel hud-city' }, cityName, cityLine);
+  const saveLine = el('div', { class: 'dim' });
+  const cityPanel = el(
+    'div',
+    { class: 'panel hud-city' },
+    cityName,
+    cityLine,
+    saveLine,
+    el(
+      'div',
+      { class: 'hud-row' },
+      button(t('save.open'), () => savePanel.toggle(), 'hud-saves'),
+    ),
+  );
   const showCity = (): void => {
     if (!city) return;
     cityName.textContent = city.name;
     const line = city.test ? t('city.test') : t('city.plots', { count: city.land.count.toLocaleString('en') });
     if (cityLine.textContent !== line) cityLine.textContent = line;
+    // A test city says it is not saved in the line above.
+    const kept = city.test ? '' : saving.line();
+    if (saveLine.textContent !== kept) saveLine.textContent = kept;
+    saveLine.hidden = !kept;
   };
   if (q.get('hud') !== '0')
-    page.append(el('div', { class: 'hud-left' }, devButton, debug, controls), cityPanel, (bar as BuildBar).element);
+    // The right column comes last, so on a small screen the save panel lies over the build bar, not under it.
+    page.append(
+      el('div', { class: 'hud-left' }, devButton, debug, controls),
+      (bar as BuildBar).element,
+      el('div', { class: 'hud-right' }, cityPanel, savePanel.element),
+    );
   syncZoom();
 
   // ── the stress city, built a slice per frame ──
@@ -291,8 +345,13 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
   /** Start building the test city. `slice` is the time it may take out of every frame, in milliseconds. */
   const stress = (count: number, slice = 10): Promise<number> => {
     if (building || !city) return Promise.resolve(0);
-    // A real city never gets the stress city: it is built in a test city of its own, which is never saved.
-    if (!city.test && !show(new City({ seed: city.seed, test: true }))) return Promise.resolve(0);
+    // A real city never gets the stress city: it is built in a test city of its own, which is never saved. The
+    // real one is saved first, and the save panel's Play brings it back.
+    if (!city.test) {
+      storeView(city);
+      void saving.save();
+      if (!show(new City({ seed: city.seed, test: true }))) return Promise.resolve(0);
+    }
     building = stressCity((city as City).world, count);
     buildingCount = count;
     buildingSlice = slice;
@@ -318,17 +377,21 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
       });
   };
 
-  // ── the first city ──
+  // ── the first city: the one played last, or one the address asks for ──
   const wanted = num(q, 'stress');
   const seed = num(q, 'seed');
-  const first = wanted
+  const given = wanted
     ? new City({ seed: seed ?? TEST_SEED, test: true })
-    : foundCity({ seed: seed ?? (testing ? TEST_SEED : randomSeed()) });
-  if (!show(first)) {
-    page.append(el('div', { class: 'panel world-message' }, t('world.no-webgl')));
+    : seed !== undefined
+      ? foundCity({ seed })
+      : null;
+  stage.append(el('div', { class: 'panel world-message' }, t('save.loading')));
+  if (!show(await saving.start(given))) {
+    stage.replaceChildren(el('div', { class: 'panel world-message' }, t('world.no-webgl')));
     document.documentElement.dataset.ready = '1';
     return;
   }
+  if (saving.notice) savePanel.open();
 
   // ── the frame loop ──
   const frameMs: number[] = [];
@@ -379,6 +442,7 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
     if (now - shownAt > 250) {
       shownAt = now;
       showCity();
+      savePanel.sync();
     }
     if (shownAt === now && !debug.hidden) {
       const recent = frameMs.slice(-60);
@@ -433,6 +497,7 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
       settled,
       timings: () => ({ frame: [...frameMs], cpu: [...cpuMs] }),
       stress,
+      saving,
     };
     (window as unknown as { mm: TestHandle }).mm = handle;
   }
