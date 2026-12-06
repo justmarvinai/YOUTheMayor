@@ -298,10 +298,13 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
   let building: Generator<number, number> | undefined;
   let buildingDone: ((n: number) => void) | undefined;
   let buildingCount = 0;
-  const stress = (count: number): Promise<number> => {
+  let buildingSlice = 10;
+  /** Start building the test city. `slice` is the time it may take out of every frame, in milliseconds. */
+  const stress = (count: number, slice = 10): Promise<number> => {
     if (building) return Promise.resolve(0);
     building = stressCity(world, count);
     buildingCount = count;
+    buildingSlice = slice;
     stressButton.disabled = true;
     return new Promise((resolve) => {
       buildingDone = resolve;
@@ -309,7 +312,7 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
   };
   const stepStress = (): void => {
     if (!building) return;
-    const until = performance.now() + 10;
+    const until = performance.now() + buildingSlice;
     let step = building.next();
     while (!step.done && performance.now() < until) step = building.next();
     const label = stressButton.firstElementChild as HTMLElement;
@@ -414,7 +417,8 @@ export function mountWorldPage(root: HTMLElement, art: Art): void {
   requestAnimationFrame(frame);
   const wanted = num(q, 'stress');
   // The page counts as ready when the first view is complete, so screenshots never catch it half drawn.
-  void (wanted ? stress(wanted) : Promise.resolve(0)).then(settled).then(() => {
+  // A city asked for in the address is built before anything is shown, so it may take most of each frame.
+  void (wanted ? stress(wanted, 60) : Promise.resolve(0)).then(settled).then(() => {
     document.documentElement.dataset.ready = '1';
   });
 }

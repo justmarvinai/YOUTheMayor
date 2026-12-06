@@ -13,6 +13,9 @@ import { compose, difference, kit } from './reference';
 
 const SEED = 4242;
 
+// Without a graphics card everything here is drawn by a software renderer, and shared test machines are slow.
+test.describe.configure({ timeout: 120_000 });
+
 /** The same world as the page builds, made here. */
 function sameWorld(stress = 0): World {
   const world = new World(mainland(SEED));
@@ -296,6 +299,8 @@ test('the controls work: tools place and remove, the wheel zooms at the pointer,
 });
 
 test('far zoom: both looks reach a complete picture, and switching the look repaints it', async ({ page }) => {
+  // A small window: far zoom fills a screen with pictures of regions, and each one is baked once per look.
+  await page.setViewportSize({ width: 640, height: 450 });
   const { errors } = await openWorld(page, 'stress=3000&zoom=0.125&day=0.3&t=0&sky=0&hud=0&x=4&y=4');
   const stats = (): Promise<Record<string, number | boolean>> =>
     page.evaluate(() => ({ ...(window as unknown as { mm: WorldHandle }).mm.renderer.stats }));

@@ -192,7 +192,7 @@ A stress city of 100,000 buildings (generated in about 2 s) at 1280×900:
 | 1/8 | 0.5 ms | 19 | 16,000 (traffic dots) |
 | 1/16 | 1.0 ms | 40 | 32,000 (traffic dots) |
 
-Flying across the city at 2× keeps the main thread under 1 ms in 95% of frames. These numbers do not grow with the size of the city, only with the size of the screen. `npm run perf` repeats the measurement and fails if the main thread needs more than 4 ms or a view more than 120 draw calls.
+Flying across the city at 2× keeps the main thread under 1 ms in 95% of frames. These numbers do not grow with the size of the city, only with the size of the screen. `npm run perf` repeats the measurement and fails if the main thread needs more than 4 ms or a view more than 120 draw calls. On a machine without a graphics card it keeps to 2×, 1/2 and 1/8, because a software renderer needs minutes to fill the farthest views.
 
 The development and test machines have no graphics card: Chromium draws with a software renderer there, at 10 to 30 fps. So the frame rate on real hardware is not proven by the tests. The test enforces 60 fps only when it finds a real GPU; the debug overlay shows the rate on any machine. Until the owner or a tester confirms it on the reference machine, the 60 fps target counts as expected, not as verified.
 
