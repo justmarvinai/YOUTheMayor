@@ -167,6 +167,51 @@ export const en = {
   'welcome.say.3': '"In my day we called this a holiday. The coins trickled in all the same."',
   'welcome.who': 'Dindelflute, the old mayor',
   'welcome.ok': 'Back to work!',
+
+  // Citizens, when the mayor clicks one (src/agents/thoughts.ts). A name is one word from each list, the lists
+  // separated by spaces. A thought is one of the lines of its key, separated by '|'. Hints come first, often: each
+  // names what would put right what the citizen is short of.
+  'citizen.names.first':
+    'Agnes Albert Barnaby Beatrix Bertie Clementine Cyril Dottie Edmund Elsie Fergus Florence Gilbert Gwendolyn Hattie Horace Ivy Jasper Josephine Kit Lettie Mabel Monty Nell Norbert Olive Percy Pip Queenie Rosalind Rupert Sid Tilly Wilfred Winnie',
+  'citizen.names.last':
+    'Applewhite Bramblecombe Butterworth Crumpet Fiddlewick Gooseberry Honeycutt Inkpen Jollyfoot Kettleby Lumpkin Marrowfat Muddleton Nettlebed Oddfellow Pennywhistle Puddifoot Quilliam Ramsbottom Snodgrass Thimble Tuppence Wigglesworth Woolly',
+  'citizen.name': '{first} {last}',
+  'thought.hint.food':
+    'The market stall ran out of apples again. We need more farms!|My tummy is rumbling louder than the town bell. More farms, please.|I queued all morning for one carrot. A farm or two would not hurt.',
+  'thought.hint.way':
+    'My shoes are full of meadow. A road to my door would be lovely.|I got lost among the daisies again. Could we have a road, or a path?|Grass is nice, but a path is nicer. Especially when it rains.',
+  'thought.hint.road':
+    'The delivery cart cannot reach our door. A proper road would help.|Houses on a road pay better rent, you know. Ours only has a path.',
+  'thought.hint.beauty':
+    'Our street could do with a flower bed. Or a bench. Or both!|Not one tree near my house. Even the pigeons find it dull.|Pretty streets pay better rent. Ours is not very pretty.',
+  'thought.hint.shop':
+    'The nearest shop is a long walk away. My feet have opinions about that.|A little shop near our homes would do a roaring trade.',
+  'thought.to.home':
+    'Home for a cup of tea and a sit-down.|Home time. My cat will be wondering where I went.|Back home. I think I left the kettle on.',
+  'thought.to.visit':
+    'Visiting my aunt. She makes the best scones in {city}.|Popping round to a friend for a good long natter.',
+  'thought.to.shop': 'Just popping to the shops.|I need string. Nobody ever has enough string.',
+  'thought.to.shop.lemonade-stand': 'One lemonade, please. No, make that two.|Lemonade! The finest drink in {city}.',
+  'thought.to.shop.market-stall': 'Apples, pears and the latest gossip. The market has it all.',
+  'thought.to.shop.bakery':
+    'Fresh bread! I could smell it three streets away.|A bun for now and a bun for later. Maybe two for later.',
+  'thought.to.shop.general-store': 'The General Store sells everything. Except what I need, usually.',
+  'thought.to.shop.bank': 'Off to the bank with my savings: three coins and a button.',
+  'thought.to.industry': 'Off to work. Those widgets will not make themselves.',
+  'thought.to.industry.workshop': 'My shift at the workshop. I make the bits that go on the other bits.',
+  'thought.to.civic':
+    'I have a suggestion for the Town Hall. Seventeen, actually.|Off to the Town Hall to fill in a form about forms.',
+  'thought.to.power': 'Off to watch the turbine. I find the whooshing soothing.',
+  'thought.to.decor': 'Off to sit somewhere pretty for a while.',
+  'thought.time.morning':
+    'What a lovely morning. Even the pigeons look cheerful.|Up with the larks! Well, a while after the larks.',
+  'thought.time.day':
+    'Lunch, then a little nap, then a little more lunch.|Lovely day for it. For what, I have not decided.',
+  'thought.time.evening': 'The lamps are coming on. My favourite time of day.|Supper soon. I do hope it is pie.',
+  'thought.time.night':
+    'Past my bedtime, but the stars are so pretty.|Shh. The whole town is asleep. Except me. And you, Mayor.',
+  'thought.town':
+    '{city} is the finest town in the world. I have not seen any others, mind.|Old Dindelflute once tried to tax the pigeons. The pigeons won.|Hello, Mayor! I would have voted for you, if anybody had asked.|I am thinking about lunch. I am usually thinking about lunch.',
   'time.days.one': '1 day',
   'time.days': '{n} days',
   'time.hours.one': '1 hour',

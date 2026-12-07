@@ -11,3 +11,8 @@ export function t(key: StringKey, params?: Readonly<Record<string, string | numb
   if (!params) return text;
   return text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in params ? String(params[name]) : whole));
 }
+
+/** Whether the table has text for a key built at run time, such as the thought for one building or its family. */
+export function hasText(key: string): key is StringKey {
+  return key in en;
+}

@@ -211,6 +211,11 @@ export class Hud {
     return this.panel.value;
   }
 
+  /** The band of the window between the top bar and the build bar, in CSS pixels, as at the last refresh. */
+  get free(): { readonly top: number; readonly bottom: number } {
+    return this.band;
+  }
+
   /** The middle of the coin counter in CSS pixels, or null when it is not on screen. */
   counterAt(): [number, number] | null {
     const r = this.coinEl?.getBoundingClientRect();

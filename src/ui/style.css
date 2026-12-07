@@ -350,8 +350,9 @@ canvas,
   cursor: crosshair;
 }
 
-/* Over a bubble the pointer says it can be clicked, whatever the tool. */
-.world-stage.is-bubble {
+/* Over a bubble the pointer says it can be clicked, whatever the tool; over a citizen, with the select tool. */
+.world-stage.is-bubble,
+.world-stage.is-citizen {
   cursor: pointer;
 }
 
@@ -710,6 +711,32 @@ canvas,
   flex-wrap: wrap;
   gap: 4px;
   margin-top: 4px;
+}
+
+/* The thought of a citizen the mayor clicked (src/ui/thought.ts): a panel over their head (or under their feet) and
+   a trail of two puffs to it. The frame loop sets their places. Nothing of it takes the pointer: the next click goes
+   to the city. */
+.thought-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.thought-layer[hidden] {
+  display: none;
+}
+
+.thought {
+  position: absolute;
+  width: max-content;
+  max-width: 300px;
+}
+
+.thought-puff {
+  position: absolute;
+  display: block;
+  image-rendering: pixelated;
 }
 
 /* The counter's coin, which hops when a coin lands. */

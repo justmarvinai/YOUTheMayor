@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAR, Life, type LifeSink, PERSON } from '../../../src/agents/life';
+import { type Agent, CAR, Life, type LifeSink, PERSON } from '../../../src/agents/life';
 import { DRIVE, STROLL, WALK } from '../../../src/agents/roadgraph';
 import { TS } from '../../../src/core/units';
 import { buildingIndex } from '../../../src/data/buildings';
@@ -221,5 +221,82 @@ describe('citizens', () => {
     };
     expect(trace(5)).toEqual(trace(5));
     expect(trace(5)).not.toEqual(trace(6));
+  });
+});
+
+describe('talking to a citizen', () => {
+  it('finds the person drawn at a point, the one in front where they overlap, and no car', () => {
+    const w = town();
+    const life = new Life(w, 7, sprite);
+    run(life, 10);
+    const people: Agent[] = [];
+    const cars: Agent[] = [];
+    life.each((a) => (a.kind === PERSON ? people : cars).push(a as Agent));
+    expect(people.length).toBeGreaterThan(2);
+    for (const a of people) {
+      const x = Math.round(a.x);
+      const y = Math.round(a.y);
+      // Anywhere on the figure: the one found stands there too, and in front of this one or as far forward.
+      for (const [dx, dy] of [
+        [0, -5],
+        [-3, -10],
+        [3, 0],
+      ] as const) {
+        const hit = life.personAt(x + dx, y + dy);
+        expect(hit).not.toBeNull();
+        expect(Math.round((hit as Agent).y)).toBeGreaterThanOrEqual(y);
+        expect(Math.abs(Math.round((hit as Agent).x) - x)).toBeLessThanOrEqual(6);
+      }
+      if (life.personAt(x + 6, y - 5) === null) expect(life.personAt(x + 6, y - 5, 3)).not.toBeNull();
+    }
+    for (const c of cars) expect(life.personAt(Math.round(c.x), Math.round(c.y) - 3)?.kind ?? PERSON).toBe(PERSON);
+    expect(life.personAt(5000 * TS, 0)).toBeNull();
+  });
+
+  it('holds the person the mayor talks to still while the others walk on, and lets go when they leave', () => {
+    const w = town();
+    const life = new Life(w, 7, sprite);
+    run(life, 10);
+    let who: Agent | undefined;
+    life.each((a) => {
+      if (!who && a.kind === PERSON) who = a as Agent;
+    });
+    const held = who as Agent;
+    life.hold(held);
+    expect(life.held).toBe(held);
+    const at = [held.x, held.y];
+    const others = new Map<Agent, number[]>();
+    life.each((a) => {
+      if (a !== held) others.set(a as Agent, [a.x, a.y]);
+    });
+    run(life, 5);
+    expect([held.x, held.y]).toEqual(at);
+    expect(held.alive).toBe(true);
+    let moved = 0;
+    for (const [a, p] of others) if (a.alive && (a.x !== p[0] || a.y !== p[1])) moved++;
+    expect(moved).toBeGreaterThan(0);
+    // Let go, they walk on.
+    life.hold(null);
+    expect(life.held).toBeNull();
+    run(life, 3);
+    expect(held.alive && held.x === at[0] && held.y === at[1]).toBe(false);
+    // Held again, then the camera leaves: they are gone, and nobody is held.
+    let next: Agent | undefined;
+    life.each((a) => {
+      if (!next && a.kind === PERSON) next = a as Agent;
+    });
+    life.hold(next as Agent);
+    life.update(1 / 30, { x0: 5000 * TS, y0: 0, x1: 5040 * TS, y1: 30 * TS });
+    expect(life.held).toBeNull();
+    // A car is never held.
+    run(life, 1);
+    life.update(1 / 30, VIEW);
+    let car: Agent | undefined;
+    run(life, 10);
+    life.each((a) => {
+      if (!car && a.kind === CAR) car = a as Agent;
+    });
+    life.hold(car as Agent);
+    expect(life.held).toBeNull();
   });
 });

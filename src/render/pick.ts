@@ -16,6 +16,16 @@ function covers(s: Sprite, left: number, top: number, wx: number, wy: number): b
   return lx >= 0 && ly >= 0 && lx < s.w && ly < s.h && s.p.has(lx, ly);
 }
 
+/**
+ * The line a building is sorted by, in world art pixels: whatever stands lower is drawn in front of it. A flat one
+ * (a field) counts a little higher, so that people at its lower edge are drawn on it.
+ */
+export function frontLine(world: World, id: number): number {
+  const e = world.entities;
+  const def = BUILDINGS[e.def[id] as number] as BuildingDef;
+  return ((e.y[id] as number) + def.fh) * TS - (def.flat ? 6 : 0);
+}
+
 /** The entity id of the building at world art pixel (wx, wy), or -1. */
 export function pickBuilding(world: World, art: Art, wx: number, wy: number): number {
   const e = world.entities;
@@ -49,7 +59,7 @@ export function pickBuilding(world: World, art: Art, wx: number, wy: number): nu
       }
       if (!hit) continue;
       // The same order as the depth buffer: the lower base line is in front, then the one further right.
-      const sort = fy + def.fh * TS - (def.flat ? 6 : 0);
+      const sort = frontLine(world, id);
       if (sort > bestSort || (sort === bestSort && left > bestTie)) {
         best = id;
         bestSort = sort;

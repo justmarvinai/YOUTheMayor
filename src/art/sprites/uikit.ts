@@ -24,3 +24,18 @@ export function slot9(c: SlotColours): Pix {
   for (const [x, y] of [[0, 0], [11, 0], [0, 11], [11, 11]] as const) p.clr(x, y);
   return p;
 }
+
+/**
+ * A puff of the trail that leads from a thought bubble's panel to whoever thinks it: the big one goes by the panel,
+ * the small one by the thinker. In the panel's colours, lit from the top left like its frame.
+ */
+export function thoughtPuff(cols: readonly string[], big: boolean): Pix {  // cols: [outline, light, mid, dark, inner, fill]
+  const [K, L, M, D] = cols;
+  // Shaded as a little ball in the colours of the frame, so the puffs read as part of the panel's rim.
+  const rows = big
+    ? ['..KKK..', '.KLLMK.', 'KLLMMDK', 'KLMMMDK', 'KMMMDDK', '.KDDDK.', '..KKK..']
+    : ['.KK.', 'KLMK', 'KMDK', '.KK.'];
+  const p = new Pix((rows[0] as string).length, rows.length);
+  p.map(rows, { K, L, M, D });
+  return p;
+}

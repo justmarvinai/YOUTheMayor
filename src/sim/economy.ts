@@ -26,6 +26,8 @@ const MS_PER_TICK = 1000 / TPS;
 export const BEAUTY_RADIUS = 3;
 /** The widest customer radius of any shop: how far a change of residents can reach. */
 const CUSTOMER_REACH = Math.max(0, ...BUILDINGS.map((d) => d.customers?.radius ?? 0));
+/** How far the top-left tile of a shop with customers can lie from its far edge: its widest footprint, less one. */
+const SHOP_SPAN = Math.max(0, ...BUILDINGS.map((d) => (d.customers ? Math.max(d.fw, d.fh) - 1 : 0)));
 /** Input within this long counts as being at the game: bubbles appear only then. */
 const ATTENDED_MS = 3 * 60_000;
 const HOUR_MS = 3_600_000;
@@ -140,6 +142,7 @@ export class Economy implements WorldListener {
   private foodUse = 0;
   private nextBubble = 1;
   private readonly seen = new Set<number>();
+  private readonly near: number[] = [];
 
   constructor(world: World, random: Stream) {
     this.world = world;
@@ -357,6 +360,29 @@ export class Economy implements WorldListener {
     const now = Math.floor(this.world.now);
     if (Number.isFinite(e.born[id] as number)) return now;
     return now - Math.floor(hash2(e.x[id] as number, e.y[id] as number, 51) * grow.frames * grow.stageSeconds * 1000);
+  }
+
+  /** Whether the residents of home `id` count as customers of at least one shop (the rule of `terms`). */
+  nearShop(id: number): boolean {
+    const w = this.world;
+    const e = w.entities;
+    const [cx, cy] = this.centre(id, BUILDINGS[e.def[id] as number] as BuildingDef);
+    const r = CUSTOMER_REACH;
+    for (const s of w.entitiesInRect(cx - r - SHOP_SPAN, cy - r - SHOP_SPAN, cx + r, cy + r, this.near)) {
+      const def = BUILDINGS[e.def[s] as number] as BuildingDef;
+      const c = def.customers;
+      if (!c) continue;
+      const x = e.x[s] as number;
+      const y = e.y[s] as number;
+      if (
+        cx >= x - c.radius &&
+        cx <= x + def.fw - 1 + c.radius &&
+        cy >= y - c.radius &&
+        cy <= y + def.fh - 1 + c.radius
+      )
+        return true;
+    }
+    return false;
   }
 
   /** The tile a building's residents or Beauty count on: the middle of its footprint. */

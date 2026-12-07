@@ -50,6 +50,12 @@ export interface ToolHost {
   say(text: string, tone: Tone): void;
   /** The tool, the selection or the city changed: the interface shows them again. */
   changed(): void;
+  /**
+   * The citizens, who are not the tools' business. A click of the select tool at (wx, wy), where `building` (or -1)
+   * was hit, goes to them first: true if a citizen was there and took it. `drop` stops talking to one: true if
+   * there was one.
+   */
+  readonly citizens?: { tap(wx: number, wy: number, building: number): boolean; drop(): boolean };
 }
 
 /** The part of the world on screen, in art pixels. */
@@ -115,6 +121,7 @@ export class Tools {
     if (tool.kind === 'build') this.variant = pickVariant(this.city, BUILDINGS[tool.def] as BuildingDef);
     this.keepLook = false;
     if (tool.kind !== 'select' && tool.kind !== 'move') this.selected = -1;
+    if (tool.kind !== 'select') this.host.citizens?.drop();
     this.hint();
     this.host.changed();
   }
@@ -227,6 +234,15 @@ export class Tools {
     const tool = this.tool;
     if (tool.kind === 'select') {
       const id = pickBuilding(city.world, this.host.art, wx, wy);
+      // A citizen in front of the building, or anywhere else, takes the click: one thing is shown at a time.
+      if (this.host.citizens?.tap(wx, wy, id)) {
+        if (this.selected >= 0) {
+          this.selected = -1;
+          this.hint();
+          this.host.changed();
+        }
+        return;
+      }
       // A ripe field is harvested by the click that would select it (docs/ECONOMY.md section 7).
       if (id >= 0 && city.economy.harvest(id)) {
         this.host.changed();
@@ -304,7 +320,7 @@ export class Tools {
       this.host.changed();
       return true;
     }
-    return false;
+    return this.host.citizens?.drop() ?? false;
   }
 
   /**

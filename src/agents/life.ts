@@ -146,6 +146,8 @@ export class Agent {
   gate = Number.NaN;
   /** For the name and the thought shown when it is clicked. */
   seed = 0;
+  /** How often the mayor clicked it: each click brings another thought. */
+  asked = 0;
   /** The next car in the same tile bucket this frame. */
   next: Agent | null = null;
 }
@@ -169,6 +171,8 @@ export class Life {
   readonly budget: LifeBudget = { people: 400, cars: 200 };
   /** Agents that went into a building since the start: for tests. */
   entered = 0;
+  /** The person the mayor is talking to, who stands still meanwhile; null for none. */
+  private holding: Agent | null = null;
   private readonly world: World;
   private readonly rng: () => number;
   private readonly agents: Agent[] = [];
@@ -295,7 +299,7 @@ export class Life {
       const x = Math.round(a.x);
       if (a.kind === PERSON) {
         const y = Math.round(a.y);
-        const frame = a.pause > 0 ? 0 : 1 + (Math.floor(this.clock * STEP_FPS + a.phase) & 1);
+        const frame = a.pause > 0 || a === this.holding ? 0 : 1 + (Math.floor(this.clock * STEP_FPS + a.phase) & 1);
         sink.shadow(x, y, this.personShadow);
         // One line lower than the feet, so someone at a building's front edge is drawn in front of it.
         sink.object(x, y, y + 1, (this.looks[a.look] as number[])[frame] as number);
@@ -323,10 +327,43 @@ export class Life {
     for (let i = 0; i < this.count; i++) fn(this.agents[i] as Agent);
   }
 
+  /**
+   * The person drawn at the world point (wx, wy), or null; the one in front where several overlap. `slop` widens
+   * every figure by that many art pixels on each side, so that a small one is easy to hit from far out.
+   */
+  personAt(wx: number, wy: number, slop = 0): Agent | null {
+    let best: Agent | null = null;
+    let front = Number.NEGATIVE_INFINITY;
+    for (let i = 0; i < this.count; i++) {
+      const a = this.agents[i] as Agent;
+      if (a.kind !== PERSON) continue;
+      const x = Math.round(a.x);
+      const y = Math.round(a.y);
+      // The figure with its outline: seven pixels wide around x, from eleven rows above the feet to the feet.
+      if (wx < x - 3 - slop || wx >= x + 4 + slop || wy < y - 10 - slop || wy >= y + 1 + slop) continue;
+      if (y > front) {
+        best = a;
+        front = y;
+      }
+    }
+    return best;
+  }
+
+  /** Stop a person to talk to them, or let them go on with null. They stand until let go, or until out of sight. */
+  hold(a: Agent | null): void {
+    this.holding = a?.alive && a.kind === PERSON ? a : null;
+  }
+
+  /** The person the mayor is talking to; null when none, or when they have gone out of sight. */
+  get held(): Readonly<Agent> | null {
+    return this.holding;
+  }
+
   // ── moving ──────────────────────────────────────────────────────────────────────────────
 
   /** Move an agent on. False when it is gone: into a building, or off every way. */
   private move(a: Agent, dt: number): boolean {
+    if (a === this.holding) return true;
     if (a.pause > 0) {
       a.pause -= dt;
       return true;
@@ -591,6 +628,7 @@ export class Life {
     a.look = Math.floor(r() * (kind === CAR ? CAR_COLOURS.length : LOOKS));
     a.phase = r() * 2;
     a.seed = Math.floor(r() * 4294967296);
+    a.asked = 0;
     a.route.length = 0;
     a.ri = 0;
     a.target = -1;
@@ -607,6 +645,7 @@ export class Life {
     const last = this.count - 1;
     const a = this.agents[i] as Agent;
     a.alive = false;
+    if (a === this.holding) this.holding = null;
     if (a.kind === PERSON) this.nPeople--;
     else this.nCars--;
     this.agents[i] = this.agents[last] as Agent;

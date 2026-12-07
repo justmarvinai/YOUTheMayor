@@ -7,7 +7,7 @@ Version **0.0.1 is the first full release.** Everything before it is a developme
 | | |
 |---|---|
 | **Current milestone** | M5 Life: in development (allowed 2026-12-07). |
-| **Status** | M4 is finished and the owner kept its art as it is (question 61). In M5 the road graph, citizens, traffic, particles and animated buildings are done; clicking a citizen is next. |
+| **Status** | M4 is finished and the owner kept its art as it is (question 61). In M5 the road graph, citizens, traffic, particles, animated buildings and clicking a citizen are done; the blimp and boats are next. |
 | **Open with the owner** | Nothing. |
 | **Next action** | Build M5 item by item, in the order of the list below. When M5 is finished, stop and ask before M6. |
 
@@ -144,7 +144,7 @@ Checked on 2026-12-07 with scripted players on the real simulation: 4.5 to 8 min
 - [x] Vehicles: lanes, junction turns, spacing, headlights at night
 - [x] Particles: chimney smoke, dust, sparks, coins, confetti
 - [x] Animated buildings wired up (fountain, turbine, flag, crops)
-- [ ] Clicking a citizen shows a name and a thought
+- [x] Clicking a citizen shows a name and a thought
 - [ ] Blimp crossing (not clickable yet), boats on water
 - [ ] Performance settings: automatic scaling of agents and particles
 - Art: citizen extras (hats, children, workers), bus, van, truck, boats, blimp

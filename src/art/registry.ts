@@ -22,7 +22,7 @@ import { lampPost, roadTile } from './sprites/roads';
 import { bank, market } from './sprites/shops';
 import { birdFrames, cloudShadow } from './sprites/sky';
 import { barSegment, button9, frame9 } from './sprites/ui';
-import { SLOT, SLOT_HOVER, SLOT_SELECTED, slot9 } from './sprites/uikit';
+import { SLOT, SLOT_HOVER, SLOT_SELECTED, slot9, thoughtPuff } from './sprites/uikit';
 import { type CarSet, carSprites } from './sprites/vehicles';
 import { bakery, generalStore, lemonadeStand, villageMinis, well } from './sprites/village';
 
@@ -42,6 +42,8 @@ export interface UiArt {
   bar: Record<BarRamp, Sprite>;
   /** 12×12 inset nine-slices for the build bar's slots. */
   slot: { up: Sprite; hover: Sprite; selected: Sprite };
+  /** The puffs of the trail under a citizen's thought: 7×7 by the panel, 4×4 by the citizen. */
+  thought: { big: Sprite; small: Sprite };
 }
 
 export interface SpriteSet {
@@ -218,6 +220,7 @@ function buildSprites(): SpriteSet {
       }),
       bar: record(['gold', 'teal', 'blue', 'red'] as const, (k) => spr(barSegment(PAL[k]))),
       slot: { up: spr(slot9(SLOT)), hover: spr(slot9(SLOT_HOVER)), selected: spr(slot9(SLOT_SELECTED)) },
+      thought: { big: spr(thoughtPuff(PANEL, true)), small: spr(thoughtPuff(PANEL, false)) },
     },
     path: Array.from({ length: 16 }, (_, m) => gravelPath(m)),
     dirt: Array.from({ length: 16 }, (_, m) => dirtTrack(m)),
@@ -318,6 +321,8 @@ function indexSprites(S: SpriteSet): { sprites: Map<string, Sprite>; glows: Map<
   add('ui.slot', S.ui.slot.up);
   add('ui.slot.hover', S.ui.slot.hover);
   add('ui.slot.selected', S.ui.slot.selected);
+  add('ui.thought.big', S.ui.thought.big);
+  add('ui.thought.small', S.ui.thought.small);
 
   return { sprites, glows };
 }

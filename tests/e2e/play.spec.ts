@@ -1,8 +1,10 @@
 // The feel of play in a real browser, against the production build: bubbles that a click pops and whose coins fly
-// to the counter, a ripe field harvested by its bubble, the upgrades panel, the celebration of a new rank, and
-// decorations: the Decor tab's sub-categories, a chosen look that stays, and Beauty on the card of a home nearby.
+// to the counter, a ripe field harvested by its bubble, the upgrades panel, the celebration of a new rank,
+// decorations (the Decor tab's sub-categories, a chosen look that stays, and Beauty on the card of a home nearby),
+// and a citizen who stops to tell the mayor their name and what they think.
 import { expect, type Page, test } from '@playwright/test';
 import { BUILDINGS, buildingIndex } from '../../src/data/buildings';
+import { coverCode } from '../../src/data/covers';
 import { t } from '../../src/data/strings';
 import { grant, openWorld, type WorldHandle } from './helpers';
 
@@ -266,4 +268,103 @@ test('decorations: the Decor tab sorts by kind, R chooses a look that stays, and
   expect(await handle(page, (mm) => mm.tools.selected)).toBe(home);
   await expect(card).toContainText(beauty as string);
   expect(errors).toEqual([]);
+});
+
+/** What the citizen test reaches: the people about, and who is held. */
+interface LifeHandle extends WorldHandle {
+  life: {
+    people: number;
+    held: { seed: number } | null;
+    each(fn: (a: { kind: number; x: number; y: number; ty: number; seed: number }) => void): void;
+  };
+}
+
+test('a click on a citizen shows their name and a thought; Escape, or a click elsewhere, lets them walk on', async ({
+  page,
+}) => {
+  await openWorld(page, 'life=1&bubbles=0&x=0&y=4&zoom=3');
+  const ROAD = coverCode('road.asphalt');
+  // A street of cottages north of a road, and nothing south of it, so everyone on the road is in plain sight.
+  const homes = await page.evaluate(
+    ([road, cottage]) => {
+      const mm = (window as unknown as { mm: WorldHandle }).mm;
+      for (let ty = 1; ty < 10; ty++) for (let tx = -20; tx < 20; tx++) mm.world.setNature(tx, ty, 0);
+      for (let tx = -18; tx <= 18; tx++) mm.world.setCover(tx, 4, road as number);
+      const out: number[] = [];
+      for (let tx = -16; tx <= 14; tx += 3) out.push(mm.world.place(cottage as number, tx, 2));
+      return out;
+    },
+    [ROAD, COTTAGE],
+  );
+  expect(homes.every((id) => id >= 0)).toBe(true);
+  await page.waitForFunction(() => (window as unknown as { mm: LifeHandle }).mm.life.people >= 4);
+  await page.waitForTimeout(2500);
+  // Everyone stands where they are from here, so the click finds them.
+  await page.evaluate(() => {
+    (window as unknown as { mm: LifeHandle }).mm.state.animate = false;
+  });
+  /** Someone on the road who is on screen and clear of the HUD, as a point on them in CSS pixels. */
+  const someone = (): Promise<{ x: number; y: number; seed: number } | null> =>
+    page.evaluate(() => {
+      const mm = (window as unknown as { mm: LifeHandle }).mm;
+      const canvas = mm.renderer.gl.canvas as HTMLCanvasElement;
+      const k = canvas.width / canvas.clientWidth;
+      const cam = mm.camera;
+      const ox = Math.round(canvas.width / 2 - cam.x * cam.zoom);
+      const oy = Math.round(canvas.height / 2 - cam.y * cam.zoom);
+      let found: { x: number; y: number; seed: number } | null = null;
+      mm.life.each((a) => {
+        if (found || a.kind !== 0 || a.ty !== 4) return;
+        const x = (ox + (Math.round(a.x) + 0.5) * cam.zoom) / k;
+        const y = (oy + (Math.round(a.y) - 5) * cam.zoom) / k;
+        if (document.elementFromPoint(x, y)?.classList.contains('world-canvas')) found = { x, y, seed: a.seed };
+      });
+      return found;
+    });
+  const who = await someone();
+  expect(who).not.toBeNull();
+  const at = who as { x: number; y: number; seed: number };
+  // The pointer says a citizen can be clicked.
+  await page.mouse.move(at.x, at.y);
+  await expect(page.locator('.world-stage')).toHaveClass(/is-citizen/);
+  await page.mouse.click(at.x, at.y);
+  const bubble = page.locator('.thought');
+  await expect(bubble).toBeVisible();
+  const name = ((await bubble.locator('h3').textContent()) ?? '').split(' ');
+  expect(t('citizen.names.first').split(' ')).toContain(name[0]);
+  expect(t('citizen.names.last').split(' ')).toContain(name[1]);
+  const said = (await bubble.locator('div').textContent()) ?? '';
+  expect(said.length).toBeGreaterThan(10);
+  const held = await page.evaluate(() => (window as unknown as { mm: LifeHandle }).mm.life.held?.seed ?? null);
+  expect(held).not.toBeNull();
+  expect(await page.evaluate(() => (window as unknown as { mm: LifeHandle }).mm.tools.selected)).toBe(-1);
+  // The bubble is over the citizen, clear of the top bar.
+  const box = (await bubble.boundingBox()) as { x: number; y: number; width: number; height: number };
+  expect(box.y + box.height).toBeLessThan(at.y);
+  expect(box.x).toBeLessThan(at.x);
+  expect(box.x + box.width).toBeGreaterThan(at.x);
+  await page.screenshot({ path: 'test-results/citizen-thought.png' });
+
+  // Escape lets them go.
+  await page.keyboard.press('Escape');
+  await expect(bubble).toBeHidden();
+  expect(await page.evaluate(() => (window as unknown as { mm: LifeHandle }).mm.life.held)).toBeNull();
+
+  // Talk to them again, then click a cottage: the cottage is selected and the citizen walks on.
+  await page.mouse.click(at.x, at.y);
+  await expect(bubble).toBeVisible();
+  const cottage = await page.evaluate((id) => {
+    const mm = (window as unknown as { mm: WorldHandle }).mm;
+    const canvas = mm.renderer.gl.canvas as HTMLCanvasElement;
+    const k = canvas.width / canvas.clientWidth;
+    const cam = mm.camera;
+    const ox = Math.round(canvas.width / 2 - cam.x * cam.zoom);
+    const oy = Math.round(canvas.height / 2 - cam.y * cam.zoom);
+    const e = mm.world.entities;
+    return [(ox + ((e.x[id] as number) + 1) * 16 * cam.zoom) / k, (oy + ((e.y[id] as number) + 1) * 16 * cam.zoom) / k];
+  }, homes[5] as number);
+  await page.mouse.click(cottage[0] as number, cottage[1] as number);
+  await expect(bubble).toBeHidden();
+  expect(await page.evaluate(() => (window as unknown as { mm: LifeHandle }).mm.tools.selected)).toBe(homes[5]);
+  expect(await page.evaluate(() => (window as unknown as { mm: LifeHandle }).mm.life.held)).toBeNull();
 });

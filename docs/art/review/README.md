@@ -2,6 +2,14 @@
 
 One set of sheets per batch of art, for the owner to look at. Sprites are shown enlarged on the grass colour, the way they are judged while drawing. Newest batch first.
 
+## M5: a citizen's thought (2026-12-07)
+
+The bubble is a standard panel; the two puffs of its trail are new interface art, 7×7 and 4×4, shaded as little balls in the panel's frame colours and lit from the top left. A first version with the panel's dark fill inside read as holes in the street; the frame colours read as part of the bubble.
+
+| Sheet | Shows |
+|---|---|
+| `m5-thought.png` | The game at zoom 3 on a 2× screen: a citizen's thought over their head by day, one that hangs below a citizen near the top bar, one at night, and one at zoom 1; then the trail and the citizen close up on a 4× screen. |
+
 ## M5: smoke, dust and the animated buildings (2026-12-07)
 
 No sprite was drawn for these. The particles follow the art bible (section 12) to the number; the sheet shows them so they can be judged before trouble uses the dark ones.

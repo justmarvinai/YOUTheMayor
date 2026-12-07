@@ -88,7 +88,8 @@ src/
                          bar, rank, build bar, card, upgrades, banners; model.ts works out what it shows).
                          Plain DOM: worldpage.ts (the game page), juice.ts (bubbles, flying coins, numbers,
                          confetti and fireworks on two canvases), title.ts (the temporary title screen of
-                         M4), tools.ts (the build tools, the ghost and the land overlay), pointer.ts and
+                         M4), tools.ts (the build tools, the ghost and the land overlay), thought.ts (a
+                         clicked citizen's thought bubble), pointer.ts and
                          wheel.ts (mouse, touch and wheel), saving.ts (the page's saves: autosave, slots,
                          export and import), savepanel.ts (the temporary save panel of M3), devpage.ts (the
                          sprite sheets, at `?view=art`)
@@ -265,6 +266,7 @@ How it is built (M5):
 
 - `agents/roadgraph.ts` reads the ground: which tiles people and cars may use and how they join, the line across a tile from one edge to another (lanes, pavements, turns), the door of a building, and a short search for a route. It keeps no copy of the world.
 - `agents/life.ts` holds the people and cars in a pool. A census of the area around the camera (homes, doors, way tiles) is taken again only when the camera leaves the area or a region there changes its revision; between censuses a frame touches only the agents. Cars are sorted into buckets by tile each frame for the checks between cars. The randomness is a stream of its own, so the simulation never sees it, and nothing is saved.
+- `agents/thoughts.ts` chooses a clicked citizen's name and thought from the city as it is: hints at what the area is short of, the errand, or the day. `ui/thought.ts` is the bubble, placed by the frame loop over the citizen, whom `Life.hold` keeps standing meanwhile.
 - `render/live.ts` is the live layer: instance lists filled anew each frame, drawn in the same shadow, object and glow passes as the regions, with positions relative to a region corner near the view so they fit the 16-bit instance format anywhere in an endless world.
 
 ## 6. Content as data

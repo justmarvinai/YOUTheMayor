@@ -4,7 +4,9 @@
 // waits behind the title screen; the time it spent unplayed is paid as idle income when play begins.
 // One city is shown at a time. A renderer belongs to one world, so another city gets a canvas and a renderer of
 // its own.
-import { Life } from '../agents/life';
+import { type Agent, Life } from '../agents/life';
+import { STROLL } from '../agents/roadgraph';
+import { citizenName, thought } from '../agents/thoughts';
 import type { Art } from '../art/registry';
 import { ZERO } from '../core/decimal';
 import { randomSeed } from '../core/ids';
@@ -13,6 +15,7 @@ import { BUILDINGS, type BuildingDef } from '../data/buildings';
 import { START } from '../data/start';
 import { type StringKey, t } from '../data/strings';
 import { type Camera, pan, screenToWorld, viewOf, worldToScreen, ZOOMS, zoomAt, zoomIndex } from '../render/camera';
+import { frontLine } from '../render/pick';
 import { Renderer } from '../render/renderer';
 import { City, foundCity } from '../sim/city';
 import type { AwayEarnings } from '../sim/economy';
@@ -24,6 +27,7 @@ import { Juice } from './juice';
 import { attachPointer } from './pointer';
 import { SavePanel } from './savepanel';
 import { Saving } from './saving';
+import { ThoughtBubble } from './thought';
 import { TitleScreen } from './title';
 import { Tools } from './tools';
 import { WheelZoom } from './wheel';
@@ -42,6 +46,10 @@ const GLIDE_MS = 1200;
 /** Behind the title screen the camera sways this far to each side, in art pixels, once in this many milliseconds. */
 const DRIFT_PX = 24;
 const DRIFT_MS = 56_000;
+/** How far beside a citizen a click still reaches them, in CSS pixels: they are small. */
+const CITIZEN_SLOP = 4;
+/** Citizens and cars are about from this many art pixels per texel down: zoom 1/2 and closer. */
+const LIFE_STEP = 2;
 
 /** What tests and tools may reach when the page is opened with ?test=1. */
 export interface TestHandle {
@@ -157,7 +165,45 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
       if (city) hud?.refresh();
       stage.classList.toggle('is-tool', tools.tool.kind !== 'select');
     },
+    citizens: { tap: (wx, wy, building) => talkTo(wx, wy, building), drop: () => letGo() },
   });
+
+  // ── the citizen the mayor talks to ──
+  const bubble = new ThoughtBubble(art);
+  /** The person at a world point, while citizens are about (close zoom), or null. */
+  const personAt = (wx: number, wy: number): Agent | null => {
+    if (!life || !canvas || viewOf(camera, canvas.width, canvas.height).step > LIFE_STEP) return null;
+    return life.personAt(wx, wy, (CITIZEN_SLOP * ratio()) / camera.zoom);
+  };
+  /**
+   * A click of the select tool where `building` (or -1) was hit: a citizen there, unless the building stands in
+   * front of them, stops and says what they think. True if one did.
+   */
+  const talkTo = (wx: number, wy: number, building: number): boolean => {
+    const c = city;
+    const who = c ? personAt(wx, wy) : null;
+    if (!c || !life || !who || (building >= 0 && frontLine(c.world, building) > Math.round(who.y) + 1)) {
+      letGo();
+      return false;
+    }
+    life.hold(who);
+    const mind = {
+      seed: who.seed,
+      asked: who.asked++,
+      strolling: who.mode === STROLL,
+      home: who.home,
+      target: who.target,
+    };
+    bubble.show(citizenName(who.seed), thought(c, mind));
+    return true;
+  };
+  /** Stop talking to the citizen, who walks on. True if there was one. */
+  const letGo = (): boolean => {
+    const was = bubble.open;
+    life?.hold(null);
+    bubble.hide();
+    return was;
+  };
   hud = new Hud({
     city: () => city as City,
     tools,
@@ -410,6 +456,7 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
   if (q.get('hud') !== '0')
     // The side columns come last, so on a small screen the save panel lies over the build bar, not under it.
     page.append(
+      bubble.element,
       hud.element,
       el('div', { class: 'hud-left' }, devButton, debug, controls),
       el('div', { class: 'hud-right' }, cityPanel, savePanel.element),
@@ -620,7 +667,7 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     const view = viewOf(camera, cv.width, cv.height);
     tools.draw(r.overlay, view, state.time);
     // People and cars live at close zoom only; far out the traffic is dots.
-    const people = life && view.step <= 2 ? life : null;
+    const people = life && view.step <= LIFE_STEP ? life : null;
     const lifeAt = performance.now();
     people?.update(state.animate ? dt : 0, view);
     lifeMs.push(performance.now() - lifeAt);
@@ -632,10 +679,29 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
       live: people ? (sink) => people.draw(sink) : undefined,
       particles: lively,
     });
+    // The citizen the mayor talks to: the thought stays by them while they are about.
+    if (bubble.open) {
+      const held = people?.held;
+      if (!held) letGo();
+      else {
+        const k = ratio();
+        const x = Math.round(held.x);
+        const y = Math.round(held.y);
+        const [sx, head] = worldToScreen(camera, cv.width, cv.height, x + 0.5, y - 10);
+        const feet = worldToScreen(camera, cv.width, cv.height, x, y + 1)[1];
+        const vh = cv.height / k;
+        const band = hud?.free ?? { top: 0, bottom: vh };
+        bubble.place({ x: sx / k, head: head / k, feet: feet / k }, cv.width / k, vh, band.top, band.bottom);
+      }
+    }
     if (effects) {
       (juice as Juice).frame(now, cv.width, cv.height);
       stage.classList.toggle('is-bubble', hover !== null && (juice as Juice).hits(hover[0], hover[1]));
     }
+    stage.classList.toggle(
+      'is-citizen',
+      hover !== null && tools.tool.kind === 'select' && personAt(...toWorld(hover[0], hover[1])) !== null,
+    );
     const s = r.stats;
     cpuMs.push(s.cpuMs);
     if (cpuMs.length > 240) cpuMs.shift();

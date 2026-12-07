@@ -11,8 +11,9 @@ const all = [...art.sprites.entries()];
 describe('the sprite registry', () => {
   it('holds every sprite of the prototype, and the new art, under a stable, well-formed id', () => {
     // 224 from the prototype, then the 16 gravel path tiles and the 3 build-bar slots (M3), then the art of M4:
-    // 8 looks of four buildings, 34 decorations, 16 dirt track tiles and 26 build-bar miniatures.
-    expect(all.length).toBe(224 + 16 + 3 + 8 + 34 + 16 + 26);
+    // 8 looks of four buildings, 34 decorations, 16 dirt track tiles and 26 build-bar miniatures; then the two
+    // puffs of a citizen's thought (M5).
+    expect(all.length).toBe(224 + 16 + 3 + 8 + 34 + 16 + 26 + 2);
     for (const [id] of all) expect(id).toMatch(SPRITE_ID);
     for (const id of ['home.cottage.v0', 'home.glass-tower.v2', 'industry.farm-field.lavender.s3', 'civic.town-hall'])
       expect(art.sprites.has(id), id).toBe(true);
