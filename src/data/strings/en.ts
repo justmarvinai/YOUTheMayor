@@ -403,6 +403,7 @@ export const en = {
   'problem.materials.short': 'Not enough in the stockpile: it takes {list}.',
   'amount.material': '{amount} {material}',
   'problem.locked': 'That is not open yet: it comes with a higher City Rank.',
+  'problem.needs': 'Not enough of its needs are met yet.',
   'done.bought': 'The plot is yours.',
   'done.undo': 'Undone.',
   'done.undo.none': 'Nothing to undo.',

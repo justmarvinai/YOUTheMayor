@@ -11,13 +11,25 @@
 // need's cover grid, and the homes under the stamp are asked again which needs they have; the city keeps, for each
 // need, how many citizens have it. Citizens eat what their supply needs ask of the stockpile as one more piece of
 // work per material, so a tick still costs the number of types.
+//
+// Happiness (docs/ECONOMY.md section 4) depends only on how many of a home's cover needs it has and on the city as a
+// whole, so the economy keeps homes in rows by type and by set of cover needs, each row with its count and the sum
+// of its local multipliers. The rent of a type is a sum over its rows, and the citizens' average over all rows.
 import { D, type Decimal, ZERO } from '../core/decimal';
 import { hash2, type Stream } from '../core/rng';
-import { BUILDINGS, type BuildingDef, mainOutput, produces, type Synergy } from '../data/buildings';
+import {
+  BUILDINGS,
+  type BuildingDef,
+  type Cost,
+  EVOLVED_FROM,
+  mainOutput,
+  produces,
+  type Synergy,
+} from '../data/buildings';
 import { ROAD_BONUS } from '../data/covers';
 import { ECONOMY } from '../data/economy';
 import { MATERIAL_DEFS, MATERIALS, type MaterialId } from '../data/materials';
-import { COVER_NEEDS, coverBit, EATEN_NEEDS, type NeedDef } from '../data/needs';
+import { COVER_NEEDS, coverBit, EATEN_NEEDS, NEEDS, type NeedDef } from '../data/needs';
 import { RANKS, type RankDef, rankDef } from '../data/ranks';
 import { UPGRADES, type UpgradeDef, upgradeDef } from '../data/upgrades';
 import { CoverGrid, PointGrid } from './auras';
@@ -70,6 +82,17 @@ const SERVES = Uint32Array.from(BUILDINGS, (d) =>
 );
 /** The types that are homes: a change of cover asks only them again. */
 const HOME_TYPES = Uint8Array.from(BUILDINGS, (d) => (d.home ? 1 : 0));
+/** The home types, in the order of BUILDINGS, and each type's place among them (-1 for any other type). */
+const HOME_DEFS: readonly number[] = BUILDINGS.flatMap((d, i) => (d.home ? [i] : []));
+const HOME_ROW = Int32Array.from(BUILDINGS, (_, i) => HOME_DEFS.indexOf(i));
+/** How many sets of cover needs a home can have, and how many needs are in each set. */
+const SETS = 1 << COVER_NEEDS.length;
+const SIZE = Uint8Array.from({ length: SETS }, (_, m) => {
+  let n = 0;
+  for (let k = m; k; k &= k - 1) n++;
+  return n;
+});
+const MOOD = ECONOMY.happiness;
 /**
  * Where the citizens' use of each eaten need keeps its pace in the stockpile: in the slots after the building types,
  * in the order of EATEN_NEEDS.
@@ -97,6 +120,16 @@ export function nextMilestone(n: number): number {
   for (const at of m.at) if (n < at) return at;
   const last = m.at[m.at.length - 1] as number;
   return last + (Math.floor((n - last) / m.every) + 1) * m.every;
+}
+
+/**
+ * The factor of a happiness from 0 to 100 (docs/ECONOMY.md section 4): ×1 at neutral, rising evenly to ×`cap` at
+ * 100 and falling evenly to ×(1 − low) at 0.
+ */
+export function moodFactor(h: number, cap: number = MOOD.cap): number {
+  return h >= MOOD.neutral
+    ? 1 + ((h - MOOD.neutral) / (100 - MOOD.neutral)) * (cap - 1)
+    : 1 - ((MOOD.neutral - h) / MOOD.neutral) * MOOD.low;
 }
 
 /** The Beauty bonus for so many Beauty points: the first decorations count most, the total stays below the cap. */
@@ -178,6 +211,35 @@ export interface PowerState {
   readonly brownout: number;
 }
 
+/** How happy the city is (docs/ECONOMY.md section 4): its citizens' average, and where it comes from. */
+export interface Mood {
+  /** Whether homes have needs yet. Before, every home is neutral and happiness changes nothing. */
+  readonly open: boolean;
+  /** The citizens' average happiness, 0 to 100, and the factor of everything the city earns and makes. */
+  readonly value: number;
+  readonly factor: number;
+  /** On average, the points the citizens have from their needs; the points they lose to hunger and a brownout. */
+  readonly needs: number;
+  readonly hunger: number;
+  readonly brownout: number;
+}
+
+/** How happy one home is, and why. */
+export interface HomeMood {
+  /** Its happiness, 0 to 100, and the factor of its rent. */
+  readonly value: number;
+  readonly factor: number;
+  /** The points it has from its needs, and loses to hunger and a brownout. */
+  readonly needs: number;
+  readonly hunger: number;
+  readonly brownout: number;
+  /** How many of its open needs are met in full, and how many are open. */
+  readonly met: number;
+  readonly open: number;
+}
+
+const CALM: Mood = { open: false, value: MOOD.neutral, factor: 1, needs: 0, hunger: 0, brownout: 0 };
+
 /** How far a city is from its next rank. */
 export interface RankGoal {
   readonly rank: number;
@@ -226,6 +288,12 @@ export class Economy implements WorldListener {
   /** For each cover need: the citizens who have it, and the homes. */
   readonly coveredCitizens = new Float64Array(COVER_NEEDS.length);
   readonly coveredHomes = new Int32Array(COVER_NEEDS.length);
+  /**
+   * For each home type and each set of cover needs (the bits of `met`), at [row × SETS + set]: how many homes of
+   * the type have exactly that set, and the sum of their local multipliers.
+   */
+  private readonly homesIn = new Int32Array(HOME_DEFS.length * SETS);
+  private readonly localIn = new Float64Array(HOME_DEFS.length * SETS);
   population = 0;
   /** World time of the player's last input. */
   lastInput = 0;
@@ -257,6 +325,19 @@ export class Economy implements WorldListener {
   private dark = false;
   /** For each eaten need: whether the citizens went short of it in the last tick, for the news. */
   private readonly short = EATEN_NEEDS.map(() => false);
+  /** The city's happiness as last worked out. */
+  private mood: Mood = CALM;
+  /** The cover needs open at the city's rank, as bits, and how many needs are open in all. */
+  private openSet = 0;
+  private openNeeds = 0;
+  /** The open supply needs: their shares summed, and how many of them are met in full. */
+  private supplyMet = 0;
+  private supplyFull = 0;
+  /** The happiness of a home with so many of its cover needs met, from none to all, and the factor of its rent. */
+  private readonly moodBy = new Float64Array(COVER_NEEDS.length + 1).fill(MOOD.neutral);
+  private readonly rentBy = new Float64Array(COVER_NEEDS.length + 1).fill(1);
+  /** The share of each eaten need that happiness was worked out with: when one changes, it is worked out again. */
+  private readonly fed = new Float64Array(EATEN_NEEDS.length).fill(1);
   private unitPrice: Decimal[] = MATERIALS.map(() => ZERO);
   private seenRank = 0;
   private nextBubble = 1;
@@ -274,24 +355,21 @@ export class Economy implements WorldListener {
   /** The price of the next building of a type: base × growth ^ owned. */
   price(def: number): Decimal {
     const c = (BUILDINGS[def] as BuildingDef).cost;
-    if (!c) return ZERO;
-    return c.growth === 1
-      ? D(c.base)
-      : D(c.growth)
-          .pow(this.count[def] as number)
-          .times(c.base);
+    return c ? coinsOf(c, this.count[def] as number) : ZERO;
   }
 
-  /** What demolishing one gives back: exactly what the last one cost. */
+  /**
+   * What demolishing one gives back: exactly what the last one cost. For a home of a tier homes evolve into, that is
+   * the fee of the last evolution into it, and what one more of the tier it evolved from costs now (that tier's own
+   * fee and the tier below, down to the home that is bought), so that building, evolving and demolishing again is
+   * always neutral.
+   */
   refund(def: number): Decimal {
-    const c = (BUILDINGS[def] as BuildingDef).cost;
+    const d = BUILDINGS[def] as BuildingDef;
     const n = this.count[def] as number;
-    if (!c || n <= 0) return ZERO;
-    return c.growth === 1
-      ? D(c.base)
-      : D(c.growth)
-          .pow(n - 1)
-          .times(c.base);
+    if (n <= 0) return ZERO;
+    if (d.evolve) return coinsOf(d.evolve.cost, n - 1).plus(this.worth(EVOLVED_FROM[def] as number));
+    return d.cost ? coinsOf(d.cost, n - 1) : ZERO;
   }
 
   /**
@@ -299,13 +377,43 @@ export class Economy implements WorldListener {
    * to whole units, so they grow more slowly than its price in coins (docs/ECONOMY.md section 2). Most cost none.
    */
   materialPrice(def: number): Bill {
-    return bill(BUILDINGS[def] as BuildingDef, this.count[def] as number);
+    return bill((BUILDINGS[def] as BuildingDef).cost, this.count[def] as number);
   }
 
-  /** What demolishing one gives back of them: exactly what the last one cost. */
+  /** What demolishing one gives back of them: exactly what the last one cost, the way `refund` counts it. */
   materialRefund(def: number): Bill {
+    const d = BUILDINGS[def] as BuildingDef;
     const n = this.count[def] as number;
-    return n > 0 ? bill(BUILDINGS[def] as BuildingDef, n - 1) : [];
+    if (n <= 0) return [];
+    if (d.evolve) return addBills(bill(d.evolve.cost, n - 1), this.materialWorth(EVOLVED_FROM[def] as number));
+    return bill(d.cost, n - 1);
+  }
+
+  /** The fee of the next evolution into a tier of home: its coins, with how many of that tier the city owns. */
+  evolveFee(def: number): Decimal {
+    const c = (BUILDINGS[def] as BuildingDef).evolve?.cost;
+    return c ? coinsOf(c, this.count[def] as number) : ZERO;
+  }
+
+  /** The materials the next evolution into a tier of home costs. */
+  evolveBill(def: number): Bill {
+    return bill((BUILDINGS[def] as BuildingDef).evolve?.cost, this.count[def] as number);
+  }
+
+  /** What one more of a type would cost in coins now: its price, or for an evolved tier its fee and its way there. */
+  private worth(def: number): Decimal {
+    const d = BUILDINGS[def];
+    if (!d) return ZERO;
+    return d.evolve ? this.evolveFee(def).plus(this.worth(EVOLVED_FROM[def] as number)) : this.price(def);
+  }
+
+  /** The same in materials. */
+  private materialWorth(def: number): Bill {
+    const d = BUILDINGS[def];
+    if (!d) return [];
+    return d.evolve
+      ? addBills(this.evolveBill(def), this.materialWorth(EVOLVED_FROM[def] as number))
+      : this.materialPrice(def);
   }
 
   /** Whether the stockpile holds everything a bill asks for. */
@@ -362,6 +470,8 @@ export class Economy implements WorldListener {
     this.powerSupply = supply;
     this.powerDemand = want;
     this.gridShare = supply > 0 ? (want > 0 ? whole(Math.min(1, supply / want)) : 1) : 0;
+    // Happiness next: it scales the rent of every home, and through the citizens' average everything else.
+    this.feel();
     let coins = ZERO;
     let storage = 0;
     const stages: Work[][] = [];
@@ -374,9 +484,12 @@ export class Economy implements WorldListener {
       if (!n) continue;
       const def = BUILDINGS[d] as BuildingDef;
       storage += (def.storage ?? 0) * n;
+      // A home type's local multipliers count each with the factor of its happiness, row by row.
+      const row = HOME_ROW[d] as number;
+      const local = row >= 0 ? this.rentSum(row) : (this.sumLocal[d] as number);
       const m = (this.typeMult[d] as Decimal)
         .times(this.global)
-        .times((this.sumLocal[d] as number) * (def.power?.use ? 1 + this.gridShare : 1));
+        .times(local * (def.power?.use ? 1 + this.gridShare : 1));
       const base = coinBase(def);
       const r = base > 0 ? m.times(base) : ZERO;
       // A shop's stock bonus is as much again as its base, while the stockpile has what it sells.
@@ -423,6 +536,97 @@ export class Economy implements WorldListener {
     this.room = this.rank >= STOCKPILE_RANK ? MATERIALS.map((k) => room.times(MATERIAL_DEFS[k].storage)) : null;
   }
 
+  /**
+   * Work out happiness (docs/ECONOMY.md section 4) from the needs open at the city's rank, the supply needs as the
+   * last tick met them, and the grid: for a home with so many of its cover needs met, its happiness and the factor
+   * of its rent; then the citizens' average, whose factor joins the global multiplier. Costs the rows of the homes.
+   */
+  private feel(): void {
+    let set = 0;
+    let open = 0;
+    let supply = 0;
+    let full = 0;
+    let hunger = 0;
+    for (const need of NEEDS) {
+      if (!this.needOpen(need)) continue;
+      open++;
+      if (need.kind === 'cover') {
+        set |= 1 << coverBit(need.id);
+        continue;
+      }
+      const share = this.shareOf(need);
+      supply += share;
+      if (share >= 1) full++;
+      if (need.eats?.hurts) hunger += MOOD.hunger * (1 - share);
+    }
+    EATEN_NEEDS.forEach((need, k) => {
+      this.fed[k] = this.shareOf(need);
+    });
+    const brownout = open ? MOOD.brownout * this.depth() : 0;
+    this.openSet = set;
+    this.openNeeds = open;
+    this.supplyMet = supply;
+    this.supplyFull = full;
+    for (let c = 0; c <= COVER_NEEDS.length; c++) {
+      const h = open ? clamp(MOOD.neutral + (MOOD.needs * (c + supply)) / open - hunger - brownout) : MOOD.neutral;
+      this.moodBy[c] = h;
+      this.rentBy[c] = moodFactor(h);
+    }
+    let citizens = 0;
+    let sum = 0;
+    let needs = 0;
+    HOME_DEFS.forEach((d, row) => {
+      const per = (BUILDINGS[d] as BuildingDef).home?.citizens ?? 0;
+      for (let m = 0; m < SETS; m++) {
+        const n = this.homesIn[row * SETS + m] as number;
+        if (!n) continue;
+        const c = SIZE[m & set] as number;
+        citizens += n * per;
+        sum += n * per * (this.moodBy[c] as number);
+        if (open) needs += (n * per * MOOD.needs * (c + supply)) / open;
+      }
+    });
+    const value = open && citizens > 0 ? sum / citizens : MOOD.neutral;
+    const factor = moodFactor(value);
+    this.mood = {
+      open: open > 0,
+      value,
+      factor,
+      needs: citizens > 0 ? needs / citizens : 0,
+      hunger: open ? hunger : 0,
+      brownout,
+    };
+    this.mods.set('happiness', factor !== 1 ? [{ stat: 'output', op: 'mul', value: factor }] : []);
+    if (this.mods.version !== this.seenMods) {
+      // Only the global stat changed: the type multipliers and the sale price stay as they were.
+      this.seenMods = this.mods.version;
+      this.global = this.mods.factor('output');
+    }
+  }
+
+  /** A home type's local multipliers, each with the factor of the rent of its row's happiness. */
+  private rentSum(row: number): number {
+    let sum = 0;
+    for (let m = 0; m < SETS; m++) {
+      const local = this.localIn[row * SETS + m] as number;
+      if (local) sum += local * (this.rentBy[SIZE[m & this.openSet] as number] as number);
+    }
+    return sum;
+  }
+
+  /** How deep a brownout is, 0 to 1: 0 while the supply covers at least half of the demand, and without a plant. */
+  private depth(): number {
+    const low = ECONOMY.power.brownout;
+    return this.powerSupply > 0 && this.gridShare < low ? 1 - this.gridShare / low : 0;
+  }
+
+  /** How far a supply need is met, as `supplyShare` says, from what the last refresh and tick left. */
+  private shareOf(need: NeedDef): number {
+    const k = EATEN_NEEDS.indexOf(need);
+    if (k < 0) return this.gridShare;
+    return this.needOpen(need) && this.population > 0 ? (this.stockpile.pace[EATS_SLOT + k] as number) : 1;
+  }
+
   /** The type multiplier: type upgrades and count milestones. */
   typeFactor(def: number): Decimal {
     this.refresh();
@@ -441,14 +645,7 @@ export class Economy implements WorldListener {
   /** The city's power as it stands. */
   power(): PowerState {
     this.refresh();
-    const s = this.gridShare;
-    const low = ECONOMY.power.brownout;
-    return {
-      supply: this.powerSupply,
-      demand: this.powerDemand,
-      share: s,
-      brownout: this.powerSupply > 0 && s < low ? 1 - s / low : 0,
-    };
+    return { supply: this.powerSupply, demand: this.powerDemand, share: this.gridShare, brownout: this.depth() };
   }
 
   // ── needs ────────────────────────────────────────────────────────────────────────────────
@@ -464,9 +661,8 @@ export class Economy implements WorldListener {
    * without a power plant.
    */
   supplyShare(need: NeedDef): number {
-    const k = EATEN_NEEDS.indexOf(need);
-    if (k < 0) return this.power().share;
-    return this.eaten(need).gt(0) ? (this.stockpile.pace[EATS_SLOT + k] as number) : 1;
+    this.refresh();
+    return this.shareOf(need);
   }
 
   /** What the citizens want of an eaten need's material a second: none before the need opens. */
@@ -477,6 +673,38 @@ export class Economy implements WorldListener {
   /** The bits of the cover needs a home has, in the order of COVER_NEEDS; 0 for anything else. */
   coverOf(id: number): number {
     return this.world.entities.alive(id) ? (this.met[id] as number) : 0;
+  }
+
+  /** How happy the city is: its citizens' average, as of the last tick. */
+  happiness(): Mood {
+    this.refresh();
+    return this.mood;
+  }
+
+  /** How happy a home is, and why; null for anything that is not a home. */
+  homeMood(id: number): HomeMood | null {
+    const e = this.world.entities;
+    if (!e.alive(id) || !(BUILDINGS[e.def[id] as number] as BuildingDef).home) return null;
+    this.refresh();
+    const c = SIZE[(this.met[id] as number) & this.openSet] as number;
+    const open = this.openNeeds;
+    return {
+      value: this.moodBy[c] as number,
+      factor: this.rentBy[c] as number,
+      needs: open ? (MOOD.needs * (c + this.supplyMet)) / open : 0,
+      hunger: this.mood.hunger,
+      brownout: this.mood.brownout,
+      met: c + this.supplyFull,
+      open,
+    };
+  }
+
+  /**
+   * How many of a home's open needs are met in full: the cover needs it has, and the supply needs the city meets
+   * entirely. A home evolves with enough of them.
+   */
+  needsMet(id: number): number {
+    return this.homeMood(id)?.met ?? 0;
   }
 
   /** The homes a building that serves needs reaches, and their citizens, for its card. Costs the size of its reach. */
@@ -570,9 +798,10 @@ export class Economy implements WorldListener {
     const base = coinBase(def);
     if (base <= 0) return ZERO;
     const stock = def.stock ? 1 + this.supplied(def.stock.material) : 1;
+    const mood = def.home ? (this.homeMood(id)?.factor ?? 1) : 1;
     return this.typeFactor(d)
       .times(this.global)
-      .times(base * (this.local[id] as number) * stock * this.powerFactor(d));
+      .times(base * (this.local[id] as number) * stock * mood * this.powerFactor(d));
   }
 
   /** Food one field gives per growth cycle, as it stands now. */
@@ -682,6 +911,11 @@ export class Economy implements WorldListener {
     if (now === was) return;
     this.local[id] = now;
     this.sumLocal[d] = (this.sumLocal[d] as number) + now - was;
+    const row = HOME_ROW[d] as number;
+    if (row >= 0) {
+      const k = row * SETS + (this.met[id] as number);
+      this.localIn[k] = (this.localIn[k] as number) + now - was;
+    }
     this.dirty = true;
   }
 
@@ -725,14 +959,29 @@ export class Economy implements WorldListener {
   /** Look again at which cover needs home `id` has, and keep the city's counts in step. */
   private recover(id: number): void {
     const e = this.world.entities;
-    const def = BUILDINGS[e.def[id] as number] as BuildingDef;
+    const d = e.def[id] as number;
+    const def = BUILDINGS[d] as BuildingDef;
     if (!def.home) return;
     const was = this.met[id] as number;
     const now = this.coverAt(def, e.x[id] as number, e.y[id] as number);
     if (now === was) return;
+    this.file(id, d, -1);
     this.met[id] = now;
+    this.file(id, d, 1);
     this.tally(was, -def.home.citizens, -1);
     this.tally(now, def.home.citizens, 1);
+    this.dirty = true;
+  }
+
+  /** Put home `id` in the row of its type and its set of cover needs (sign 1), or take it out (sign -1). */
+  private file(id: number, d: number, sign: 1 | -1): void {
+    const row = HOME_ROW[d] as number;
+    if (row < 0) return;
+    const k = row * SETS + (this.met[id] as number);
+    const n = (this.homesIn[k] as number) + sign;
+    this.homesIn[k] = n;
+    // An empty row holds exactly nothing, whatever rounding the sums picked up.
+    this.localIn[k] = n ? (this.localIn[k] as number) + sign * (this.local[id] as number) : 0;
   }
 
   /** Add citizens and homes to the count of every cover need in `bits`. */
@@ -829,6 +1078,7 @@ export class Economy implements WorldListener {
     if (def.home) {
       const bits = this.coverAt(def, e.x[id] as number, e.y[id] as number);
       this.met[id] = bits;
+      this.file(id, d, 1);
       this.tally(bits, def.home.citizens, 1);
     }
     this.counted(d, 1, id);
@@ -840,11 +1090,12 @@ export class Economy implements WorldListener {
     const d = e.def[id] as number;
     const def = BUILDINGS[d] as BuildingDef;
     this.sumLocal[d] = (this.sumLocal[d] as number) - (this.local[id] as number);
-    this.local[id] = 0;
     if (def.home) {
+      this.file(id, d, -1);
       this.tally(this.met[id] as number, -def.home.citizens, -1);
       this.met[id] = 0;
     }
+    this.local[id] = 0;
     this.addSources(id, def, -1, id);
     this.counted(d, -1);
     for (const [key, b] of this.bubbles) if (b.entity === id) this.bubbles.delete(key);
@@ -957,6 +1208,8 @@ export class Economy implements WorldListener {
     for (const grid of this.reach) grid.clear();
     this.coveredCitizens.fill(0);
     this.coveredHomes.fill(0);
+    this.homesIn.fill(0);
+    this.localIn.fill(0);
     this.population = 0;
     const e = this.world.entities;
     if (this.local.length < e.span) {
@@ -996,6 +1249,7 @@ export class Economy implements WorldListener {
       if (home) {
         const bits = this.coverAt(BUILDINGS[d] as BuildingDef, e.x[id] as number, e.y[id] as number);
         this.met[id] = bits;
+        this.file(id, d, 1);
         this.tally(bits, home.citizens, 1);
       }
     }
@@ -1005,10 +1259,16 @@ export class Economy implements WorldListener {
     }
     this.bubbles.clear();
     this.dirty = true;
-    // How well the shops are stocked and the works supplied is not saved: work it out as the next tick would,
-    // without using anything. A brownout the city was left in is no news.
-    this.refresh();
-    this.stockpile.run(this.stages, 1 / TPS, this.room, this.unitPrice, true);
+    // How well the shops are stocked, the works supplied and the citizens fed is not saved: work it out as the next
+    // tick would, without using anything. Happiness follows how well the citizens are fed, and what the works make
+    // follows happiness, so the run goes again until the two agree, as they did in the city that was saved.
+    for (let pass = 0; pass < 4; pass++) {
+      this.refresh();
+      this.stockpile.run(this.stages, 1 / TPS, this.room, this.unitPrice, true);
+      if (EATEN_NEEDS.every((need, k) => this.shareOf(need) === this.fed[k])) break;
+      this.dirty = true;
+    }
+    // A brownout the city was left in is no news.
     this.dark = this.power().brownout > 0;
     EATEN_NEEDS.forEach((need, k) => {
       this.short[k] = this.goesShort(need);
@@ -1105,6 +1365,10 @@ export class Economy implements WorldListener {
     const gain = this.feed(share / TPS, idle);
     this.coins = this.coins.plus(gain);
     this.earned = this.earned.plus(gain);
+    // Happiness follows how well the citizens were fed: when that changed, it is worked out again.
+    EATEN_NEEDS.forEach((need, k) => {
+      if (this.shareOf(need) !== this.fed[k]) this.dirty = true;
+    });
     // Going short of Food is news when it starts and when it ends; while nobody is at the game nobody eats, so
     // nothing changes.
     if (!idle)
@@ -1218,17 +1482,25 @@ export class Economy implements WorldListener {
   static readonly TICK_MS = MS_PER_TICK;
 }
 
+/** A happiness kept between 0 and 100. */
+const clamp = (h: number): number => Math.max(0, Math.min(100, h));
+
 /** A local multiplier from what a spot gives: (1 + synergies) × (1 + road) × (1 + Beauty) × (1 + customers). */
 const localFrom = (t: LocalTerms): number => (1 + t.synergy) * (1 + t.road) * (1 + t.beauty) * (1 + t.customers);
 
 /** Coins per second of one building of a type, before any multiplier. */
 export const coinBase = (def: BuildingDef): number => (def.home ? def.home.citizens * def.home.rent : (def.coins ?? 0));
 
-/** The materials a type's building costs when the city owns `owned` of them (the rule of materialPrice). */
-function bill(def: BuildingDef, owned: number): Bill {
-  const m = def.cost?.materials;
+/** The coins of a cost when the city owns `owned` of what it buys: base × growth ^ owned. */
+function coinsOf(c: Cost, owned: number): Decimal {
+  return c.growth === 1 ? D(c.base) : D(c.growth).pow(owned).times(c.base);
+}
+
+/** The materials of a cost when the city owns `owned` of what it buys (the rule of materialPrice). */
+function bill(c: Cost | undefined, owned: number): Bill {
+  const m = c?.materials;
   if (!m) return [];
-  const f = D(def.cost?.growth ?? 1).pow(owned / 2);
+  const f = D(c.growth).pow(owned / 2);
   return Object.entries(m)
     .filter(([, v]) => v)
     .map(([k, v]) => [k as MaterialId, f.times(v as number).ceil()] as const);

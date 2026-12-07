@@ -74,12 +74,15 @@ describe('power', () => {
     ok(place(city, COTTAGE, 20, 3, 0));
     const bakery = city.world.occupant(3, 3);
     const cottage = city.world.occupant(20, 3);
-    const before = [eco.incomeOf(bakery).toNumber(), eco.incomeOf(cottage).toNumber()];
+    // Power is a need of the citizens too, so their happiness changes with it: leave it out of the comparison.
+    const plain = (id: number, home = 1): number => eco.incomeOf(id).toNumber() / eco.globalFactor().toNumber() / home;
+    const homeMood = (): number => eco.homeMood(cottage)?.factor as number;
+    const before = [plain(bakery), plain(cottage, homeMood())];
     expect([eco.powerFactor(BAKERY), eco.powerFactor(COTTAGE)]).toEqual([1, 1]);
     turbines(city, 1);
     expect([eco.powerFactor(BAKERY), eco.powerFactor(COTTAGE)]).toEqual([2, 1]);
-    expect(eco.incomeOf(bakery).toNumber()).toBeCloseTo(2 * (before[0] as number), 9);
-    expect(eco.incomeOf(cottage).toNumber()).toBe(before[1]);
+    expect(plain(bakery)).toBeCloseTo(2 * (before[0] as number), 9);
+    expect(plain(cottage, homeMood())).toBeCloseTo(before[1] as number, 12);
   });
 
   it('runs a works twice as fast: it takes twice as much and makes twice as much', () => {

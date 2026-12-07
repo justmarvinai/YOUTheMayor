@@ -193,13 +193,14 @@ describe('supply needs', () => {
     expect(eco.touches('food')).toBe(true);
     city.advance(10_000);
     expect(eco.stockpile.get('food').toNumber()).toBeCloseTo(0.25 * 10, 9);
-    // At Village they eat 20 citizens × 0.005 = 0.1 Food a second; the field makes 0.5 now, twice as much.
+    // At Village they eat 20 citizens × 0.005 = 0.1 Food a second; the field makes 0.5 now, twice as much, and more
+    // again as happy as its citizens are.
     eco.setRank(2);
     expect(eco.eaten(FOOD).toNumber()).toBeCloseTo(5 * CITIZENS * EATS, 12);
     expect(eco.demand('food').toNumber()).toBeCloseTo(5 * CITIZENS * EATS, 12);
     city.advance(10_000);
     const flow = eco.stockpile.flows[0];
-    expect(flow?.made.toNumber()).toBeCloseTo(0.5, 9);
+    expect(flow?.made.toNumber()).toBeCloseTo(0.5 * eco.happiness().factor, 9);
     expect(flow?.used.toNumber()).toBeCloseTo(5 * CITIZENS * EATS, 9);
     expect(eco.supplyShare(FOOD)).toBe(1);
     // What a citizen eats does not grow with the rank's multiplier.
@@ -221,9 +222,12 @@ describe('supply needs', () => {
     ok(place(city, STALL, 5, 17, 0));
     ok(place(city, FARM, 2, 21, 0));
     city.advance(1000);
-    // 0.5 of the 1.2 wanted: every eater gets the same share.
-    expect(eco.supplyShare(FOOD)).toBeCloseTo(0.5 / 1.2, 9);
-    expect(eco.supplied('food')).toBeCloseTo(0.5 / 1.2, 9);
+    // What the field makes, a little under 0.5 now that the citizens are hungry, of the 1.2 wanted: every eater gets
+    // the same share.
+    const made = eco.stockpile.flows[0]?.made.toNumber() as number;
+    expect(made).toBeLessThan(0.5);
+    expect(eco.supplyShare(FOOD)).toBeCloseTo(made / 1.2, 9);
+    expect(eco.supplied('food')).toBeCloseTo(made / 1.2, 9);
     expect(shorts(city)).toEqual([{ kind: 'short', need: 'food', on: true }]);
     city.advance(1000);
     expect(shorts(city)).toHaveLength(1);

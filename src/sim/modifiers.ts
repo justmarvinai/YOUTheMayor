@@ -4,7 +4,7 @@
 // (docs/ECONOMY.md section 1, "multiply, do not add").
 //
 // Stats so far:
-//   output                 everything the city earns and makes (City Rank)
+//   output                 everything the city earns and makes (City Rank, the citizens' happiness)
 //   output.<building id>   one building type (type upgrades, count milestones)
 import { D, type Decimal, ONE } from '../core/decimal';
 

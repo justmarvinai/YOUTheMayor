@@ -213,8 +213,12 @@ describe('the economy', () => {
     const eco = city.economy;
     ok(place(city, COTTAGE, 4, 4, 0));
     eco.setRank(3);
-    expect(eco.globalFactor().toNumber()).toBe(4);
-    expect(eco.income().toNumber()).toBeCloseTo(RENT * 4, 12);
+    expect(eco.mods.explain('output').find((l) => l.source === 'rank')?.value).toBe(4);
+    // The citizens' happiness is the other part of the global multiplier, from Village on.
+    const mood = eco.happiness().factor;
+    const home = eco.homeMood(city.world.occupant(4, 4))?.factor as number;
+    expect(eco.globalFactor().toNumber()).toBeCloseTo(4 * mood, 12);
+    expect(eco.income().toNumber()).toBeCloseTo(RENT * 4 * mood * home, 12);
   });
 });
 

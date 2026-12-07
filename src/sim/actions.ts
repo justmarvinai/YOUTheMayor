@@ -1,15 +1,15 @@
-// What the player does to a city: place, paint roads and paths, bulldoze, move, buy land. Each action checks the
-// rules, changes the world and returns a record of what it changed; that record is all undo needs. The interface
-// asks the same rule functions before a click (the ghost), so every rule lives here and only here.
+// What the player does to a city: place, paint roads and paths, bulldoze, move, evolve a home, buy land. Each action
+// checks the rules, changes the world and returns a record of what it changed; that record is all undo needs. The
+// interface asks the same rule functions before a click (the ghost), so every rule lives here and only here.
 //
 // Everything costs coins and everything taken away gives its price back (docs/ECONOMY.md section 2): a building
-// refunds exactly what the last one of its type cost, a road or path its flat price. A building of a higher tier
-// also costs materials, and gives them back the same way. Moving is free. So building and removing again is
-// always neutral, and undo puts the coins and the materials back too.
+// refunds exactly what the last one of its type cost, a road or path its flat price, an evolved home its fee and its
+// way there as well. A building of a higher tier also costs materials, and gives them back the same way. Moving is
+// free. So building and removing again is always neutral, and undo puts the coins and the materials back too.
 
 import { D, type Decimal, ZERO } from '../core/decimal';
 import { CHUNK_TILES } from '../core/units';
-import { BUILDINGS, type BuildingDef } from '../data/buildings';
+import { BUILDINGS, type BuildingDef, EVOLVES_TO } from '../data/buildings';
 import { COVER_NONE, coverDef } from '../data/covers';
 import { RANKS } from '../data/ranks';
 import type { City } from './city';
@@ -28,7 +28,8 @@ export type Problem =
   | 'nothing'
   | 'coins'
   | 'materials'
-  | 'locked';
+  | 'locked'
+  | 'needs';
 
 /** A building as an action found it or left it. */
 export interface Placed {
@@ -356,6 +357,55 @@ export function move(city: City, id: number, tx: number, ty: number, variant?: n
     return 'blocked';
   }
   return change({ tiles, removed: [before], added: [{ ...before, x: tx, y: ty, variant: look }] });
+}
+
+/**
+ * Why a home cannot evolve into its next tier now, or null if it can (docs/GDD.md section 6.6): there is no next
+ * tier, the City Rank has not unlocked it, too few of the home's needs are met, or the fee is not there.
+ */
+export function evolveProblem(city: City, id: number): Problem | null {
+  const e = city.world.entities;
+  if (!e.alive(id)) return 'nothing';
+  const to = EVOLVES_TO[e.def[id] as number] as number;
+  const def = BUILDINGS[to];
+  if (!def?.evolve) return 'nothing';
+  const eco = city.economy;
+  if (def.rank > eco.rank) return 'locked';
+  if (eco.needsMet(id) < def.evolve.needs) return 'needs';
+  if (!eco.canAfford(eco.evolveFee(to))) return 'coins';
+  if (!eco.hasMaterials(eco.evolveBill(to))) return 'materials';
+  return null;
+}
+
+/**
+ * Evolve a home in place into its next tier, for the fee of the next one of that tier: it keeps its spot and gets a
+ * look of the new tier. Homes never evolve back; only undo, right after, takes the fee back.
+ */
+export function evolve(city: City, id: number): Change | Problem {
+  const problem = evolveProblem(city, id);
+  if (problem) return problem;
+  const w = city.world;
+  const eco = city.economy;
+  const to = EVOLVES_TO[w.entities.def[id] as number] as number;
+  const def = BUILDINGS[to] as BuildingDef;
+  const fee = eco.evolveFee(to);
+  const stock = eco.evolveBill(to);
+  const before = record(w, id);
+  const variant = pickVariant(city, def);
+  w.remove(id);
+  if (w.place(to, before.x, before.y, variant, w.now, before.cond) < 0) {
+    // Every tier has the same footprint, so it fits; if the world disagrees, the home must not be lost.
+    w.restore(before.def, before.x, before.y, before.variant, before.cond);
+    return 'blocked';
+  }
+  eco.pay(fee);
+  eco.spend(stock);
+  return change({
+    removed: [before],
+    added: [{ def: to, x: before.x, y: before.y, variant, cond: before.cond }],
+    paid: fee,
+    stock,
+  });
 }
 
 /** Buy a plot of land next to the city's land. Each plot costs more than the one before. */

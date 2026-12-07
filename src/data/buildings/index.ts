@@ -19,6 +19,16 @@ export type Family = (typeof FAMILIES)[number];
 export const DECOR_GROUPS = ['garden', 'park', 'street', 'farm'] as const;
 export type DecorGroup = (typeof DECOR_GROUPS)[number];
 
+/**
+ * What something costs, with the number the city owns: base × growth ^ owned coins, and each of its `materials`
+ * × growth ^ (owned ÷ 2), rounded up to whole units (docs/ECONOMY.md section 2). A growth of 1 is a flat price.
+ */
+export interface Cost {
+  readonly base: number;
+  readonly growth: number;
+  readonly materials?: Amounts;
+}
+
 /** A stat and how it changes, in the terms of the one modifier system (src/sim/modifiers.ts). */
 export interface StatChange {
   readonly stat: string;
@@ -90,18 +100,23 @@ export interface BuildingDef {
   readonly group?: DecorGroup;
 
   /**
-   * The price of the next one: base × growth ^ (how many the city owns). A growth of 1 is a flat price
-   * (decorations). Without a cost a building is not in the build bar: it comes with the city, by evolution, or
-   * with a later milestone. A building of a higher tier also costs `materials` from the stockpile, which grow
-   * more slowly: amount × growth ^ (owned ÷ 2), rounded up to whole units (docs/ECONOMY.md section 2).
+   * The price of the next one, with how many the city owns (a flat price for decorations). Without a cost a
+   * building is not in the build bar: it comes with the city, by evolution, or with a later milestone. A building
+   * of a higher tier also costs materials from the stockpile, which grow more slowly than its coins.
    */
-  readonly cost?: { readonly base: number; readonly growth: number; readonly materials?: Amounts };
+  readonly cost?: Cost;
   /** What kind of thing it is, for the synergies of other buildings: `tree` for a planted tree. */
   readonly tags?: readonly string[];
   /** Bonuses it gets from things of a kind near it: a lumber camp from trees. */
   readonly synergies?: readonly Synergy[];
   /** A home: how many citizens live in it and the rent each pays per second. */
   readonly home?: { readonly citizens: number; readonly rent: number };
+  /**
+   * A tier of home that others evolve into in place (docs/GDD.md section 6.6): a home of type `from` with at least
+   * `needs` of its open needs met in full can become one, for a fee that grows like a price with how many of this
+   * tier the city owns. Homes never evolve back.
+   */
+  readonly evolve?: { readonly from: string; readonly needs: number; readonly cost: Cost };
   /** Coins per second, before any multiplier. */
   readonly coins?: number;
   /**
@@ -151,6 +166,12 @@ export function buildingIndex(id: string): number {
   if (i === undefined) throw new Error(`Unknown building: ${id}`);
   return i;
 }
+
+/** For each type, the tier its homes evolve into, as an index in BUILDINGS; -1 for none. */
+export const EVOLVES_TO: readonly number[] = BUILDINGS.map((d) => BUILDINGS.findIndex((n) => n.evolve?.from === d.id));
+
+/** For each type, the tier its homes evolved from, as an index in BUILDINGS; -1 for none. */
+export const EVOLVED_FROM: readonly number[] = BUILDINGS.map((d) => (d.evolve ? (byId.get(d.evolve.from) ?? -1) : -1));
 
 /** Whether a building earns coins or makes something, and so has a local multiplier. */
 export const produces = (d: BuildingDef): boolean => d.home !== undefined || d.coins !== undefined || !!d.recipe;

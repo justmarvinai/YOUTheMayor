@@ -48,6 +48,14 @@ export const ECONOMY = {
    */
   power: { brownout: 0.5 },
 
+  /**
+   * Happiness (docs/ECONOMY.md section 4), 0 to 100 for each home once homes have needs: `neutral`, plus up to
+   * `needs` as far as its open needs are met, less up to `hunger` while the citizens are short of Food and up to
+   * `brownout` in a brownout. As a factor, for its rent and, from the citizens' average, for everything the city
+   * earns and makes: ×1 at neutral, up to ×`cap` at 100, down to ×(1 − `low`) at 0.
+   */
+  happiness: { neutral: 50, needs: 50, hunger: 20, brownout: 10, cap: 2, low: 0.4 },
+
   /** Land plots cost base × growth ^ (plots bought). */
   land: { base: 500, growth: 1.18 },
 } as const;
