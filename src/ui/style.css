@@ -1224,6 +1224,14 @@ canvas,
   width: 640px;
 }
 
+/* From Town the overlays' buttons stand in a column at the right edge, as high as a tall panel can reach: an open
+   panel keeps to their left (48 px of buttons and the 8 px between). */
+.hud-panels.by-lenses > .upgrades,
+.hud-panels.by-lenses > .ledger {
+  right: 56px;
+  max-width: calc(100vw - 72px);
+}
+
 .ledger-grid {
   display: grid;
   grid-template-columns: max-content 1fr max-content max-content max-content;

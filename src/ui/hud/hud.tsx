@@ -301,6 +301,8 @@ export class Hud {
     if (panel === 'upgrades' && !this.model.value?.upgradesShown) return;
     if (panel === 'ledger' && !this.model.value?.ledgerShown) return;
     this.host.opening();
+    // One panel at a time (docs/UI_UX.md section 1): an overlay's legend is one too, so it goes with its overlay.
+    this.host.tools.setOverlay(null);
     this.panel.value = panel;
     if (panel === 'ledger') this.ledger.value = ledgerModel(this.host.city().economy, !!this.model.value?.power);
   }
@@ -719,7 +721,7 @@ export class Hud {
     const open = this.panel.value;
     const ready = m.upgradesReady > 0;
     return (
-      <div class="hud-panels">
+      <div class={`hud-panels${m.overlays ? ' by-lenses' : ''}`}>
         {open === 'upgrades' && <this.Upgrades m={m} />}
         {open === 'ledger' && <this.Ledger />}
         {m.ledgerShown && (
@@ -774,7 +776,10 @@ export class Hud {
                 title={on ? t('overlay.off', { name }) : t('overlay.tip', { name })}
                 aria-label={name}
                 aria-pressed={on}
-                onClick={() => tools.toggleOverlay(kind)}
+                onClick={() => {
+                  tools.toggleOverlay(kind);
+                  if (tools.overlay) this.panel.value = null;
+                }}
               >
                 <Icon name={OVERLAY_ICONS[kind]} />
               </button>

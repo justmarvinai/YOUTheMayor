@@ -596,16 +596,18 @@ export class Juice {
       const q = (now - f.born) / FLOAT_MS;
       const rise = (1 - (1 - q) ** 3) * FLOAT_RISE + f.lift;
       const [sx, sy] = worldToScreen(cam, W, H, f.wx, f.wy);
-      // An icon alone (a need brought to a home) has no number beside it.
+      // An icon alone (a need brought to a home) has no number beside it, and is drawn at the bubbles' scale: at the
+      // number's size it was lost beside the houses it rose over.
       const c = f.text ? this.text(f.text, f.colour, fz) : null;
       const cw = c?.width ?? 0;
       const icon = f.icon ? this.host.art.sprites.get(f.icon) : undefined;
-      const iw = icon ? (c ? 11 : 10) * fz : 0;
+      const iz = c ? fz : bz;
+      const iw = icon ? (c ? 11 : 10) * iz : 0;
       const x = Math.round(sx - (cw + iw) / 2);
-      const y = Math.round(sy - rise * bz) - 10 * fz;
-      if (x > W || y > H || x + cw + iw < 0 || y + 15 * fz < 0) continue;
+      const y = Math.round(sy - rise * bz) - 10 * iz;
+      if (x > W || y > H || x + cw + iw < 0 || y + 15 * iz < 0) continue;
       g.globalAlpha = q < 0.7 ? 1 : 1 - (q - 0.7) / 0.3;
-      if (icon) g.drawImage(icon.c, x, y + 3 * fz, 10 * fz, 10 * fz);
+      if (icon) g.drawImage(icon.c, x, y + 3 * iz, 10 * iz, 10 * iz);
       if (c) g.drawImage(c, x + iw, y);
     }
     g.globalAlpha = 1;

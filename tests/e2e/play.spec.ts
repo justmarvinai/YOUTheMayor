@@ -810,6 +810,25 @@ test('overlays: their buttons come with Town, one is on at a time with its legen
   await expect.poll(lens).toBeNull();
   const back = await measure();
   expect(Math.abs(back.mean - plain.mean)).toBeLessThan(plain.mean * 0.02);
+
+  // An overlay and a panel are not open together: the Ledger turns the overlay off, and an overlay closes the Ledger.
+  // While it is open, the Ledger keeps to the left of the overlays' buttons, so none of them is under it.
+  const ledger = page.locator('.panel.ledger');
+  await button('needs').click();
+  await expect(legend).toBeVisible();
+  await page.locator('.ledger-btn').click();
+  await expect(ledger).toBeVisible();
+  await expect(legend).toHaveCount(0);
+  await expect(page.locator('.lens-btn.is-down')).toHaveCount(0);
+  await expect.poll(lens).toBeNull();
+  const open = await ledger.boundingBox();
+  const column = await page.locator('.lens-buttons').boundingBox();
+  expect(open && column && open.x + open.width <= column.x).toBe(true);
+  await button('power').click();
+  await expect(ledger).toHaveCount(0);
+  await expect(legend).toHaveClass(/is-power/);
+  await button('power').click();
+  await expect(legend).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

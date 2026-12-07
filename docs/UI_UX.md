@@ -90,7 +90,7 @@ Touch (pinch to zoom, drag to pan, tap to place) works at a basic level; a phone
 
 ## 5. Overlays
 
-Toggled from the minimap corner once there is a minimap. Until then (M6) they open at Town from a column of buttons at the top right, under the Saves and Settings buttons. One overlay is on at a time: its button is gold and pressed, and its legend opens to the left of the column with the overlay's name, a sentence on what it shows, a swatch for each of its colours (drawn with `Pix`, as the colour lies over a building or over the ground) and, where the economy keeps them, counts. The button again, the legend's close button or Escape (the last step of the Escape chain) turns it off.
+Toggled from the minimap corner once there is a minimap. Until then (M6) they open at Town from a column of buttons at the top right, under the Saves and Settings buttons. One overlay is on at a time: its button is gold and pressed, and its legend opens to the left of the column with the overlay's name, a sentence on what it shows, a swatch for each of its colours (drawn with `Pix`, as the colour lies over a building or over the ground) and, where the economy keeps them, counts. The button again, the legend's close button or Escape (the last step of the Escape chain) turns it off. An overlay and a panel are not open together (principle 2; the legend counts as a panel): opening the Upgrades or the Ledger turns the overlay off, and turning an overlay on closes the panel that is open. While the column is there, an open panel stands to its left, so no button is ever under it (decision 86).
 
 Under an overlay the whole city is veiled: greyed to a fifth of its colour and darkened towards ink. What the overlay is about is drawn over the veil in its colour, at the lightness of each of its own pixels, so buildings keep their shading and their lit windows. A colour that means something is missing is light grey with darker stripes on every fourth diagonal, which reads without colour vision. The look is the same by day and by night and at every zoom (decision 78).
 
@@ -116,7 +116,7 @@ Small things that make it feel good. All follow the art bible's animation rules 
 - A purchase you could not afford before makes its slot shine once when it becomes affordable.
 - Rank-up: the camera eases to the Town Hall, fireworks, confetti, a banner, Dindelflute plays his flute.
 - Evolving a home: the new sprite pops in with its dust, and its new citizens rise over it as a number with teal sparkles. A moment of scaffolding before the pop comes with the scaffolding overlay of M7.
-- A building that brings a need (decision 85): when it is placed, the need's icon rises over the homes on screen that now have a need they want, at most twelve, spread over them, with a few sparkles in the need's colour; the status line says how many ("10 homes nearby have Education now.").
+- A building that brings a need (decision 85): when it is placed, the need's icon rises over the homes on screen that now have a need they want, as big as the icons in the bubbles, at most twelve, spread over them, with a few sparkles in the need's colour; the status line says how many ("10 homes nearby have Education now.").
 - Overclocked buildings sparkle and their smoke doubles.
 - Buying a skill node sends a pulse along its connections.
 - Trouble has juice too: flames lick and dark smoke rises, a fire engine races over, storm clouds roll across the map with lightning, crews raise scaffolding and the building pops back to normal with a sparkle.
