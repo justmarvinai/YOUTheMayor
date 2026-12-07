@@ -110,7 +110,7 @@ export class TitleScreen {
   }
 
   private button(label: string, onclick: () => void, cls = ''): HTMLButtonElement {
-    return el('button', { class: `btn title-btn ${cls}`, type: 'button', onclick }, el('span', {}, label));
+    return el('button', { class: `btn tall title-btn ${cls}`, type: 'button', onclick }, el('span', {}, label));
   }
 
   /** Continue (when a city came out of a slot) and New City, and why the page does not save, if it does not. */
@@ -124,7 +124,8 @@ export class TitleScreen {
       parts.push(first);
       if (summary) parts.push(el('div', { class: 'dim title-line' }, cityLine(summary)));
     }
-    const fresh = this.button(t('title.new'), () => void this.newCity());
+    // The way into the game is gold: Continue when there is a city to go back to, else New City.
+    const fresh = this.button(t('title.new'), () => void this.newCity(), first ? '' : 'gold');
     parts.push(fresh);
     if (s.notice) parts.push(el('div', { class: 'bad title-line' }, s.notice));
     if (s.off === 'storage' || s.off === 'tab')
@@ -162,7 +163,7 @@ export class TitleScreen {
         () => void s.fresh(i + 1).then(() => this.host.play()),
       );
     });
-    for (const b of rows) b.classList.add('title-btn');
+    for (const b of rows) b.classList.add('tall', 'title-btn');
     const back = this.button(t('title.back'), () => this.main());
     this.menu.replaceChildren(
       el('h2', {}, t('title.full', { count: SLOTS })),

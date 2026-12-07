@@ -67,6 +67,8 @@ export interface Goal {
   readonly needs: readonly { readonly text: string; readonly done: boolean }[];
   /** What else the rank opens, as one sentence part. */
   readonly opens: string;
+  /** The same as a short line: the first few by name and how many more. */
+  readonly opensShort: string;
   /** 0 to 1. */
   readonly progress: number;
   readonly ready: boolean;
@@ -87,6 +89,11 @@ export interface UpgradeOffer {
 export interface HudModel {
   /** "Maplebrook, a Hamlet". */
   readonly title: string;
+  /** The city's name, for its ribbon. */
+  readonly city: string;
+  /** The City Rank, counted from 1, for the medal, and its name. */
+  readonly rank: number;
+  readonly rankName: string;
   readonly coins: string;
   /** Coins per second, as a bare number. */
   readonly income: string;
@@ -127,6 +134,9 @@ export function hudModel(city: City, tool: Tool, canUndo: boolean, held: Decimal
   const upgrades = offersOf(eco);
   return {
     title: t('hud.city', { city: city.name, rank: rankName(eco.rank) }),
+    city: city.name,
+    rank: eco.rank,
+    rankName: rankName(eco.rank),
     coins: fmt(eco.coins.minus(held).max(0)),
     income: small(eco.income()),
     population: fmt(eco.population),
@@ -243,6 +253,9 @@ export function welcomeBack(city: City, away: AwayEarnings): WelcomeBack {
   };
 }
 
+/** How many of what a rank opens the plate names; the rest are counted, and all are in its tip. */
+const OPENS_SHOWN = 3;
+
 function goalOf(eco: Economy): Goal | null {
   const next = eco.nextRank();
   if (!next) return null;
@@ -258,6 +271,7 @@ function goalOf(eco: Economy): Goal | null {
   const parts = [Math.min(1, next.population / Math.max(1, def.population))];
   for (const n of next.needs) parts.push(Math.min(1, n.have / n.count));
   const opens = opensAt(next.rank);
+  const shown = opens.slice(0, OPENS_SHOWN);
   return {
     name: named(`rank.${def.id}`),
     citizens: {
@@ -267,6 +281,12 @@ function goalOf(eco: Economy): Goal | null {
     },
     needs,
     opens: opens.length ? t('hud.rank.opens', { list: listOf(opens) }) : '',
+    opensShort:
+      opens.length > OPENS_SHOWN
+        ? t('hud.rank.opens.more', { list: shown.join(t('list.comma')), more: opens.length - OPENS_SHOWN })
+        : opens.length
+          ? t('hud.rank.opens', { list: listOf(opens) })
+          : '',
     progress: parts.reduce((a, b) => a + b, 0) / parts.length,
     ready: next.ready,
   };
@@ -346,6 +366,8 @@ export interface CardLine {
 export interface CardModel {
   readonly id: number;
   readonly name: string;
+  /** The `mini.*` sprite of its type, if it has one. */
+  readonly mini: string | null;
   /** What it earns or grows now, as a sentence. */
   readonly headline: string;
   /** Where that number comes from: the base, then each multiplier layer. */
@@ -413,6 +435,7 @@ export function cardModel(city: City, id: number): CardModel | null {
   return {
     id,
     name,
+    mini: def.mini ?? null,
     headline,
     lines,
     field,

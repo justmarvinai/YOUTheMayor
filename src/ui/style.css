@@ -175,6 +175,68 @@ canvas,
   cursor: default;
 }
 
+/* Icons in a line of text, on a button or a plate. */
+.icon {
+  display: block;
+  flex: none;
+  image-rendering: pixelated;
+}
+
+/* A button with an icon: the icon sits on the button's face (art rows 1 to 8 of 13) and goes down with it. */
+.btn:has(> .icon) {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.btn > .icon {
+  position: relative;
+  top: -4px;
+  margin-left: -2px;
+}
+
+/* An icon alone on a button: the tools of the build bar, the close button. */
+.btn.tool {
+  min-width: 32px;
+  padding: 0 4px;
+  justify-content: center;
+}
+
+.btn.tool > .icon {
+  margin: 0;
+}
+
+/* ── Tall buttons: section 14's button at 20 art rows, for the panels and the big choices ── */
+.btn.tall {
+  --img: var(--tall-slate);
+  --img-down: var(--tall-slate-down);
+  height: 40px;
+  padding: 0 10px;
+  line-height: 26px;
+  align-items: center;
+}
+.btn.tall.gold {
+  --img: var(--tall-gold);
+  --img-down: var(--tall-gold-down);
+}
+.btn.tall.teal {
+  --img: var(--tall-teal);
+  --img-down: var(--tall-teal-down);
+}
+.btn.tall.red {
+  --img: var(--tall-red);
+  --img-down: var(--tall-red-down);
+}
+.btn.tall:disabled {
+  --img: var(--tall-disabled);
+  --img-down: var(--tall-disabled-down);
+}
+
+.btn.tall > .icon,
+.btn.tall > span {
+  top: -1px;
+}
+
 /* Pressed: while held, or kept down with .is-down for a selected option. */
 .btn.is-down,
 .btn:active:not(:disabled) {
@@ -183,6 +245,18 @@ canvas,
 
 .btn.is-down > span,
 .btn:active:not(:disabled) > span {
+  top: 3px;
+}
+
+.btn.is-down > .icon,
+.btn:active:not(:disabled) > .icon {
+  top: 0;
+}
+
+.btn.tall.is-down > .icon,
+.btn.tall.is-down > span,
+.btn.tall:active:not(:disabled) > .icon,
+.btn.tall:active:not(:disabled) > span {
   top: 3px;
 }
 
@@ -379,33 +453,8 @@ canvas,
   transform: translate(-50%, -50%);
 }
 
-/* Panels let the pointer through to the map wherever they have nothing to click. */
-.hud-left,
-.hud-bottom {
-  position: absolute;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  pointer-events: none;
-}
-
-.hud-left {
-  top: 8px;
-  left: 8px;
-  align-items: flex-start;
-}
-
-.hud-bottom {
-  left: 8px;
-  right: 8px;
-  bottom: 8px;
-  align-items: center;
-  gap: 6px;
-}
-
-.hud-bottom > *,
-.hud-toggle,
-.hud-controls {
+/* The development panels open in the column on the right, under its buttons. */
+.hud-toggle {
   pointer-events: auto;
 }
 
@@ -435,67 +484,170 @@ canvas,
   color: var(--info);
 }
 
-.hud-city {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 160px;
-}
-
-/* ── The HUD (docs/UI_UX.md section 3): top bar and rank at the top, build bar and status line at the bottom,
-      the card of the selected building beside it. The layer lets the pointer through; its panels take it. ── */
+/* ── The HUD (docs/UI_UX.md section 3) in its game look: the city's plate at the top left, the numbers on their
+      plates at the top, the build bar, the status line and the panel buttons at the bottom, the card of the
+      selected building beside it. The layer lets the pointer through; its pieces take it. Everything of the HUD
+      casts a hard shadow to the bottom right, as the city's buildings do, so it stands off the map. ── */
 .hud {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
 
-.hud-top {
-  position: absolute;
-  top: 8px;
-  left: 0;
-  right: 0;
+.hud-plate > *,
+.counters > *,
+.hud-top > .panel,
+.hud-bottom > *,
+.hud-right > *,
+.card,
+.title-menu {
+  filter: drop-shadow(4px 4px 0 rgb(16 20 46 / 45%));
+}
+
+/* What has a tip is the tip's anchor. */
+.has-tip {
+  position: relative;
+}
+
+.head-icon {
   display: flex;
-  flex-direction: column;
   align-items: center;
   gap: 6px;
+}
+
+/* ── Plates: the sunk plate of a number, and the small plate of a count ── */
+.pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px 0 6px;
+  border: 6px solid transparent;
+  border-image: var(--pill) 6 fill / 6px;
+  image-rendering: pixelated;
+  white-space: nowrap;
+}
+
+.badge {
+  position: absolute;
+  top: -12px;
+  right: -10px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 2px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 6px 4px;
+  border-image: var(--badge-red) 6 4 fill / 6px 4px;
+  image-rendering: pixelated;
+  background: none;
+  color: var(--title);
+  font: inherit;
+  line-height: 6px;
+  text-align: center;
+}
+
+/* ── The city's plate, at the top left: the medal of its rank over the end of the ribbon with its name, and the
+      next City Rank in a panel under them ── */
+.hud-plate {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   pointer-events: none;
 }
 
-.hud-top > * {
+.hud-plate > * {
   pointer-events: auto;
 }
 
-.topbar {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  padding: 2px 14px 6px;
-}
-
-/* Numbers keep a steady width, so the bar does not shift as they tick up. */
-.topbar-coins {
-  min-width: 96px;
-}
-
-.topbar-income {
-  min-width: 64px;
-}
-
-.topbar-count {
-  min-width: 36px;
-}
-
-.stat {
+.plate-head {
   position: relative;
   display: flex;
-  align-items: center;
-  gap: 6px;
+  align-items: flex-start;
+  height: 52px;
+  padding-left: 30px;
 }
 
-.icon {
+.medal {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 48px;
+  height: 52px;
+  background: var(--medal) left top / 48px 52px no-repeat;
+  image-rendering: pixelated;
+  text-align: center;
+}
+
+/* The rank's number on the medal's face, in the dark of the gold buttons' labels. */
+.medal-rank {
+  display: block;
+  padding-top: 1px;
+  color: #3f2832;
+  font-size: calc(var(--font-size) * 2);
+  line-height: 40px;
+}
+
+/* The ribbon: its ends are 13 art pixels, its middle stretches; the band is art rows 1 to 12. */
+.ribbon {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  margin-top: 8px;
+  padding: 0 4px 10px 14px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 0 26px;
+  border-image: var(--ribbon-red) 0 26 fill / 0 26px;
+  image-rendering: pixelated;
+}
+
+.ribbon-name {
   display: block;
   image-rendering: pixelated;
+}
+
+.rank {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 272px;
+  max-width: 400px;
+  margin: -8px 0 0 18px;
+  padding-top: 8px;
+}
+
+.rank-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+
+.need {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.rank .bar {
+  display: inline-block;
+}
+
+.rank-opens {
+  position: relative;
+}
+
+.rank-claim {
+  align-self: stretch;
+  justify-content: center;
+  margin-top: 2px;
 }
 
 /* A hover tip: a small panel under the value it explains ("every number explains itself"). */
@@ -508,6 +660,10 @@ canvas,
   width: max-content;
   max-width: 340px;
   margin-top: 6px;
+  color: var(--text);
+  font-size: var(--font-size);
+  line-height: var(--line);
+  text-align: left;
   white-space: normal;
   pointer-events: none;
 }
@@ -516,35 +672,80 @@ canvas,
   display: block;
 }
 
-.rank {
+/* ── The numbers, each on its plate, at the top in the middle; the banner of a new rank and the "Welcome back"
+      panel come in under them ── */
+.hud-top {
+  position: absolute;
+  top: 8px;
+  left: 0;
+  right: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
+  pointer-events: none;
 }
 
-.rank-row {
+.hud-top > * {
+  pointer-events: auto;
+}
+
+.counters {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 4px 12px;
+  gap: 10px;
+  pointer-events: none;
 }
 
-.rank .bar {
-  display: inline-block;
+.counters > * {
+  pointer-events: auto;
 }
 
-.rank-claim {
-  margin-top: 2px;
+/* The coins: the big coin overlaps the plate's left end, the number is in the large size. */
+.pill-coins {
+  height: 44px;
+  margin-left: 14px;
+  padding-right: 10px;
+}
+
+.pill-coin {
+  display: block;
+  margin: 0 0 0 -26px;
+}
+
+/* Numbers keep a steady width, so the plates do not shift as they tick up. */
+.topbar-coins {
+  min-width: 84px;
+}
+
+.topbar-income {
+  min-width: 56px;
+}
+
+.topbar-count {
+  min-width: 28px;
+}
+
+/* ── The bottom: the panel buttons on the right, the status line, the build bar ── */
+.hud-bottom {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.hud-bottom > * {
+  pointer-events: auto;
 }
 
 .status {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
   max-width: 100%;
+  height: 32px;
 }
 
 .buildbar {
@@ -571,7 +772,7 @@ canvas,
 .bar-slots {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: 6px 10px;
 }
 
 /* The sub-categories of the Decor tab, under its tabs. */
@@ -581,21 +782,20 @@ canvas,
   gap: 4px;
 }
 
-/* A slot: the 12×12 inset nine-slice around a 24×24 miniature, both at 2×, with the price under it. */
+/* A picture card: the 12×12 inset slot around the miniature standing on its turf, with the price on a plate that
+   overlaps the slot's lower edge. */
 .slot-wrap {
-  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
 }
 
 .slot {
   position: relative;
   display: block;
-  width: 64px;
-  height: 64px;
-  padding: 2px;
+  width: 72px;
+  height: 76px;
+  padding: 0;
   border: 6px solid transparent;
   border-image: var(--slot) 6 fill / 6px;
   image-rendering: pixelated;
@@ -603,6 +803,18 @@ canvas,
   color: var(--text);
   font: inherit;
   cursor: pointer;
+}
+
+/* The turf, on a layer of its own: the slot's frame fills its middle over any background. */
+.slot::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 6px;
+  width: 60px;
+  height: 18px;
+  background: var(--plinth) left top / 60px 18px no-repeat;
+  image-rendering: pixelated;
 }
 
 .slot:hover {
@@ -636,10 +848,18 @@ canvas,
 }
 
 .slot-art {
+  position: absolute;
+  left: 6px;
+  bottom: 14px;
   display: block;
   width: 48px;
   height: 48px;
   image-rendering: pixelated;
+}
+
+/* An item the city cannot pay for yet keeps its picture, a little faded, so the ones it can stand out. */
+.slot.is-dear .slot-art {
+  filter: saturate(45%) brightness(80%);
 }
 
 /* Until an item has its miniature, its name stands in. */
@@ -653,18 +873,31 @@ canvas,
 
 .slot-count {
   position: absolute;
-  top: -6px;
-  right: -6px;
-  padding: 0 3px;
-  background: var(--ink);
+  top: -10px;
+  right: -10px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 2px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: 6px 4px;
+  border-image: var(--badge-ink) 6 4 fill / 6px 4px;
+  image-rendering: pixelated;
   color: var(--title);
-  line-height: 16px;
+  line-height: 6px;
 }
 
 .slot-price {
-  display: flex;
-  align-items: center;
+  position: relative;
   gap: 2px;
+  height: 28px;
+  margin-top: -12px;
+  padding: 0 6px 0 2px;
+  color: var(--title);
+}
+
+.slot-price.bad {
+  color: var(--bad);
 }
 
 .slot-tip {
@@ -679,8 +912,8 @@ canvas,
   display: flex;
   flex-direction: column;
   gap: 4px;
-  min-width: 260px;
-  max-width: 380px;
+  min-width: 300px;
+  max-width: 400px;
   pointer-events: auto;
 }
 
@@ -688,12 +921,38 @@ canvas,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
+}
+
+.card-title {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.card-art,
+.upgrade-art {
+  display: block;
+  flex: none;
+  width: 60px;
+  height: 60px;
+  padding: 6px;
+  border: 6px solid transparent;
+  border-image: var(--slot) 6 fill / 6px;
+  image-rendering: pixelated;
+}
+
+.card-mini,
+.upgrade-mini {
+  display: block;
+  width: 36px;
+  height: 36px;
+  margin: -6px;
+  image-rendering: pixelated;
 }
 
 .card-close {
-  min-width: 26px;
-  padding: 0 4px;
+  align-self: flex-start;
 }
 
 .card-lines {
@@ -749,23 +1008,11 @@ canvas,
   position: relative;
   display: flex;
   align-self: flex-end;
-  gap: 4px;
+  gap: 6px;
 }
 
 .panel-btn {
   position: relative;
-}
-
-/* A count of what can be bought inside, like a slot's count. */
-.badge {
-  font: inherit;
-  position: absolute;
-  top: -14px;
-  right: -10px;
-  padding: 0 3px;
-  background: var(--ink);
-  color: var(--accent);
-  line-height: 16px;
 }
 
 .upgrades {
@@ -774,26 +1021,19 @@ canvas,
   bottom: 100%;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  width: 540px;
+  gap: 8px;
+  width: 560px;
   max-width: calc(100vw - 16px);
   max-height: 60vh;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   overflow-y: auto;
 }
 
 .upgrade {
   display: grid;
-  grid-template-columns: 48px 1fr max-content max-content;
+  grid-template-columns: 60px 1fr max-content;
   align-items: center;
   gap: 0 10px;
-}
-
-.upgrade-art {
-  display: block;
-  width: 48px;
-  height: 48px;
-  image-rendering: pixelated;
 }
 
 .upgrade-text {
@@ -801,7 +1041,13 @@ canvas,
   flex-direction: column;
 }
 
-/* The banner of a new City Rank, under the top bar: it drops in by whole pixels and goes by itself. */
+.btn.buy {
+  min-width: 96px;
+  justify-content: center;
+}
+
+/* The banner of a new City Rank, under the numbers: it drops in by whole pixels and goes by itself. Its title is
+   set on the big ribbon. */
 .banner,
 .welcome {
   display: flex;
@@ -812,15 +1058,37 @@ canvas,
   text-align: center;
   animation: banner-in 240ms steps(3, end);
 }
+
 .welcome {
   max-width: 620px;
 }
+
+/* Under the plate of the city, whatever its height: the HUD sets --plate-low to where the plate ends. 60px is where
+   the banner starts without help: the top bar's 8px, the coin plate's 44px and the gap of 8px. */
+.hud-top > .banner,
+.hud-top > .welcome {
+  margin-top: max(0px, calc(var(--plate-low, 0px) - 60px));
+}
+
 .welcome-say {
   margin-top: 6px;
 }
 
 .banner-ok {
   margin-top: 6px;
+}
+
+.ribbon.big {
+  height: 52px;
+  margin: -20px -40px 4px;
+  padding: 0 4px 10px;
+  border-image-source: var(--ribbon-big);
+}
+
+.ribbon.big h1 {
+  color: var(--title);
+  text-shadow: 2px 2px 0 #5e1f3a;
+  white-space: nowrap;
 }
 
 @keyframes banner-in {
@@ -832,7 +1100,8 @@ canvas,
   }
 }
 
-/* ── The city panel and the save panel, at the top right ── */
+/* ── The column at the top right: the Saves and Debug buttons, a warning when the city is not being saved, the
+      development panels and the save panel ── */
 .hud-right {
   position: absolute;
   top: 8px;
@@ -847,6 +1116,27 @@ canvas,
 
 .hud-right > * {
   pointer-events: auto;
+}
+
+.hud-system {
+  display: flex;
+  gap: 6px;
+}
+
+.hud-city.has-tip > .tip {
+  left: auto;
+  right: 0;
+}
+
+.hud-warn {
+  max-width: 360px;
+  height: auto;
+  min-height: 32px;
+  white-space: normal;
+}
+
+.btn.tall.tool {
+  min-width: 44px;
 }
 
 .saves {
@@ -934,7 +1224,6 @@ canvas,
 }
 /* While the title screen is up, the city is not being played: no HUD. */
 .world.is-title .hud,
-.world.is-title .hud-left,
 .world.is-title .hud-right {
   display: none;
 }

@@ -56,9 +56,13 @@ describe('the HUD model', () => {
       citizens: { have: '0', need: '50', done: false },
       needs: [{ text: 'Market Stall: 0 of 1', done: false }],
       opens: 'Opens Bakery, General Store, Fountain, 9 new decorations, Gravel Path and land plots',
+      // The plate shows the first three and counts the rest; the whole list is in its tip.
+      opensShort: 'Opens Bakery, General Store, Fountain and 3 more',
       progress: 0,
       ready: false,
     });
+    // The medal and the ribbon: the rank's number and name, and the city's name.
+    expect([m.rank, m.rankName, m.city]).toEqual([1, 'Hamlet', city.name]);
     expect(m.active).toBe('select');
     expect(m.canUndo).toBe(false);
   });

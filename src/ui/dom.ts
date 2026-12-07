@@ -10,6 +10,10 @@ export interface Props {
   disabled?: boolean;
   type?: string;
   href?: string;
+  src?: string;
+  alt?: string;
+  /** The accessible name, for an element whose content does not say it (an icon button). */
+  label?: string;
   onclick?: (e: MouseEvent) => void;
 }
 
@@ -25,6 +29,9 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   if (props.title) node.title = props.title;
   if (props.type) node.setAttribute('type', props.type);
   if (props.href) node.setAttribute('href', props.href);
+  if (props.src) node.setAttribute('src', props.src);
+  if (props.alt !== undefined) node.setAttribute('alt', props.alt);
+  if (props.label) node.setAttribute('aria-label', props.label);
   if (props.disabled) node.setAttribute('disabled', '');
   if (props.onclick) (node as HTMLElement).addEventListener('click', props.onclick);
   for (const child of children) if (child) node.append(child);

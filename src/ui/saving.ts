@@ -158,6 +158,11 @@ export class Saving {
   }
 
   /** One line for the city panel: whether this city is kept, and since when. */
+  /** Whether the city on screen is not being saved for a reason the player should see: the line says why. */
+  get warns(): boolean {
+    return (this.off !== null && this.off !== 'address') || (!this.off && !this.slot) || this.failed !== '';
+  }
+
   line(): string {
     if (this.off) return t(`save.off.${this.off}`);
     if (!this.slot) return t('save.off.full');

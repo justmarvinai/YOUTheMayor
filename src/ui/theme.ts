@@ -19,6 +19,16 @@ export function applyTheme(art: Art, root: HTMLElement = document.documentElemen
   set('--slot', ui.slot.up.p.url(UI_SCALE));
   set('--slot-hover', ui.slot.hover.p.url(UI_SCALE));
   set('--slot-selected', ui.slot.selected.p.url(UI_SCALE));
+  // The game look of milestone M6: tall buttons, ribbons, the medal, the card's turf, count plates and number plates.
+  for (const [name, b] of Object.entries(ui.tall)) {
+    set(`--tall-${name}`, b.up.p.url(UI_SCALE));
+    set(`--tall-${name}-down`, b.down.p.url(UI_SCALE));
+  }
+  for (const [name, r] of Object.entries(ui.ribbon)) set(`--ribbon-${name}`, r.p.url(UI_SCALE));
+  set('--medal', ui.medal.p.url(UI_SCALE));
+  set('--plinth', ui.plinth.p.url(UI_SCALE));
+  for (const [name, b] of Object.entries(ui.badge)) set(`--badge-${name}`, b.p.url(UI_SCALE));
+  set('--pill', ui.pill.p.url(UI_SCALE));
 
   // The favicon is drawn by code as well: the build-bar miniature of a house.
   let icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');

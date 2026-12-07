@@ -188,13 +188,24 @@ test('a new rank: the claim brings the banner in place of the rank plate and the
   await expect(banner).toContainText(
     t('banner.rank', { city: await handle(page, (mm) => mm.city.name), rank: 'Village' }),
   );
-  await expect(page.locator('.rank')).toBeHidden();
+  // The city's plate stays, with the next rank's goal already on it.
+  await expect(page.locator('.rank')).toContainText(t('hud.rank.now', { rank: 'Village' }));
   // The camera glides to the Town Hall and stops there, the hall's middle in the middle of the screen's width.
   const x = ((hall[0] as number) + (BUILDINGS[HALL]?.fw ?? 0) / 2) * 16;
   await page.waitForFunction(
     (want) => Math.abs((window as unknown as { mm: WorldHandle }).mm.camera.x - want) < 0.01,
     x,
   );
+  // The banner has come in under the plate: it covers no part of it, on this screen or a narrow one.
+  const under = async (): Promise<void> => {
+    const plate = await page.locator('.hud-plate').boundingBox();
+    const box = await banner.boundingBox();
+    expect(plate && box && box.y >= plate.y + plate.height).toBe(true);
+  };
+  await under();
+  await page.setViewportSize({ width: 900, height: 640 });
+  await page.waitForTimeout(100);
+  await under();
   await banner.getByRole('button', { name: t('banner.ok') }).click();
   await expect(banner).toBeHidden();
   await expect(page.locator('.rank')).toBeVisible();

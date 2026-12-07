@@ -30,6 +30,7 @@ import { attachPointer } from './pointer';
 import { type Quality, qualityFrom } from './quality';
 import { SavePanel } from './savepanel';
 import { Saving } from './saving';
+import { UI_SCALE } from './theme';
 import { ThoughtBubble } from './thought';
 import { TitleScreen } from './title';
 import { Tools } from './tools';
@@ -92,6 +93,27 @@ const num = (q: URLSearchParams, key: string): number | undefined => {
 
 function button(label: string, onclick: () => void, cls = '', title?: string): HTMLButtonElement {
   return el('button', { class: `btn ${cls}`, type: 'button', title, onclick }, el('span', {}, label));
+}
+
+/** One of the interface's icons, at its pixel size. */
+function iconImg(art: Art, name: string): HTMLImageElement {
+  const s = art.sprites.get(`icon.${name}`);
+  const img = el('img', { class: 'icon', alt: '', src: s?.p.url(UI_SCALE) ?? '' });
+  img.width = (s?.p.w ?? 0) * UI_SCALE;
+  img.height = (s?.p.h ?? 0) * UI_SCALE;
+  return img;
+}
+
+/** A tall button with an icon and no label: its name is for the screen reader and its tip. */
+function iconButton(
+  art: Art,
+  icon: string,
+  label: string,
+  onclick: () => void,
+  cls = '',
+  title = label,
+): HTMLButtonElement {
+  return el('button', { class: `btn tall tool ${cls}`, type: 'button', title, label, onclick }, iconImg(art, icon));
 }
 
 /**
@@ -426,7 +448,9 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     el('div', { class: 'hud-row' }, el('a', { class: 'hud-link', href: '?view=art' }, t('world.art'))),
   );
   // The development panel folds away behind one button, so that it does not cover the city. Tests open it.
-  const devButton = button(
+  const devButton = iconButton(
+    art,
+    'gear',
     t('debug.title'),
     () => openDev(debug.hidden === true),
     'hud-toggle',
@@ -438,25 +462,26 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     devButton.classList.toggle('is-down', open);
   };
   openDev(testing || q.get('debug') === '1');
+  // The Saves button, with the city's land and when it was saved in its tip; a city that is not being saved says
+  // so under it, where it can be seen.
   const cityLine = el('div', { class: 'dim' });
   const saveLine = el('div', { class: 'dim' });
+  const warnLine = el('span', { class: 'bad' });
+  const warn = el('div', { class: 'pill hud-warn' }, iconImg(art, 'alert'), warnLine);
   const cityPanel = el(
     'div',
-    { class: 'panel hud-city' },
-    cityLine,
-    saveLine,
-    el(
-      'div',
-      { class: 'hud-row' },
-      button(
-        t('save.open'),
-        () => {
-          hud?.closePanel();
-          savePanel.toggle();
-        },
-        'hud-saves',
-      ),
+    { class: 'hud-city has-tip' },
+    iconButton(
+      art,
+      'disk',
+      t('save.open'),
+      () => {
+        hud?.closePanel();
+        savePanel.toggle();
+      },
+      'hud-saves',
     ),
+    el('div', { class: 'panel tip' }, el('div', { class: 'title' }, t('save.open')), cityLine, saveLine),
   );
   const showCity = (): void => {
     if (!city) return;
@@ -466,14 +491,24 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     const kept = city.test ? '' : saving.line();
     if (saveLine.textContent !== kept) saveLine.textContent = kept;
     saveLine.hidden = !kept;
+    const warns = !city.test && saving.warns;
+    if (warns && warnLine.textContent !== kept) warnLine.textContent = kept;
+    warn.hidden = !warns;
   };
   if (q.get('hud') !== '0')
-    // The side columns come last, so on a small screen the save panel lies over the build bar, not under it.
+    // The column on the right comes last, so on a small screen the save panel lies over the build bar, not under it.
     page.append(
       bubble.element,
       hud.element,
-      el('div', { class: 'hud-left' }, devButton, debug, controls),
-      el('div', { class: 'hud-right' }, cityPanel, savePanel.element),
+      el(
+        'div',
+        { class: 'hud-right' },
+        el('div', { class: 'hud-system' }, cityPanel, devButton),
+        warn,
+        debug,
+        controls,
+        savePanel.element,
+      ),
       juice.top,
     );
   syncZoom();

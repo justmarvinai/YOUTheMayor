@@ -2,6 +2,14 @@
 
 One set of sheets per batch of art, for the owner to look at. Sprites are shown enlarged on the grass colour, the way they are judged while drawing. Newest batch first.
 
+## M6: the interface in a game look (2026-12-07)
+
+Question 63: the HUD dressed as a game's interface, before M6 adds its panels. Fifteen new icons and the new interface pieces, all drawn with Pix at boot like the rest of the art.
+
+| Sheet | Shows |
+|---|---|
+| `m6-interface.png` | The same city on the game before this change and after it, at 1280 × 800 and real size: the whole screen, the card of a home, the upgrades panel, the banner of a new rank and the title screen's menu. Then the new pieces at 8× on the grass colour: the icons (roads, homes, shops, civic, decorations, bulldozer, move, land, undo, restyle, hint, done, problem, saves, settings), the tall button in five ramps up and pressed, the red, gold and big ribbons, the rank medal, the plinth of a build-bar card, two badges and the sunk plate of a number. |
+
 ## M5: the city left alone, the milestone's check (2026-12-07)
 
 Not new art, but all of M5's together in the running game: a town of 1,500 buildings left alone for two minutes at a time, with the clock running and the automatic performance setting on.

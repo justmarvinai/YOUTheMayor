@@ -1,0 +1,173 @@
+// The interface's own icons (milestone M6): one for every tab, tool, panel and message of the HUD. New art in the
+// style of the reference's icons (section 11 of the art bible): 8×8 string bitmaps with two or three tones and a
+// shape that reads when squinting, stamped on a 10×10 Pix and outlined. They live beside the reference's icons as
+// `icon.<name>`.
+import { PAL } from '../palette';
+import { Pix } from '../pix';
+import { ICON_PAL } from './icons';
+
+export const GLYPH_MAPS = {
+  // the build bar's tabs: a traffic cone for the roads
+  road: [
+    '   Zz   ',
+    '   Zz   ',
+    '  WWVV  ',
+    '  ZZzz  ',
+    ' ZZZzzz ',
+    ' WWWVVV ',
+    'nnnnnnnn',
+    '        '],
+  home: [
+    '   RK   ',
+    '  RRKK  ',
+    ' RRRKKK ',
+    'RRRRKKKK',
+    ' pppppp ',
+    ' PQPPTp ',
+    ' PPPPTp ',
+    ' PPPPTp '],
+  shop: [
+    'RRWWRRWW',
+    'RRWWRRWW',
+    'R W R W ',
+    ' t    t ',
+    ' tCKFCt ',
+    'TTTTTTTT',
+    ' tttttt ',
+    ' t    t '],
+  civic: [
+    '   BB   ',
+    ' BBBBbb ',
+    'BBBBBbbb',
+    'IIIIIIII',
+    'LnLnnLnL',
+    'LnLnnLnL',
+    'LnLnnLnL',
+    'LLLLLLLL'],
+  decor: [
+    '  FFEE  ',
+    ' FFFEEE ',
+    'FFFEEEEf',
+    'FFEEEEff',
+    'EEEEEfff',
+    ' Efffff ',
+    '   Tt   ',
+    '   Tt   '],
+  // tools
+  dozer: [
+    '   CCc  ',
+    '   Qqc  ',
+    'M CCCCc ',
+    'MCCCCCCc',
+    'MCCCCCCc',
+    'Mnnnnnnn',
+    ' nNnNnN ',
+    '        '],
+  move: [
+    '   W    ',
+    '  WWW   ',
+    ' W W W  ',
+    'WWWWWWW ',
+    ' W W W  ',
+    '  WWW   ',
+    '   W    ',
+    '        '],
+  land: [
+    ' tRR    ',
+    ' tRRRR  ',
+    ' tRRRRRK',
+    ' tRRRK  ',
+    ' tKK    ',
+    ' t      ',
+    'JJtJJJ  ',
+    'jjjjjjj '],
+  undo: [
+    '  W     ',
+    ' WW     ',
+    'WWWWWW  ',
+    ' WW   W ',
+    '  W    W',
+    '       W',
+    '      W ',
+    '  WWWW  '],
+  brush: [
+    '      tT',
+    '     tT ',
+    '    tT  ',
+    '   MM   ',
+    '  MM    ',
+    ' RK     ',
+    'RK      ',
+    'R       '],
+  // what the status line says
+  info: [
+    '  uuuu  ',
+    ' uUWWUu ',
+    'uUUUUUUu',
+    'uUUWWUUu',
+    'uUUWWUUu',
+    'uUUWWUUu',
+    ' uUUUUu ',
+    '  uuuu  '],
+  check: [
+    '       X',
+    '      XX',
+    '     XXx',
+    'X   XXx ',
+    'XX XXx  ',
+    'xXXXx   ',
+    ' xXx    ',
+    '  x     '],
+  alert: [
+    '  rrrr  ',
+    ' rRWWRr ',
+    'rRRWWRRr',
+    'rRRWWRRr',
+    'rRRWWRRr',
+    'rRRRRRRr',
+    ' rRWWRr ',
+    '  rrrr  '],
+  // panels
+  disk: [
+    'uUUUUUU ',
+    'uUMMmUUu',
+    'uUMMmUUu',
+    'uUUUUUUu',
+    'uWWWWWWu',
+    'uWVVVVWu',
+    'uWWWWWWu',
+    'uuuuuuuu'],
+  gear: [
+    '   MM   ',
+    ' MMMMMM ',
+    ' MMmmMM ',
+    'MMm  mMM',
+    'MMm  mMM',
+    ' MMmmMM ',
+    ' MMMMMM ',
+    '   MM   '],
+};
+export type GlyphName = keyof typeof GLYPH_MAPS;
+
+export const GLYPH_PAL: Readonly<Record<string, string>> = {
+  ...ICON_PAL,
+  R: PAL.red[3], K: PAL.red[2], r: PAL.red[1],
+  P: PAL.plaster[3], p: PAL.plaster[1],
+  W: PAL.white[4], V: PAL.white[2],
+  L: PAL.lime[4], I: PAL.lime[2],
+  T: PAL.wood[4], t: PAL.wood[2],
+  F: PAL.leaf[5], E: PAL.leaf[4], f: PAL.leaf[2],
+  N: PAL.asphalt[4], n: PAL.asphalt[1],
+  C: PAL.mustard[4], c: PAL.mustard[2],
+  Q: PAL.glass[4], q: PAL.glass[2],
+  U: PAL.blue[4], u: PAL.blue[2],
+  X: PAL.teal[4], x: PAL.teal[2],
+  J: PAL.grass[4], j: PAL.grass[2],
+  Z: PAL.autumn[3], z: PAL.autumn[2],
+};
+
+export function glyph(name: GlyphName): Pix {
+  const p = new Pix(10, 10).map(GLYPH_MAPS[name], GLYPH_PAL, 1, 1);
+  p.outline(0.2);
+  return p;
+}

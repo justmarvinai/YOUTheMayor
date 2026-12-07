@@ -325,7 +325,8 @@ test('the build bar builds, lays roads, bulldozes, undoes and buys land; wheel a
       },
       [x, y],
     );
-  const [px, py] = at(17, 1);
+  // A point of the map left of the middle, clear of the development panel on the right.
+  const [px, py] = at(6, 1);
   const before = await tileUnder(px, py);
   await page.mouse.move(px, py);
   // One notch is one step, however large the notch: 2x, 3x, then back through 2x to 1x.

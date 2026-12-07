@@ -145,6 +145,20 @@ After M5 (2026-12-07):
 - The owner kept the art and the life of M5 as they are (question 62), said that the interface still looks bare-bones and not like a fun game, and gave permission to start milestone M6 (management layer). `AGENTS.md` now says "IN DEVELOPMENT, milestone M6".
 - Question 63: the interface gets its look as a game first in M6, before M6 adds its panels (the recommended default, applied).
 
+Milestone M6, "Management layer" (in progress):
+
+- **The interface looks like a game now** (question 63). Everything is still drawn in code at boot, like the city.
+  - The city has a plate at the top left: a gold medal with its City Rank, its name in gold letters on a red ribbon, and under them the goal of the next rank with a progress bar, ticks for what is done and a short "Opens ... and 3 more" (the whole list is in its tip).
+  - Coins, citizens and food sit on sunk plates at the top; the coins are in the large size with a big coin.
+  - Fifteen new icons drawn for the interface: a traffic cone for roads, a house, a stall, a civic building, a tree, a bulldozer, move, land, undo, restyle, hint, done, problem, saves and settings. Every tab, tool, panel and status message has one.
+  - The build bar is a row of picture cards: each item stands on a small grass plinth, with its price on a plate under it and a badge with how many are built. An item the city cannot pay for yet is shown faded.
+  - Tall buttons for the big choices: the Upgrades button (gold, with a red badge for how many are on offer), the claim of a new rank, "Hooray!", and "New City" or "Continue" on the title screen, which are now gold.
+  - The card of a building shows its picture, its income with a coin, and buttons with icons. The upgrades panel shows a picture for each upgrade and the price on a gold button.
+  - A new rank's banner has its title on a big ribbon and comes in under the city's plate, so it never covers it, even on a small screen.
+  - Saves and the development panels moved to two small buttons at the top right (a disk and a gear). A city that is not being saved says so on a red plate under them.
+  - Every piece of the interface casts a hard shadow to the bottom right, like the buildings, so it stands off the map.
+  - Review sheet, before and after on the same city: `docs/art/review/m6-interface.png`.
+
 ### Changed
 
 The plan was updated on 2026-12-06 with the owner's answers to questions 2, 3, 4 and 5. Every other question keeps its recommended default.

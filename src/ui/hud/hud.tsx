@@ -1,17 +1,21 @@
-// The HUD of milestone M4 (docs/UI_UX.md section 3): the top bar with coins, citizens and Food, the next City
-// Rank, the build bar with its tabs and slots, the status line, the card of the selected building, the upgrades
-// panel, the banner of a new rank and the "Welcome back" panel. Preact lays out the plain data that ./model.ts works out a few times a
-// second; the frame loop only moves the card.
+// The HUD (docs/UI_UX.md section 3) in its game look of milestone M6: the city's plate at the top left (the medal
+// of its rank, its name on a ribbon, the next City Rank under them), the numbers on their plates at the top, the
+// build bar with its tabs, tools and picture cards at the bottom, the panel buttons with their badges at the bottom
+// right, the status line, the card of the selected building, the upgrades panel, the banner of a new rank and the
+// "Welcome back" panel. Preact lays out the plain data that ./model.ts works out a few times a second; the frame
+// loop only moves the card.
 import { signal } from '@preact/signals';
 import { type ComponentChildren, render } from 'preact';
 import type { Art } from '../../art/registry';
 import type { Decimal } from '../../core/decimal';
 import { BUILDINGS, DECOR_GROUPS, type DecorGroup } from '../../data/buildings';
+import { ECONOMY } from '../../data/economy';
 import { type StringKey, t } from '../../data/strings';
 import type { City } from '../../sim/city';
 import type { AwayEarnings, EconomyEvent } from '../../sim/economy';
 import { fmt, named } from '../fmt';
 import { UI_SCALE } from '../theme';
+import { logo } from '../title';
 import type { Tone, Tools } from '../tools';
 import {
   type CardModel,
@@ -43,6 +47,19 @@ const SHINE_MS = 900;
 const BANNER_MS = 12_000;
 /** How long the "Welcome back" panel stays, unless it is closed sooner. */
 const WELCOME_MS = 30_000;
+
+/** The icon of each tab of the build bar. */
+const TAB_ICONS: Record<Tab, string> = {
+  roads: 'road',
+  home: 'home',
+  shop: 'shop',
+  industry: 'wheat',
+  civic: 'civic',
+  power: 'bolt',
+  decor: 'decor',
+};
+/** The icon of the status line for each kind of message. */
+const TONE_ICONS: Record<Tone, string> = { hint: 'info', done: 'check', problem: 'alert' };
 
 /** A rectangle on screen in CSS pixels. */
 export interface ScreenBox {
@@ -79,6 +96,8 @@ export class Hud {
   private readonly banner = signal<RankBanner | null>(null);
   private readonly welcome = signal<WelcomeBack | null>(null);
   private readonly urls = new Map<string, string>();
+  /** The city's name in gold letters, for its ribbon, made once per name. */
+  private nameArt: { name: string; url: string; w: number; h: number } | null = null;
   /** Whether each slot's item was affordable at the last refresh, and until when a slot shines. */
   private readonly afford = new Map<string, boolean>();
   private readonly shine = new Map<string, number>();
@@ -90,10 +109,13 @@ export class Hud {
   private cardEl: HTMLElement | null = null;
   /** Where the card was put last, so that a still card costs no style changes. */
   private cardAt = '';
+  private plateEl: HTMLElement | null = null;
   private topEl: HTMLElement | null = null;
   private bottomEl: HTMLElement | null = null;
-  /** The free band between the top bar and the build bar, measured when the HUD is refreshed. */
+  /** The free band between the top of the HUD and the build bar, measured when the HUD is refreshed. */
   private band = { top: MARGIN, bottom: 10_000 };
+  /** Where the city's plate ends, in CSS pixels, as last handed to the style sheet. */
+  private plateLow = -1;
 
   constructor(host: HudHost) {
     this.host = host;
@@ -118,10 +140,18 @@ export class Hud {
     const id = tools.selected;
     this.card.value = id >= 0 && tools.holding < 0 ? cardModel(city, id) : null;
     const vh = this.element.clientHeight;
+    const below = (e: HTMLElement | null): number => (e ? e.getBoundingClientRect().bottom + MARGIN : MARGIN);
     this.band = {
-      top: this.topEl ? this.topEl.getBoundingClientRect().bottom + MARGIN : MARGIN,
+      top: Math.max(below(this.plateEl), below(this.topEl)),
       bottom: this.bottomEl ? this.bottomEl.getBoundingClientRect().top - MARGIN : vh - MARGIN,
     };
+    // The banner of a new rank and the Welcome back panel come in under the plate, which they would cover on a
+    // narrow screen. The style sheet reads where it ends; it is set only when it moves, to cost no style changes.
+    const low = Math.round(below(this.plateEl));
+    if (low !== this.plateLow) {
+      this.plateLow = low;
+      this.element.style.setProperty('--plate-low', `${low}px`);
+    }
   }
 
   /** A line for the status bar. A hint stays; news and problems give way to the hint again after a while. */
@@ -190,7 +220,6 @@ export class Hud {
     this.panel.value = panel;
   }
 
-  /** Close the open panel. True if one was open. */
   /** Show what time away brought, for a while. */
   welcomeBack(city: City, away: AwayEarnings): void {
     this.welcome.value = welcomeBack(city, away);
@@ -211,7 +240,7 @@ export class Hud {
     return this.panel.value;
   }
 
-  /** The band of the window between the top bar and the build bar, in CSS pixels, as at the last refresh. */
+  /** The band of the window between the top of the HUD and the build bar, in CSS pixels, as at the last refresh. */
   get free(): { readonly top: number; readonly bottom: number } {
     return this.band;
   }
@@ -241,6 +270,15 @@ export class Hud {
     return u;
   }
 
+  /** The city's name in the gold letters of the title, one font pixel to a CSS pixel. */
+  private cityName(name: string): { url: string; w: number; h: number } {
+    if (this.nameArt?.name !== name) {
+      const c = logo(name);
+      this.nameArt = { name, url: c.toDataURL(), w: c.width, h: c.height };
+    }
+    return this.nameArt;
+  }
+
   private Icon = ({ name, scale = UI_SCALE }: { name: string; scale?: number }) => {
     const s = this.host.art.sprites.get(`icon.${name}`);
     if (!s) return null;
@@ -249,7 +287,18 @@ export class Hud {
     );
   };
 
+  /** A building's miniature at the interface's pixel size, or nothing for an item without one. */
+  private Mini = ({ mini, cls }: { mini: string | null; cls: string }) => {
+    const s = mini ? this.host.art.sprites.get(`mini.${mini}`) : undefined;
+    if (!s) return null;
+    return <img class={cls} src={this.url(`mini.${mini}`)} width={s.p.w * UI_SCALE} height={s.p.h * UI_SCALE} alt="" />;
+  };
+
   // ── the layout ─────────────────────────────────────────────────────────────────────────────
+
+  private plateRef = (el: HTMLDivElement | null): void => {
+    this.plateEl = el;
+  };
 
   private topRef = (el: HTMLDivElement | null): void => {
     this.topEl = el;
@@ -266,26 +315,18 @@ export class Hud {
   private View = () => {
     const m = this.model.value;
     if (!m) return null;
-    const status = this.status.value;
     return (
       <>
+        <div class="hud-plate" ref={this.plateRef}>
+          <this.Plate m={m} />
+        </div>
         <div class="hud-top" ref={this.topRef}>
-          <this.TopBar m={m} />
-          {this.banner.value ? (
-            <this.Banner />
-          ) : this.welcome.value ? (
-            <this.Welcome />
-          ) : (
-            <this.RankPlate goal={m.goal} />
-          )}
+          <this.Counters m={m} />
+          {this.banner.value ? <this.Banner /> : this.welcome.value ? <this.Welcome /> : null}
         </div>
         <div class="hud-bottom" ref={this.bottomRef}>
           <this.Panels m={m} />
-          <div class="panel status">
-            <span class={`status-text ${status.tone === 'problem' ? 'bad' : status.tone === 'done' ? 'good' : ''}`}>
-              {status.text}
-            </span>
-          </div>
+          <this.Status />
           <this.BuildBar m={m} />
         </div>
         <this.Card />
@@ -293,44 +334,47 @@ export class Hud {
     );
   };
 
-  private Tip = ({ tip, children }: { tip: string; children: ComponentChildren }) => (
-    <div class="stat has-tip">
+  private Tip = ({
+    tip,
+    cls = 'stat',
+    children,
+  }: {
+    tip: ComponentChildren;
+    cls?: string;
+    children: ComponentChildren;
+  }) => (
+    <div class={`${cls} has-tip`}>
       {children}
       <div class="panel tip">{tip}</div>
     </div>
   );
 
-  private TopBar = ({ m }: { m: HudModel }) => {
-    const Icon = this.Icon;
+  /** The medal with the rank's number, the city's name on its ribbon, and the next City Rank under them. */
+  private Plate = ({ m }: { m: HudModel }) => {
     const Tip = this.Tip;
+    const name = this.cityName(m.city);
     return (
-      <div class="panel topbar">
-        <span class="topbar-title title">{m.title}</span>
-        <Tip tip={t('hud.coins', { income: m.income })}>
-          <span class="topbar-coin" ref={this.coinRef}>
-            <Icon name="coin" scale={3} />
-          </span>
-          <span class="display topbar-coins">{m.coins}</span>
-          <span class="good topbar-income">{t('number.gain', { value: t('number.rate', { value: m.income }) })}</span>
-        </Tip>
-        <Tip tip={t('hud.population')}>
-          <Icon name="pop" />
-          <span class="topbar-count">{m.population}</span>
-        </Tip>
-        {m.showFood && (
-          <Tip tip={t('hud.food', { made: m.foodMade, used: m.foodUsed })}>
-            <Icon name="wheat" />
-            <span class={`topbar-count${m.foodShort ? ' bad' : ''}`}>{m.food}</span>
+      <>
+        <div class="plate-head">
+          <Tip cls="medal" tip={t('hud.medal', { rank: m.rank, name: m.rankName, factor: ECONOMY.rankFactor })}>
+            <span class="medal-rank">{m.rank}</span>
           </Tip>
-        )}
-      </div>
+          <div class="ribbon" title={m.title}>
+            <img class="ribbon-name" src={name.url} width={name.w} height={name.h} alt={m.city} />
+          </div>
+        </div>
+        <this.Goal m={m} />
+      </>
     );
   };
 
-  private RankPlate = ({ goal }: { goal: Goal | null }) => {
+  private Goal = ({ m }: { m: HudModel }) => {
+    const goal: Goal | null = m.goal;
+    const Icon = this.Icon;
     if (!goal)
       return (
         <div class="panel rank">
+          <span class="title">{t('hud.rank.now', { rank: m.rankName })}</span>
           <span class="dim">{t('hud.rank.top')}</span>
         </div>
       );
@@ -342,24 +386,33 @@ export class Hud {
     return (
       <div class={`panel rank${goal.ready ? ' gold' : ''}`}>
         <div class="rank-row">
-          <span>{t('hud.rank.next', { rank: goal.name })}</span>
-          <span class="bar" style={{ width: `${RANK_SEGMENTS * SEGMENT + 4}px` }}>
-            <i style={{ width: `${filled * SEGMENT}px` }} />
-          </span>
+          <span class="title">{t('hud.rank.now', { rank: m.rankName })}</span>
+          <span class="dim">{t('hud.rank.goal', { rank: goal.name })}</span>
         </div>
+        <span class="bar" style={{ width: `${RANK_SEGMENTS * SEGMENT + 4}px` }}>
+          <i style={{ width: `${filled * SEGMENT}px` }} />
+        </span>
         <div class="rank-row">
-          <span class={goal.citizens.done ? 'good' : ''}>
+          <span class={`need${goal.citizens.done ? ' good' : ''}`}>
+            <Icon name={goal.citizens.done ? 'check' : 'pop'} />
             {t('hud.rank.citizens', { have: goal.citizens.have, need: goal.citizens.need })}
           </span>
           {goal.needs.map((n) => (
-            <span key={n.text} class={n.done ? 'good' : ''}>
+            <span key={n.text} class={`need${n.done ? ' good' : ''}`}>
+              <Icon name={n.done ? 'check' : 'star'} />
               {n.text}
             </span>
           ))}
         </div>
-        {goal.opens && <div class="dim">{goal.opens}</div>}
+        {goal.opensShort && (
+          <div class="dim rank-opens has-tip">
+            {goal.opensShort}
+            <div class="panel tip">{goal.opens}</div>
+          </div>
+        )}
         {goal.ready && (
-          <button type="button" class="btn gold rank-claim" onClick={claim}>
+          <button type="button" class="btn tall gold rank-claim" onClick={claim}>
+            <Icon name="star" />
             <span>{t('hud.rank.claim', { rank: goal.name })}</span>
           </button>
         )}
@@ -367,7 +420,49 @@ export class Hud {
     );
   };
 
+  /** Coins with the income, citizens and Food, each on its plate. */
+  private Counters = ({ m }: { m: HudModel }) => {
+    const Icon = this.Icon;
+    const Tip = this.Tip;
+    return (
+      <div class="counters">
+        <Tip cls="pill pill-coins" tip={t('hud.coins', { income: m.income })}>
+          <span class="pill-coin" ref={this.coinRef}>
+            <Icon name="coin" scale={3} />
+          </span>
+          <span class="display topbar-coins">{m.coins}</span>
+          <span class="good topbar-income">{t('number.gain', { value: t('number.rate', { value: m.income }) })}</span>
+        </Tip>
+        <Tip cls="pill" tip={t('hud.population')}>
+          <Icon name="pop" />
+          <span class="topbar-count">{m.population}</span>
+        </Tip>
+        {m.showFood && (
+          <Tip cls="pill" tip={t('hud.food', { made: m.foodMade, used: m.foodUsed })}>
+            <Icon name="wheat" />
+            <span class={`topbar-count${m.foodShort ? ' bad' : ''}`}>{m.food}</span>
+          </Tip>
+        )}
+      </div>
+    );
+  };
+
+  private Status = () => {
+    const Icon = this.Icon;
+    const status = this.status.value;
+    if (!status.text) return null;
+    return (
+      <div class={`pill status is-${status.tone}`}>
+        <Icon name={TONE_ICONS[status.tone]} />
+        <span class={`status-text ${status.tone === 'problem' ? 'bad' : status.tone === 'done' ? 'good' : ''}`}>
+          {status.text}
+        </span>
+      </div>
+    );
+  };
+
   private BuildBar = ({ m }: { m: HudModel }) => {
+    const Icon = this.Icon;
     const tools = this.host.tools;
     const current = m.tabs.find((g) => g.tab === this.tab.value) ?? m.tabs[0];
     // The Decor tab lists its items by sub-category once there is more than one (docs/UI_UX.md section 3).
@@ -375,15 +470,23 @@ export class Hud {
     const groups = current?.tab === 'decor' ? DECOR_GROUPS.filter((g) => all.some((s) => s.group === g)) : [];
     const group = groups.includes(this.group.value as DecorGroup) ? this.group.value : 'all';
     const slots = group === 'all' ? all : all.filter((s) => s.group === group);
-    const tool = (label: StringKey, key: string, pick: () => void, keyName?: StringKey, disabled = false) => (
+    const tool = (
+      label: StringKey,
+      icon: string,
+      key: string,
+      pick: () => void,
+      keyName?: StringKey,
+      disabled = false,
+    ) => (
       <button
         type="button"
-        class={`btn${m.active === key ? ' is-down' : ''}`}
-        title={keyName ? t('tool.key', { name: t(label), key: t(keyName) }) : undefined}
+        class={`btn tool${m.active === key ? ' gold is-down' : ''}`}
+        title={keyName ? t('tool.key', { name: t(label), key: t(keyName) }) : t(label)}
+        aria-label={t(label)}
         disabled={disabled}
         onClick={pick}
       >
-        <span>{t(label)}</span>
+        <Icon name={icon} />
       </button>
     );
     return (
@@ -393,17 +496,18 @@ export class Hud {
             <button
               type="button"
               key={g.tab}
-              class={`btn${g.tab === current?.tab ? ' is-down' : ''}`}
+              class={`btn tab${g.tab === current?.tab ? ' gold is-down' : ''}`}
               onClick={() => (this.tab.value = g.tab)}
             >
+              <Icon name={TAB_ICONS[g.tab]} />
               <span>{t(`tab.${g.tab}`)}</span>
             </button>
           ))}
           <span class="bar-tools">
-            {tool('tool.bulldoze', 'bulldoze', () => tools.toggle({ kind: 'bulldoze' }), 'key.bulldoze')}
-            {tool('tool.move', 'move', () => tools.toggle({ kind: 'move' }), 'key.move')}
-            {m.land && tool('tool.land', 'land', () => tools.toggle({ kind: 'land' }))}
-            {tool('tool.undo', '', () => tools.undo(), 'key.undo', !m.canUndo)}
+            {tool('tool.bulldoze', 'dozer', 'bulldoze', () => tools.toggle({ kind: 'bulldoze' }), 'key.bulldoze')}
+            {tool('tool.move', 'move', 'move', () => tools.toggle({ kind: 'move' }), 'key.move')}
+            {m.land && tool('tool.land', 'land', 'land', () => tools.toggle({ kind: 'land' }))}
+            {tool('tool.undo', 'undo', '', () => tools.undo(), 'key.undo', !m.canUndo)}
           </span>
         </div>
         {groups.length > 1 && (
@@ -412,7 +516,7 @@ export class Hud {
               <button
                 type="button"
                 key={g}
-                class={`btn${g === group ? ' is-down' : ''}`}
+                class={`btn${g === group ? ' gold is-down' : ''}`}
                 onClick={() => (this.group.value = g)}
               >
                 <span>{t(`decor.group.${g}`)}</span>
@@ -429,32 +533,22 @@ export class Hud {
     );
   };
 
+  /** A picture card: the miniature on its patch of turf, how many the city has, the price on a plate under it. */
   private SlotView = ({ s, active }: { s: Slot; active: boolean }) => {
     const Icon = this.Icon;
-    const mini = s.mini ? this.host.art.sprites.get(`mini.${s.mini}`) : undefined;
     const shining = (this.shine.get(s.key) ?? 0) > performance.now();
     return (
       <div class="slot-wrap has-tip">
         <button
           type="button"
-          class={`slot${active ? ' is-active' : ''}${shining ? ' shine' : ''}`}
+          class={`slot${active ? ' is-active' : ''}${shining ? ' shine' : ''}${s.affordable ? '' : ' is-dear'}`}
           aria-label={s.name}
           onClick={() => this.host.tools.toggle(s.tool)}
         >
-          {mini ? (
-            <img
-              class="slot-art"
-              src={this.url(`mini.${s.mini}`)}
-              width={mini.p.w * UI_SCALE}
-              height={mini.p.h * UI_SCALE}
-              alt=""
-            />
-          ) : (
-            <span class="slot-art slot-name">{s.name}</span>
-          )}
+          {s.mini ? <this.Mini mini={s.mini} cls="slot-art" /> : <span class="slot-art slot-name">{s.name}</span>}
           {s.count > 0 && <span class="slot-count">{fmt(s.count)}</span>}
         </button>
-        <span class={`slot-price ${s.affordable ? '' : 'bad'}`}>
+        <span class={`pill slot-price${s.affordable ? '' : ' bad'}`}>
           <Icon name="coin" />
           {s.price}
         </span>
@@ -472,18 +566,21 @@ export class Hud {
   /** The buttons of the panels, at the bottom right, and the panel that is open. */
   private Panels = ({ m }: { m: HudModel }) => {
     if (!m.upgradesShown) return null;
+    const Icon = this.Icon;
     const open = this.panel.value;
+    const ready = m.upgradesReady > 0;
     return (
       <div class="hud-panels">
         {open === 'upgrades' && <this.Upgrades m={m} />}
         <button
           type="button"
-          class={`btn panel-btn${open === 'upgrades' ? ' is-down' : ''}`}
+          class={`btn tall panel-btn${ready ? ' gold' : ''}${open === 'upgrades' ? ' is-down' : ''}`}
           title={t('tool.key', { name: t('panel.upgrades'), key: t('panel.upgrades.key') })}
           onClick={() => this.togglePanel('upgrades')}
         >
+          <Icon name="up" />
           <span>{t('panel.upgrades')}</span>
-          {m.upgradesReady > 0 && <mark class="badge">{m.upgradesReady}</mark>}
+          {ready && <mark class="badge">{m.upgradesReady}</mark>}
         </button>
       </div>
     );
@@ -498,84 +595,95 @@ export class Hud {
     return (
       <div class="panel upgrades">
         <div class="card-head">
-          <h3>{t('upgrades.title')}</h3>
-          <button type="button" class="btn card-close" title={t('card.close')} onClick={() => this.closePanel()}>
-            <span>{t('card.close.mark')}</span>
-          </button>
+          <h3 class="head-icon">
+            <Icon name="up" />
+            {t('upgrades.title')}
+          </h3>
+          <this.Close onClick={() => this.closePanel()} />
         </div>
         <div class="dim">{t('upgrades.note')}</div>
         {m.upgrades.length === 0 && <div class="dim">{t('upgrades.empty')}</div>}
-        {m.upgrades.map((u) => {
-          const mini = u.mini ? this.host.art.sprites.get(`mini.${u.mini}`) : undefined;
-          return (
-            <div class="upgrade" key={u.id}>
-              {mini ? (
-                <img
-                  class="upgrade-art"
-                  src={this.url(`mini.${u.mini}`)}
-                  width={mini.p.w * UI_SCALE}
-                  height={mini.p.h * UI_SCALE}
-                  alt=""
-                />
-              ) : (
-                <span class="upgrade-art" />
-              )}
-              <div class="upgrade-text">
-                <span class="title">{u.name}</span>
-                <span class="dim">{u.effect}</span>
-              </div>
-              <span class={`slot-price ${u.affordable ? '' : 'bad'}`}>
-                <Icon name="coin" />
-                {u.price}
-              </span>
-              <button
-                type="button"
-                class={`btn${u.affordable ? ' gold' : ''}`}
-                disabled={!u.affordable}
-                aria-label={`${t('upgrades.buy')} ${u.name}`}
-                onClick={() => buy(u.id)}
-              >
-                <span>{t('upgrades.buy')}</span>
-              </button>
+        {m.upgrades.map((u) => (
+          <div class="upgrade" key={u.id}>
+            <span class="upgrade-art">
+              <this.Mini mini={u.mini} cls="upgrade-mini" />
+            </span>
+            <div class="upgrade-text">
+              <span class="title">{u.name}</span>
+              <span class="dim">{u.effect}</span>
             </div>
-          );
-        })}
+            <button
+              type="button"
+              class={`btn buy${u.affordable ? ' gold' : ''}`}
+              disabled={!u.affordable}
+              aria-label={`${t('upgrades.buy')} ${u.name}`}
+              onClick={() => buy(u.id)}
+            >
+              <Icon name="coin" />
+              <span class={u.affordable ? '' : 'bad'}>{u.price}</span>
+            </button>
+          </div>
+        ))}
       </div>
     );
   };
 
+  private Close = ({ onClick }: { onClick: () => void }) => {
+    const Icon = this.Icon;
+    return (
+      <button
+        type="button"
+        class="btn tool card-close"
+        title={t('card.close')}
+        aria-label={t('card.close')}
+        onClick={onClick}
+      >
+        <Icon name="x" />
+      </button>
+    );
+  };
+
   /**
-   * The banner of a new City Rank, in the place of the rank plate for a while. The camera brings the Town Hall to
-   * a little below the middle of the screen; the sky between them is for the fireworks.
+   * The banner of a new City Rank, at the top under the numbers. The camera brings the Town Hall to a little below
+   * the middle of the screen; the sky between them is for the fireworks.
    */
   private Banner = () => {
     const b = this.banner.value;
+    const Icon = this.Icon;
     if (!b) return null;
     return (
       <div class="panel gold banner" role="status">
-        <h1>{b.title}</h1>
+        <div class="ribbon big">
+          <Icon name="star" />
+          <h1>{b.title}</h1>
+          <Icon name="star" />
+        </div>
         <div>{b.boost}</div>
-        {b.opens && <div>{b.opens}</div>}
-        <button type="button" class="btn teal banner-ok" onClick={() => (this.banner.value = null)}>
+        {b.opens && <div class="accent">{b.opens}</div>}
+        <button type="button" class="btn tall teal banner-ok" onClick={() => (this.banner.value = null)}>
           <span>{t('banner.ok')}</span>
         </button>
       </div>
     );
   };
 
-  /** What the city earned while the player was away, in the place of the rank plate, with a word from Dindelflute. */
+  /** What the city earned while the player was away, with a word from Dindelflute. */
   private Welcome = () => {
     const w = this.welcome.value;
+    const Icon = this.Icon;
     if (!w) return null;
     return (
       <div class="panel welcome" role="status">
         <h1>{t('welcome.title')}</h1>
         <div>{w.away}</div>
-        <div class="accent">{w.earned}</div>
+        <div class="accent head-icon">
+          <Icon name="coin" />
+          {w.earned}
+        </div>
         <div class="dim">{w.rule}</div>
         <div class="welcome-say">{w.say}</div>
         <div class="dim welcome-who">{t('welcome.who')}</div>
-        <button type="button" class="btn teal banner-ok" onClick={() => (this.welcome.value = null)}>
+        <button type="button" class="btn tall teal banner-ok" onClick={() => (this.welcome.value = null)}>
           <span>{t('welcome.ok')}</span>
         </button>
       </div>
@@ -590,6 +698,7 @@ export class Hud {
 
   private Card = () => {
     const c = this.card.value;
+    const Icon = this.Icon;
     if (!c) return null;
     const tools = this.host.tools;
     const close = (): void => {
@@ -603,12 +712,18 @@ export class Hud {
     return (
       <div class="panel card" ref={this.cardRef} style={{ visibility: 'hidden' }}>
         <div class="card-head">
-          <h3>{c.name}</h3>
-          <button type="button" class="btn card-close" title={t('card.close')} onClick={close}>
-            <span>{t('card.close.mark')}</span>
-          </button>
+          <span class="card-art">
+            <this.Mini mini={c.mini} cls="card-mini" />
+          </span>
+          <div class="card-title">
+            <h3>{c.name}</h3>
+            <div class={`head-icon ${c.lines.length ? 'good' : 'dim'}`}>
+              {c.lines.length > 0 && <Icon name="coin" />}
+              {c.headline}
+            </div>
+          </div>
+          <this.Close onClick={close} />
         </div>
-        <div class={c.lines.length ? 'good' : 'dim'}>{c.headline}</div>
         {c.lines.length > 0 && (
           <div class="card-lines">
             {c.lines.map((l) => (
@@ -624,6 +739,7 @@ export class Hud {
         <div class="card-actions">
           {c.field?.ripe && (
             <button type="button" class="btn gold" onClick={harvest}>
+              <Icon name="wheat" />
               <span>{t('card.harvest')}</span>
             </button>
           )}
@@ -634,6 +750,7 @@ export class Hud {
               title={t('tool.key', { name: t('select.look'), key: t('key.look') })}
               onClick={() => tools.rotate()}
             >
+              <Icon name="brush" />
               <span>{t('select.look')}</span>
             </button>
           )}
@@ -643,6 +760,7 @@ export class Hud {
             title={t('tool.key', { name: t('select.move'), key: t('key.move') })}
             onClick={() => tools.lift(c.id)}
           >
+            <Icon name="move" />
             <span>{t('select.move')}</span>
           </button>
           {c.demolish && (
@@ -652,6 +770,7 @@ export class Hud {
               title={t('tool.key', { name: t('select.demolish'), key: t('key.demolish') })}
               onClick={() => tools.demolishSelected()}
             >
+              <Icon name="dozer" />
               <span>{c.demolish}</span>
             </button>
           )}

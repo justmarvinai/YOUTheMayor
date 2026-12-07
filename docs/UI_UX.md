@@ -46,6 +46,7 @@ Status: **accepted direction** (owner's answers of 2026-12-06 applied). All inte
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
+- **The look (from M6, decisions 63 and 64):** the city's name and rank are a plate at the top left: a gold medal with the rank's number, the name on a red ribbon, and the goal of the next rank under them. The numbers sit on sunk plates in the top middle; saves and settings are two icon buttons at the top right. Every tab, tool and panel button has an icon, the big choices are tall buttons, the build bar's slots are picture cards on plinths, and every piece casts a hard shadow to the bottom right. News (a new rank, Welcome back) comes in under the top bar and the city's plate, never over them.
 - **Top bar:** Mayor level and XP, city name and rank, coins with income per second, happiness, power, the City Watch badge, the day dial, settings. Below it the rank progress bar and a collapsible materials tray.
 - **City Watch badge:** a small shield that is calm when nothing is wrong, shows a count when troubles are open, and pulses during a disaster warning. Clicking it opens the City Watch panel: five risk gauges with hints, the forecast, a list of what is going wrong with "go there" buttons, and "Repair all".
 - **Warning banner:** when a disaster is announced, a banner slides in under the top bar with its name, a countdown and the one thing you can do about it. It never covers the city centre and never needs to be dismissed.

@@ -14,6 +14,7 @@ import { decorMinis, decorSprites } from './sprites/decor';
 import { fleetSprites } from './sprites/fleet';
 import { folkSprites } from './sprites/folk';
 import { type Glow, glowSprite, waveFrames } from './sprites/fx';
+import { GLYPH_MAPS, type GlyphName, glyph } from './sprites/glyphs';
 import { apartment, cottage, HOUSE_VARIANTS, tower, townhouse } from './sprites/homes';
 import { bubble, ICON_MAPS, type IconName, icon } from './sprites/icons';
 import { CROPS, farm, workshop } from './sprites/industry';
@@ -26,7 +27,19 @@ import { lampPost, roadTile } from './sprites/roads';
 import { bank, market } from './sprites/shops';
 import { birdFrames, cloudShadow } from './sprites/sky';
 import { barSegment, button9, frame9 } from './sprites/ui';
-import { SLOT, SLOT_HOVER, SLOT_SELECTED, slot9, thoughtPuff } from './sprites/uikit';
+import {
+  badge9,
+  buttonTall,
+  medal,
+  pill9,
+  plinth,
+  ribbon9,
+  SLOT,
+  SLOT_HOVER,
+  SLOT_SELECTED,
+  slot9,
+  thoughtPuff,
+} from './sprites/uikit';
 import { type CarSet, carSprites } from './sprites/vehicles';
 import { bakery, generalStore, lemonadeStand, villageMinis, well } from './sprites/village';
 
@@ -48,6 +61,18 @@ export interface UiArt {
   slot: { up: Sprite; hover: Sprite; selected: Sprite };
   /** The puffs of the trail under a citizen's thought: 7×7 by the panel, 4×4 by the citizen. */
   thought: { big: Sprite; small: Sprite };
+  /** Milestone M6, the interface's game look: 12×20 buttons for the panels, raised and pressed. */
+  tall: Record<ButtonRamp, { up: Sprite; down: Sprite }>;
+  /** The ribbons titles are set on (nine-slices that stretch across): 30×18 for a line of type, 30×26 for a title. */
+  ribbon: { red: Sprite; gold: Sprite; big: Sprite };
+  /** The medal of the City Rank. */
+  medal: Sprite;
+  /** The patch of turf under a build card's miniature. */
+  plinth: Sprite;
+  /** The plates of counts (8×10 nine-slices). */
+  badge: { red: Sprite; ink: Sprite };
+  /** The sunk plate of the numbers at the top of the screen (a 10×10 nine-slice). */
+  pill: Sprite;
 }
 
 export interface SpriteSet {
@@ -75,6 +100,8 @@ export interface SpriteSet {
   flag: Sprite[];
   bubble: Record<BubbleName, Sprite>;
   icon: Record<IconName, Sprite>;
+  /** The interface's own icons of milestone M6, indexed with the icons as `icon.<name>`. */
+  glyph: Record<GlyphName, Sprite>;
   wave: Sprite[];
   cloud: Sprite[];
   bird: Sprite[];
@@ -217,6 +244,7 @@ function buildSprites(): SpriteSet {
       vault: bubble('vault', '#fff3c4', '#f0c860'),
     },
     icon: record(Object.keys(ICON_MAPS) as IconName[], (k) => spr(icon(k, true))),
+    glyph: record(Object.keys(GLYPH_MAPS) as GlyphName[], (k) => spr(glyph(k))),
     wave: waveFrames().map(fromPix),
     cloud: [11, 23, 37].map((seed) => spr(cloudShadow(seed))),
     bird: birdFrames().map(fromPix),
@@ -237,6 +265,15 @@ function buildSprites(): SpriteSet {
       bar: record(['gold', 'teal', 'blue', 'red'] as const, (k) => spr(barSegment(PAL[k]))),
       slot: { up: spr(slot9(SLOT)), hover: spr(slot9(SLOT_HOVER)), selected: spr(slot9(SLOT_SELECTED)) },
       thought: { big: spr(thoughtPuff(PANEL, true)), small: spr(thoughtPuff(PANEL, false)) },
+      tall: record(['slate', 'gold', 'teal', 'red', 'disabled'] as const, (k) => {
+        const ramp = k === 'disabled' ? UI_GREY : PAL[k];
+        return { up: spr(buttonTall(ramp, false)), down: spr(buttonTall(ramp, true)) };
+      }),
+      ribbon: { red: spr(ribbon9(PAL.red)), gold: spr(ribbon9(PAL.gold)), big: spr(ribbon9(PAL.red, 20)) },
+      medal: spr(medal(PAL.gold, PAL.red)),
+      plinth: spr(plinth()),
+      badge: { red: spr(badge9(PAL.red)), ink: spr(badge9(UI_GREY)) },
+      pill: spr(pill9()),
     },
     path: Array.from({ length: 16 }, (_, m) => gravelPath(m)),
     dirt: Array.from({ length: 16 }, (_, m) => dirtTrack(m)),
@@ -329,6 +366,7 @@ function indexSprites(S: SpriteSet): { sprites: Map<string, Sprite>; glows: Map<
 
   for (const [k, s] of Object.entries(S.bubble)) add(`bubble.${k}`, s);
   for (const [k, s] of Object.entries(S.icon)) add(`icon.${k}`, s);
+  for (const [k, s] of Object.entries(S.glyph)) add(`icon.${k}`, s);
   for (const [k, s] of Object.entries(S.mini)) add(`mini.${k}`, s);
   for (const [k, s] of S.minis) add(`mini.${k}`, s);
   each('fx.wave.f', S.wave);
@@ -352,6 +390,15 @@ function indexSprites(S: SpriteSet): { sprites: Map<string, Sprite>; glows: Map<
   add('ui.slot.selected', S.ui.slot.selected);
   add('ui.thought.big', S.ui.thought.big);
   add('ui.thought.small', S.ui.thought.small);
+  for (const [k, b] of Object.entries(S.ui.tall)) {
+    add(`ui.tall.${k}`, b.up);
+    add(`ui.tall.${k}.pressed`, b.down);
+  }
+  for (const [k, s] of Object.entries(S.ui.ribbon)) add(`ui.ribbon.${k}`, s);
+  add('ui.medal', S.ui.medal);
+  add('ui.plinth', S.ui.plinth);
+  for (const [k, s] of Object.entries(S.ui.badge)) add(`ui.badge.${k}`, s);
+  add('ui.pill', S.ui.pill);
 
   return { sprites, glows };
 }

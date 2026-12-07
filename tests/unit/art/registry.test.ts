@@ -16,8 +16,12 @@ describe('the sprite registry', () => {
     // 8 looks of four buildings, 34 decorations, 16 dirt track tiles and 26 build-bar miniatures; then the two
     // puffs of a citizen's thought (M5), the boats (16 frames of rowing, 8 sailing boats, 4 fishing boats, 2 cargo
     // ships, 18 frames of foam) and 6 frames of the blimp; then 19 new townsfolk in 3 frames each (9 in hats, 6
-    // children, 4 workers) and 9 bigger vehicles in 4 views each (3 buses, 3 vans, 3 lorries).
-    expect(all.length).toBe(224 + 16 + 3 + 8 + 34 + 16 + 26 + 2 + 48 + 6 + 57 + 36);
+    // children, 4 workers) and 9 bigger vehicles in 4 views each (3 buses, 3 vans, 3 lorries); then the interface's
+    // game look (M6): 15 icons, the tall button in 5 ramps up and pressed, 3 ribbons, the medal, the plinth of a
+    // build-bar card, 2 badges and the plate of a number.
+    expect(all.length).toBe(224 + 16 + 3 + 8 + 34 + 16 + 26 + 2 + 48 + 6 + 57 + 36 + 15 + 10 + 3 + 1 + 1 + 2 + 1);
+    for (const id of ['icon.road', 'icon.gear', 'ui.tall.gold.pressed', 'ui.ribbon.big', 'ui.medal', 'ui.pill'])
+      expect(art.sprites.has(id), id).toBe(true);
     for (const [id] of all) expect(id).toMatch(SPRITE_ID);
     for (const id of ['home.cottage.v0', 'home.glass-tower.v2', 'industry.farm-field.lavender.s3', 'civic.town-hall'])
       expect(art.sprites.has(id), id).toBe(true);
