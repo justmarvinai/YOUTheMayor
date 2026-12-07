@@ -98,6 +98,10 @@ Milestone M4, "First playable loop" (in progress):
 - **A new rank is celebrated.** Claiming it glides the camera to the Town Hall, fireworks go up over it, confetti falls over the screen and a gold banner under the top bar says what the rank brings. The banner goes by itself after 12 seconds, or with "Hooray!".
 - **A slot shines** for a moment when the city can first afford its item.
 - One panel at a time: the upgrades panel and the save panel close each other, and Escape closes the one that is open.
+- **Welcome back.** A city keeps earning while nobody plays it, but very little: 1% of what it earns in play, from the third hour away, for seven days at most. When you come back, a panel under the top bar says how long you were away and what the city earned meanwhile, with a word from Dindelflute, the old mayor, and the coins rain into the counter. It counts a closed game, a tab left in the background and a computer that went to sleep alike. Nothing else happens while you are away.
+- **A title screen**, temporary until the real one in M11: the game's name in gold pixel letters over your city, which sways gently behind it. Continue plays the city you left, and says its name, rank and time played. New City starts a city in the next empty save slot; when all three hold a city, it asks which one makes way, and then asks once more. Nothing is played or saved while the title is up, so a new city is kept only once you start it.
+- **Saves of the last version still load.** The save format is now version 3: each city keeps when it was last played. An older save counts the time away from when it was written. A version 2 sample save now sits beside the version 1 one in the tests.
+- A browser test plays the return: a city is built and saved, the page reloads, the clock moves on five hours, and the welcome pays three hours at 1%. Another fills all three slots and replaces one from the title screen.
 
 ### Changed
 

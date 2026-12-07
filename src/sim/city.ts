@@ -8,13 +8,16 @@ import { buildingIndex } from '../data/buildings';
 import { LAND } from '../data/land';
 import { START } from '../data/start';
 import { type StringKey, t } from '../data/strings';
-import { Economy } from './economy';
+import { type AwayEarnings, Economy } from './economy';
 import { Land } from './land';
 import { mainland } from './world/terrain';
 import { World } from './world/world';
 
 /** The theme of all content in 0.0.1. */
 export const THEME_CLASSIC = 'classic';
+
+/** A pause between two frames from this long on counts as time away. */
+const AWAY_GAP_MS = 1000;
 
 export interface CityInit {
   seed: number;
@@ -43,6 +46,11 @@ export class City {
   playMs = 0;
   /** Milliseconds of play not yet turned into a simulation tick. */
   private pending = 0;
+  /**
+   * When the city was last played, as wall-clock time in milliseconds since 1970; 0 if it never was. Time away is
+   * counted from it, and a save keeps it, so a city that waits in its slot while another is played keeps its own.
+   */
+  lastPlayed = 0;
   /** Time of day, 0 to 1. */
   day: number = START.day;
   /**
@@ -77,6 +85,19 @@ export class City {
       this.pending -= Economy.TICK_MS;
       this.economy.tick();
     }
+  }
+
+  /**
+   * The city is being played at wall-clock time `now`. Time since it was last played that no frame covered (the
+   * game closed, the tab hidden, the computer asleep) is time away, and is paid as one closed-form step
+   * (docs/ECONOMY.md section 9). Returns that step, or null if there was no time away. Call it before `advance`.
+   */
+  resume(now: number): AwayEarnings | null {
+    const last = this.lastPlayed;
+    this.lastPlayed = now;
+    // Frames come many times a second; a gap of a whole second is the game not being played.
+    if (last <= 0 || now - last < AWAY_GAP_MS) return null;
+    return this.economy.away(now - last);
   }
 
   /** Test cities (the stress city, the reference scenes) are never saved and may be built on anywhere. */

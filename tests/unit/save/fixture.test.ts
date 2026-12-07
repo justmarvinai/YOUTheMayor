@@ -1,6 +1,7 @@
-// The stored sample save of format version 1: a small town written by the game as it was when version 1 was
-// current (milestone M3). Every later build must still load it, through whatever migrations come. Saves never
-// break. It was written by the test of its time; this game writes version 2, so it can never be written again.
+// The stored sample saves, one per old version of the format: small towns written by the game as it was while
+// that version was current. Every later build must still load them, through whatever migrations come. Saves never
+// break. Each was written once by a test of its time; this game writes a later version, so none can be written
+// again.
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { hash2 } from '../../../src/core/rng';
@@ -8,7 +9,7 @@ import { buildingIndex } from '../../../src/data/buildings';
 import { coverCode } from '../../../src/data/covers';
 import { gunzip, packInPlace } from '../../../src/save/compress';
 import { decodeDoc } from '../../../src/save/format';
-import { v1to2 } from '../../../src/save/migrate';
+import { v1to2, v2to3 } from '../../../src/save/migrate';
 import { unpackCareer } from '../../../src/save/slots';
 import { currentCity } from '../../../src/sim/career';
 
@@ -35,6 +36,8 @@ describe('the version 1 sample save', () => {
       0.75,
     ]);
     expect(city.view).toEqual({ x: 64, y: 32, zoom: 2 });
+    // Version 3 counts time away from when a city was last played: for an older save, when it was written.
+    expect(city.lastPlayed).toBe(SAVED);
     const w = city.world;
     const at = (tx: number, ty: number): [string, number] => {
       const id = w.occupant(tx, ty);
@@ -91,5 +94,72 @@ describe('the version 1 sample save', () => {
     expect(city.economy).toEqual({ coins: '60', earned: '0', food: '0', rank: 1, upgrades: [] });
     const b = city.buildings as { planted: number; count: number };
     expect(next.blocks[b.planted]?.length).toBe(b.count * 8);
+  });
+});
+
+// Version 2 (milestone M4): written by a test of its time with WRITE_SAVE_FIXTURE=1, as the town below.
+const FILE_2 = 'tests/fixtures/saves/v2-town.mayor';
+const SAVED_2 = Date.UTC(2026, 11, 7, 9, 30, 0);
+
+describe('the version 2 sample save', () => {
+  it('is there, and is a version 2 save', async () => {
+    expect(existsSync(FILE_2)).toBe(true);
+    const doc = decodeDoc(await gunzip(new Uint8Array(readFileSync(FILE_2))));
+    expect(doc.version).toBe(2);
+  });
+
+  it('loads as the town it was, with its economy, and was last played when it was saved', async () => {
+    const { career, saved, lost } = await unpackCareer(new Uint8Array(readFileSync(FILE_2)), packInPlace);
+    expect([career.id, career.cities.length, saved, lost]).toEqual(['v2-career', 1, SAVED_2, 0]);
+    const city = currentCity(career);
+    expect([city.id, city.seed, city.name, city.playMs, city.world.now, city.day]).toEqual([
+      'v2-city',
+      4242,
+      'Fernfield',
+      7_200_000,
+      7_200_000,
+      0.4,
+    ]);
+    expect(city.view).toEqual({ x: 48, y: 40, zoom: 3 });
+    expect(city.lastPlayed).toBe(SAVED_2);
+    const w = city.world;
+    const at = (tx: number, ty: number): [number, number] => {
+      const id = w.occupant(tx, ty);
+      return id < 0 ? [-1, -1] : [w.entities.def[id] as number, w.entities.variant[id] as number];
+    };
+    expect(w.entities.count).toBe(5);
+    expect(at(-1, -1)).toEqual([buildingIndex('civic.town-hall'), 0]);
+    expect(at(3, 3)).toEqual([buildingIndex('home.cottage'), 1]);
+    expect(at(5, 3)).toEqual([buildingIndex('home.cottage'), 0]);
+    expect(at(8, 3)).toEqual([buildingIndex('shop.market-stall'), 0]);
+    expect(at(-10, 4)).toEqual([buildingIndex('industry.farm-field'), 2]);
+    // The field keeps its planting time, on the clock of time played.
+    expect(w.entities.planted[w.occupant(-10, 4)]).toBe(7_190_000);
+    const road = coverCode('road.asphalt');
+    const path = coverCode('path.gravel');
+    expect([-5, -4, 12, 13].map((x) => w.cover(x, 6))).toEqual([0, road, road, 0]);
+    expect([7, 10, 11].map((y) => w.cover(4, y))).toEqual([path, path, 0]);
+    expect([city.land.count, city.land.bought, city.land.ownsPlot(2, 0)]).toEqual([10, 1, true]);
+    const eco = city.economy;
+    expect([eco.coins.toString(), eco.earned.toString(), eco.food.toString(), eco.rank]).toEqual([
+      '12345.5',
+      '20000',
+      '42.25',
+      2,
+    ]);
+    expect([...eco.upgrades]).toEqual(['home.cottage.1']);
+    expect(eco.population).toBe(8);
+    expect(eco.income().gt(0)).toBe(true);
+  });
+
+  it('migrates to version 3 without touching the document it was given', async () => {
+    const doc = decodeDoc(await gunzip(new Uint8Array(readFileSync(FILE_2))));
+    const before = structuredClone(doc);
+    const next = v2to3(doc);
+    expect(next.version).toBe(3);
+    expect(doc).toEqual(before);
+    const city = (next.data as { cities: Record<string, unknown>[] }).cities[0] as Record<string, unknown>;
+    expect(city.lastPlayed).toBe(SAVED_2);
+    expect(next.blocks).toEqual(doc.blocks);
   });
 });

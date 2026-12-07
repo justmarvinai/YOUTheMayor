@@ -79,13 +79,16 @@ src/
     particles.ts  text.ts   (later milestones)
   agents/                cosmetic citizens, vehicles, boats, sky life
   ui/                    Preact components: hud, buildbar, panels, tooltips, dialogs, skilltree,
-                         minigames, title, tutorial, settings. Until then, plain DOM: worldpage.ts (the game
-                         page), tools.ts (the build tools, the ghost and the land overlay), pointer.ts and
-                         wheel.ts (mouse, touch and wheel), buildbar.ts (the temporary build bar of M3),
-                         saving.ts (the page's saves: autosave, slots, export and import), savepanel.ts (the
-                         temporary save panel of M3), devpage.ts (the sprite sheets, at `?view=art`)
+                         minigames, title, tutorial, settings. So far: hud/ (the HUD of M4 in Preact: top
+                         bar, rank, build bar, card, upgrades, banners; model.ts works out what it shows).
+                         Plain DOM: worldpage.ts (the game page), juice.ts (bubbles, flying coins, numbers,
+                         confetti and fireworks on two canvases), title.ts (the temporary title screen of
+                         M4), tools.ts (the build tools, the ghost and the land overlay), pointer.ts and
+                         wheel.ts (mouse, touch and wheel), saving.ts (the page's saves: autosave, slots,
+                         export and import), savepanel.ts (the temporary save panel of M3), devpage.ts (the
+                         sprite sheets, at `?view=art`)
   audio/                 sound synthesiser, music, ambience
-  save/                  format.ts (the container), codec.ts (version 1: a career and its cities),
+  save/                  format.ts (the container), codec.ts (version 3: a career and its cities),
                          migrate.ts (the chain of migrations), compress.ts and compress.worker.ts (gzip in a
                          worker), slots.ts (three slots with the last three saves each)
   platform/              the web's storage (IndexedDB), lock (one tab saves), files (download and pick a
@@ -246,6 +249,8 @@ The **stress city generator** (`src/sim/world/stress.ts`, the "Stress city" butt
 
 Time away is never replayed. On return the simulation computes one closed-form result: nothing for the first 2 hours of a closed or hidden game, then active income × idle rate (1% to 25%) × the remaining time, up to 7 days. A game left open but untouched keeps ticking normally for 2 hours and then switches to the same idle rate until the next input.
 
+Each city keeps when it was last played, as wall-clock time, and a save keeps it with the city. Every frame of play starts by measuring from it (`City.resume`): a pause of a second or more between frames is time away, whatever caused it (the game closed, the tab hidden, the computer asleep), and the closed-form step pays it. The title screen does not play the city, so time spent there counts as away as well, and a city that waits in its slot while another is played keeps its own time. When the step pays anything, the "Welcome back" panel says how long the player was away and what the city earned, and the coins fly to the counter.
+
 ### Cosmetic agents
 
 Citizens and vehicles are not simulated individuals. They are spawned from a pool around the camera in proportion to local population and road density, walk or drive along the road graph, enter buildings and disappear. They have no effect on the economy. Budgets shrink them gracefully on slow machines.
@@ -264,11 +269,11 @@ All visible text goes through a string table (`strings/en.ts`) from day one, so 
 
 - **A save is a mayor's career, and a career holds a list of cities.** 0.0.1 always has exactly one city in that list. The Prestige update adds more without changing the format. Mayor-level state (level, skill tree, achievements, album, settings) is stored once per career; city state (seed, theme, land, entities, stockpile, rank) once per city.
 - **The container** (`src/save/format.ts`): the four letters `MMSV`, the format version, then compact JSON for everything small and binary blocks for what grows with the city, each block starting at a multiple of 8 bytes so it can be read as a typed array in place. Exported files and stored saves are the container packed with gzip (`CompressionStream`), in a worker.
-- **Version 1** (`src/save/codec.ts`) stores per city: id, name, seed, theme, time played, time of day, where the camera looked, the random streams, the owned plots, every building (top-left tile, type, look, condition, one block per column) and every chunk whose ground the player changed (cover and nature). Everything else comes back from the seed. Building and road types are stored as tables of ids beside the numbers, so the lists in `src/data` may grow and change order. Everything read back is checked; a save that fails a check is refused with its reason (not a save, damaged, from a newer version, older than any migration), and nothing is changed.
+- **Version 3** (`src/save/codec.ts`) stores per city: id, name, seed, theme, time played, when it was last played (wall-clock time, for idle income), time of day, where the camera looked, the random streams, the economy (coins, coins earned, Food, City Rank, upgrades bought), the owned plots, every building (top-left tile, type, look, condition, when a field was planted; one block per column) and every chunk whose ground the player changed (cover and nature). Everything else comes back from the seed, and everything the economy works out (counts, multipliers, income) from the buildings. Version 1 (M3) had no economy; version 2 (M4) added it and the planting times; version 3 (M4) added when the city was last played. Building and road types are stored as tables of ids beside the numbers, so the lists in `src/data` may grow and change order. Everything read back is checked; a save that fails a check is refused with its reason (not a save, damaged, from a newer version, older than any migration), and nothing is changed.
 - **Slots** (`src/save/slots.ts`): three slots in IndexedDB, each a ring of its last three saves, and an index record (the slot played last, a summary of each save for the slot list) written in the same transaction as the save. Loading takes the newest save that reads, and falls back to the one before; a slot that was given another city never falls back to the city it held before. A lost index is rebuilt from the saves.
-- **When it saves** (`src/ui/saving.ts`): every 30 seconds while the page is visible, and at once when the tab is hidden or the page closes. That last save is stored unpacked, so the write starts before the page is gone; the next autosave replaces it in the ring. Slot operations and saves run one after another.
+- **When it saves** (`src/ui/saving.ts`): every 30 seconds while the page is visible, and at once when the tab is hidden or the page closes. Nothing is written while the title screen is up: the city behind it is not being played, and a new city is kept only once the player starts it. That last save is stored unpacked, so the write starts before the page is gone; the next autosave replaces it in the ring. Slot operations and saves run one after another.
 - **One tab saves.** A Web Lock is held for the life of the page. A tab that does not get it within 3 seconds (the old page of a reload lets go as it closes) shows the city and does not save.
-- **Versioned migrations** (`src/save/migrate.ts`). Every save carries its format version. Loading runs the chain of migration functions up to the current version. Each migration has a test with a stored sample save (`tests/fixtures/saves/`, starting with `v1-town.mayor`). From 0.0.1 on, saves never break. Development builds before that may occasionally reset saves.
+- **Versioned migrations** (`src/save/migrate.ts`). Every save carries its format version. Loading runs the chain of migration functions up to the current version. Each migration has a test with a stored sample save (`tests/fixtures/saves/`: `v1-town.mayor`, `v2-town.mayor`). From 0.0.1 on, saves never break. Development builds before that may occasionally reset saves.
 - Export and import as a single `.mayor` file, for backups and for moving to the Steam version later.
 - Test cities (the stress city, reference scenes) are never saved, and a page whose address chooses a city (`?seed`, `?stress`) never touches the saves.
 

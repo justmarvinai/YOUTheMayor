@@ -10,7 +10,7 @@ import { t } from '../../data/strings';
 import { upgradeDef } from '../../data/upgrades';
 import { canBuild, canDemolish, opened } from '../../sim/actions';
 import type { City } from '../../sim/city';
-import { coinBase, type Economy, milestonesAt, nextMilestone } from '../../sim/economy';
+import { type AwayEarnings, coinBase, type Economy, milestonesAt, nextMilestone } from '../../sim/economy';
 import { fmt, listOf, named, pct, perSecond, price, small } from '../fmt';
 import type { Tool } from '../tools';
 
@@ -180,6 +180,46 @@ export function rankBanner(city: City, rank: number): RankBanner {
     title: t('banner.rank', { city: city.name, rank: rankName(rank) }),
     boost: t('banner.rank.boost', { factor: ECONOMY.rankFactor }),
     opens: opens.length ? t('banner.rank.opens', { list: listOf(opens) }) : '',
+  };
+}
+
+/** The "Welcome back" panel: how long the player was away, and what the city earned meanwhile. */
+export interface WelcomeBack {
+  readonly away: string;
+  readonly earned: string;
+  /** How idle income works, in one sentence. */
+  readonly rule: string;
+  /** A line of Dindelflute's. */
+  readonly say: string;
+}
+
+const SAYINGS = ['welcome.say.0', 'welcome.say.1', 'welcome.say.2', 'welcome.say.3'] as const;
+
+/** A length of time in words, to the minute, in its two largest units: "3 hours and 12 minutes", "2 days". */
+export function duration(ms: number): string {
+  const minutes = Math.max(0, Math.floor(ms / 60_000));
+  const part = (n: number, unit: 'days' | 'hours' | 'minutes'): string =>
+    n === 1 ? t(`time.${unit}.one`) : t(`time.${unit}`, { n: n.toLocaleString('en') });
+  const both = (a: string, b: string): string => t('time.and', { a, b });
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor(minutes / 60) % 24;
+  const rest = minutes % 60;
+  if (days > 0) return hours > 0 ? both(part(days, 'days'), part(hours, 'hours')) : part(days, 'days');
+  if (hours > 0) return rest > 0 ? both(part(hours, 'hours'), part(rest, 'minutes')) : part(hours, 'hours');
+  return part(rest, 'minutes');
+}
+
+export function welcomeBack(city: City, away: AwayEarnings): WelcomeBack {
+  const coins = fmt(away.coins);
+  // The line changes from one return to the next, but stays the same for the same time away.
+  const say = SAYINGS[Math.floor(away.awayMs / 3_600_000) % SAYINGS.length] as (typeof SAYINGS)[number];
+  return {
+    away: t('welcome.away', { time: duration(away.awayMs) }),
+    earned: away.food.gte(1)
+      ? t('welcome.earned.food', { city: city.name, coins, food: fmt(away.food) })
+      : t('welcome.earned', { city: city.name, coins }),
+    rule: t('welcome.rule', { rate: pct(ECONOMY.idle.rate) }),
+    say: t(say),
   };
 }
 

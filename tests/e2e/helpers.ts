@@ -79,6 +79,7 @@ export interface WorldHandle {
   timings(): { frame: number[]; cpu: number[] };
   stress(count: number): Promise<number>;
   saving: { slot: number; idle(): Promise<void> };
+  playing: boolean;
 }
 
 export interface SceneInfo {
@@ -124,9 +125,13 @@ export async function pick(page: Page, name: string, how: 'click' | 'tap' = 'cli
   await (how === 'tap' ? item.tap() : item.click());
 }
 
-/** Open the world view with the test handle and wait until the first view is complete. */
+/**
+ * Open the world view with the test handle and wait until the first view is complete. Play starts at once, without
+ * the title screen, unless the query says `title=1`.
+ */
 export function openWorld(page: Page, query = ''): Promise<Opened> {
-  return openGame(page, `?test=1${query ? `&${query}` : ''}`);
+  const title = /(^|&)title=/.test(query) ? '' : '&title=0';
+  return openGame(page, `?test=1${title}${query ? `&${query}` : ''}`);
 }
 
 /** What the page drew, and the clock and planting times it drew the crops by. */

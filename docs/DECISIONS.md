@@ -4,7 +4,7 @@ Short records of decisions that shape the project. A decision is changed by addi
 
 On 2026-12-06 the owner answered questions 2, 3, 4 and 5 and accepted the recommended default for every other question. That accepted most entries below, replaced two (10 and 11) and added five (19 to 23). Later the same day the owner accepted the defaults for the six follow-up questions (5a and 53 to 57), which settled the details of 19, 20 and 21.
 
-Entries 24 to 27 are technical decisions made while building milestone M1. Entry 27 contains one colour choice, the disabled grey, which the owner accepted (question 58).
+Entries 24 to 27 are technical decisions made while building milestone M1. Entry 27 contains one colour choice, the disabled grey, which the owner accepted (question 58). Entries 28 to 34 were made in M2 and just after it, 35 to 42 in M3, and 43 onwards in M4.
 
 | # | Decision | Status |
 |---|---|---|
@@ -221,3 +221,37 @@ The bible's section 14 fixes the frames, the button shape, the bar segment, the 
 ### 42. On touch, taps build and one finger always moves the map
 **Decision.** Touch never drags a tool. A tap builds or bulldozes; a road or path takes two taps, where it starts and where it ends. One finger pans, two fingers pan and zoom one whole step each time their spread grows or shrinks by 45%.
 **Why.** On a phone the finger that would drag a road is also the only way to move the map. Keeping the two apart means the map can always be moved, whatever tool is in hand, and zoom stays on whole steps as the art bible requires.
+
+### 43. Until Goods exist, Food stocks the market stalls
+**Decision.** `docs/ECONOMY.md` section 5 gives a shop +100% for the share of the city's Goods demand that is met. Goods come with the materials of M6, so in M4 the Market Stall takes Food in their place: every stall uses 0.1 Food a second from the city's stock, and the share of that need the stock covers is its stocked bonus. Food is never short for one stall and not another; there is one stock and one share for all of them.
+**Why.** The roadmap's first loop is homes, farms and shops, and the design's own reason for a farm is to feed a stall. A market stall selling produce is what the player expects, and the formula is the design's, with one material named in place of another.
+**Later.** When Goods arrive, the general shops take Goods; whether the stall keeps Food is a content choice of M6.
+
+### 44. Crops grow on the graphics card, counted from a planting time in whole milliseconds
+**Decision.** A field stores when it was planted, on the clock of time played. The renderer gives that time to the graphics card, which picks the growth stage each frame; the economy counts ripe fields and harvests from the same time with the same formula. Planting times are whole milliseconds.
+**Why.** A field that changes its look by itself would otherwise need the world redrawn around it four times a minute, per field. With the time on the graphics card, a thousand fields cost what one costs. Whole milliseconds are what the graphics card's clock can hold exactly, so the stage drawn and the stage the economy counts agree even at the edge of a stage.
+
+### 45. Prices are shown rounded up, coins rounded down
+**Decision.** Prices round up to the digits shown (a price of 1,234.1 reads 1.24K) and the coin counter rounds down.
+**Why.** A price the player can see is then always one they can pay: with 1.24K on the counter, a 1.24K building is affordable. Rounding to the nearest digit would let a slot look affordable and then refuse the click.
+
+### 46. A new City Rank is claimed with a button
+**Decision.** When a city meets a rank's needs, the rank plate turns into a gold button ("Become a Village!"). The rank, its multiplier and its celebration come when the player presses it.
+**Why.** The celebration is the loudest moment of the game (`docs/GDD.md` section 6.12) and should play while the player is looking, not in the middle of laying a road. Pressing it is also a small reward of its own, and nothing is lost by waiting.
+
+### 47. The effects of play are drawn on two canvases of their own
+**Decision.** Bubbles, floating numbers, coins flying to the counter, milestone sparkles, confetti and fireworks are drawn with plain 2D canvases over the world (`src/ui/juice.ts`): one under the interface for what belongs to a place in the city, one over everything for coins on their way to the counter and confetti. They use the game's palette and pixel font. Being for show only, they may use `Math.random()`. The page option `bubbles=0` turns bubbles off for tests and screenshots.
+**Why.** These effects are few (at most four bubbles, a few dozen numbers and coins) and short-lived; putting them through the world's renderer would tie it to the interface for no gain. Coins must fly over the HUD to reach the counter, which a canvas under the HUD cannot do.
+
+### 48. News takes the place of the rank plate
+**Decision.** The rank banner after a rank-up and the "Welcome back" panel appear under the top bar, where the plate with the next City Rank sits, one at a time, and the plate returns when they go. Each goes by itself after a while (12 and 30 seconds), with its button, or with Escape.
+**Why.** The middle of the screen belongs to the city. One place for news keeps the screen calm, and the player always knows where to look. Nothing blocks play: a banner can be ignored.
+
+### 49. Time away is measured from when each city was last played (save format 3)
+**Decision.** Each city keeps the wall-clock time it was last played, and saves keep it with the city (format version 3; older saves count from when they were written). Each frame of play measures from it first: a pause of a second or more is time away, whatever caused it, and the closed-form step of `ARCHITECTURE.md` section 5 pays it. A clock set back counts as no time away.
+**Why.** One measurement covers a closed game, a hidden tab and a computer that slept, with no special case for any of them. Keeping it per city fits a career of several cities (decision 23): a city waiting in its slot is not being played while another one is.
+
+### 50. The temporary title screen holds play and saves
+**Decision.** While the title screen of M4 is up, the city behind it is not played and nothing is saved. Play, and time away with its "Welcome back", start when the player chooses Continue or New City. New City uses the first empty slot; with all three full, the player picks the slot that makes way, and it asks once more. Pages whose address chooses a city, and tests, skip the title (`title=0`).
+**Why.** The welcome should greet the player when they come back, not be paid out behind the title. A visit that only looks at the menu must never write over a city, and a new city is kept only once the player has started it.
+

@@ -5,11 +5,11 @@
 // A migration works on the stored document only and never reads the game's current data or constants: those
 // may change later, and a migration must always do the same thing to the same save.
 import { hash2 } from '../core/rng';
-import { VERSION_2 } from './codec';
+import { VERSION_3 } from './codec';
 import { bytesOf, type SaveDoc, SaveError } from './format';
 
 /** The version this build writes. */
-export const CURRENT_VERSION = VERSION_2;
+export const CURRENT_VERSION = VERSION_3;
 
 /** Turns a document of one version into the next version up. */
 export type Migration = (doc: SaveDoc) => SaveDoc;
@@ -52,8 +52,23 @@ export function v1to2(doc: SaveDoc): SaveDoc {
   return { version: 2, data, blocks };
 }
 
+/**
+ * Version 2 to 3 (milestone M4): every city learns when it was last played, for idle income. A version 2 save was
+ * written while its city was played, so that is the time it was saved.
+ */
+export function v2to3(doc: SaveDoc): SaveDoc {
+  const data = structuredClone(doc.data) as { saved?: unknown; cities?: unknown };
+  if (!Array.isArray(data.cities)) throw bad('cities');
+  const saved = typeof data.saved === 'number' && Number.isFinite(data.saved) && data.saved > 0 ? data.saved : 0;
+  for (const c of data.cities as unknown[]) {
+    if (typeof c !== 'object' || c === null) throw bad('city');
+    (c as Record<string, unknown>).lastPlayed = saved;
+  }
+  return { version: 3, data, blocks: [...doc.blocks] };
+}
+
 /** MIGRATIONS[v] upgrades a save of version v to v + 1. */
-export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: v1to2 };
+export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: v1to2, 2: v2to3 };
 
 /** Bring a document up to the current version. Throws a SaveError for a save from a newer game or one too old. */
 export function migrate(doc: SaveDoc, migrations = MIGRATIONS, current = CURRENT_VERSION): SaveDoc {

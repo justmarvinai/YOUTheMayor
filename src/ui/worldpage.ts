@@ -1,6 +1,7 @@
 // The game page: a city on a full-window canvas with the HUD (top bar, rank, build bar, status line, the card of
 // the selected building, upgrades), the effects over the city (bubbles, numbers, coins, celebrations), the save
-// panel, and the development panel (debug lines, zoom, time of day, the stress city).
+// panel, and the development panel (debug lines, zoom, time of day, the stress city). A player's own city first
+// waits behind the title screen; the time it spent unplayed is paid as idle income when play begins.
 // One city is shown at a time. A renderer belongs to one world, so another city gets a canvas and a renderer of
 // its own.
 import type { Art } from '../art/registry';
@@ -13,6 +14,7 @@ import { type StringKey, t } from '../data/strings';
 import { type Camera, pan, screenToWorld, viewOf, worldToScreen, ZOOMS, zoomAt, zoomIndex } from '../render/camera';
 import { Renderer } from '../render/renderer';
 import { City, foundCity } from '../sim/city';
+import type { AwayEarnings } from '../sim/economy';
 import { stressCity } from '../sim/world/stress';
 import type { World } from '../sim/world/world';
 import { el } from './dom';
@@ -21,6 +23,7 @@ import { Juice } from './juice';
 import { attachPointer } from './pointer';
 import { SavePanel } from './savepanel';
 import { Saving } from './saving';
+import { TitleScreen } from './title';
 import { Tools } from './tools';
 import { WheelZoom } from './wheel';
 
@@ -35,6 +38,9 @@ const TEST_SEED = 4242;
 const HUD_MS = 100;
 /** How long the camera takes to glide to the Town Hall for a new rank, in milliseconds. */
 const GLIDE_MS = 1200;
+/** Behind the title screen the camera sways this far to each side, in art pixels, once in this many milliseconds. */
+const DRIFT_PX = 24;
+const DRIFT_MS = 56_000;
 
 /** What tests and tools may reach when the page is opened with ?test=1. */
 export interface TestHandle {
@@ -53,6 +59,8 @@ export interface TestHandle {
   /** Build the stress city, in a test city of its own unless the city shown is one already. */
   stress(count: number): Promise<number>;
   readonly saving: Saving;
+  /** Whether the city is being played: false while the title screen is up. */
+  readonly playing: boolean;
 }
 
 const num = (q: URLSearchParams, key: string): number | undefined => {
@@ -68,9 +76,11 @@ function button(label: string, onclick: () => void, cls = '', title?: string): H
  * Query parameters, all optional, for screenshots and tests:
  *   seed, x, y (tiles), zoom, day (0..1, stops the clock), t (seconds, stops animation), sky=0,
  *   stress (number of buildings, in a test city where all land is open), hud=0, test=1, debug=1,
- *   bubbles=0 (the economy is not told what is on screen, so no bubble ever comes between a click and the map)
- * Without them the page continues the city played last, or founds one (with ?test=1 always the same one). With
- * `seed` or `stress` it shows the city asked for and does not touch the saves.
+ *   bubbles=0 (the economy is not told what is on screen, so no bubble ever comes between a click and the map),
+ *   title=0 (no title screen: play starts at once)
+ * Without them the page shows the title screen over the city played last, or over a new one (with ?test=1 always
+ * the same one). With `seed` or `stress` it shows the city asked for, plays it at once and does not touch the
+ * saves.
  */
 export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void> {
   const q = new URLSearchParams(location.search);
@@ -125,6 +135,10 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
 
   let hud: Hud | undefined;
   let juice: Juice | undefined;
+  /** Whether the city on screen is being played; false while the title screen is up. */
+  let playing = true;
+  /** Where the camera sways around behind the title screen, and comes back to when play begins. */
+  let rest = { x: camera.x, y: camera.y };
   /** When the HUD last worked out its numbers; 0 makes the next frame do it. */
   let hudAt = 0;
   const tools = new Tools({
@@ -191,6 +205,7 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
       camera.zoom = startZoom;
     }
     syncZoom();
+    rest = { x: camera.x, y: camera.y };
     if (!first || state.clock) state.day = next.day;
     tools.reset();
     showCity();
@@ -203,6 +218,7 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
   const saving = new Saving({
     show,
     shown: () => city,
+    playing: () => playing,
     store: storeView,
     seed: () => (testing ? TEST_SEED : randomSeed()),
     say: (text, tone) => hud?.say(text, tone),
@@ -263,7 +279,8 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
   );
   const keys = new Set<string>();
   window.addEventListener('keydown', (e) => {
-    if (!city) return;
+    // The title screen's buttons take the keyboard themselves.
+    if (!city || !playing) return;
     const key = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && !e.altKey && key === 'z') {
       e.preventDefault();
@@ -445,13 +462,37 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     : seed !== undefined
       ? foundCity({ seed })
       : null;
+  // A player's own city waits behind the title screen; one the address asks for is played at once.
+  playing = given !== null || q.get('title') === '0';
   stage.append(el('div', { class: 'panel world-message' }, t('save.loading')));
   if (!show(await saving.start(given))) {
     stage.replaceChildren(el('div', { class: 'panel world-message' }, t('world.no-webgl')));
     document.documentElement.dataset.ready = '1';
     return;
   }
-  if (saving.notice) savePanel.open();
+  let title: TitleScreen | null = null;
+  /** Play begins: the title screen goes, the HUD comes, and the city is saved as it is. */
+  const begin = (): void => {
+    if (playing) return;
+    title?.close();
+    title = null;
+    page.classList.remove('is-title');
+    playing = true;
+    const c = city as City;
+    c.economy.attend(c.world.now);
+    // Back from the sway to where the city was left, and saved once there: a new city is kept from now on.
+    glide = { x0: camera.x, y0: camera.y, x1: rest.x, y1: rest.y, at: performance.now() };
+    window.setTimeout(() => void saving.save(), GLIDE_MS);
+    hudAt = 0;
+    if (saving.notice) savePanel.open();
+  };
+  if (playing) {
+    if (saving.notice) savePanel.open();
+  } else {
+    title = new TitleScreen({ saving, play: begin });
+    page.classList.add('is-title');
+    page.append(title.element);
+  }
 
   // ── the frame loop ──
   const frameMs: number[] = [];
@@ -501,6 +542,13 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
       camera.y = y1;
     } else glide = { x0: camera.x, y0: camera.y, x1, y1, at: now };
   };
+  /** The city earned while nobody played it: the "Welcome back" panel, and its coins fly to the counter. */
+  const welcome = (c: City, away: AwayEarnings): void => {
+    hud?.welcomeBack(c, away);
+    const at = hud?.counterAt();
+    if (effects && at && away.coins.gt(0)) (juice as Juice).shower(at[0], at[1] + 150, away.coins);
+  };
+  const sway = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const waiting: (() => void)[] = [];
   const frame = (now: number): void => {
     const c = city as City;
@@ -513,9 +561,14 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     if (state.animate) state.time += dt;
     if (state.clock) state.day = (state.day + dt / DAY_SECONDS) % 1;
     c.day = state.day;
-    c.advance(dt * 1000);
+    if (playing) {
+      // Time since the city was last played that no frame covered is time away (docs/ECONOMY.md section 9).
+      const away = c.resume(Date.now());
+      if (away && away.countedMs > 0) welcome(c, away);
+      c.advance(dt * 1000);
+    } else if (sway) camera.x = rest.x + Math.sin((now / DRIFT_MS) * 2 * Math.PI) * DRIFT_PX;
     // Bubbles come over buildings the player can see. A second is soon enough to notice where the camera went.
-    if (bubbles && now - visibleAt > 1000) {
+    if (playing && bubbles && now - visibleAt > 1000) {
       visibleAt = now;
       const v = viewOf(camera, cv.width, cv.height);
       const x0 = Math.floor(v.originX / TS);
@@ -640,6 +693,9 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
       timings: () => ({ frame: [...frameMs], cpu: [...cpuMs] }),
       stress,
       saving,
+      get playing() {
+        return playing;
+      },
     };
     (window as unknown as { mm: TestHandle }).mm = handle;
   }

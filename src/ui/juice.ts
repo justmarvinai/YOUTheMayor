@@ -34,6 +34,8 @@ const FIELDS_MAX = 64;
 const WHEAT_MAX = 6;
 /** Coins that fly from a popped bubble, how long each flies and how far apart they leave, in milliseconds. */
 const COINS_PER_POP = 6;
+/** Coins in the shower of a return after time away. */
+const COINS_PER_SHOWER = 16;
 const COIN_MS = 620;
 const COIN_STAGGER = 45;
 /** Confetti pieces for a new rank, and fireworks over the Town Hall. */
@@ -318,15 +320,26 @@ export class Juice {
   /** Coins from a bubble at world point `at` to the counter. */
   private fly(at: [number, number], coins: Decimal): void {
     const cv = this.canvas;
-    const k = this.host.ratio();
-    const bz = this.bubbleScale(k);
+    const bz = this.bubbleScale(this.host.ratio());
     const [sx, sy] = worldToScreen(this.host.camera, cv.width, cv.height, at[0], at[1]);
-    const share = coins.div(COINS_PER_POP);
+    this.launch(sx, sy - 7 * bz, 6 * bz, 6 * bz, coins, COINS_PER_POP);
+  }
+
+  /** Coins earned while the player was away fly to the counter from around a point on screen, in CSS pixels. */
+  shower(x: number, y: number, coins: Decimal): void {
+    const k = this.host.ratio();
+    this.launch(x * k, y * k, 260 * k, 40 * k, coins, COINS_PER_SHOWER);
+  }
+
+  /** Send `count` coins to the counter from around (x, y) in canvas pixels; the counter shows them as they land. */
+  private launch(x: number, y: number, spreadX: number, spreadY: number, coins: Decimal, count: number): void {
+    const k = this.host.ratio();
+    const share = coins.div(count);
     const now = performance.now();
     this.held = this.held.plus(coins);
-    for (let i = 0; i < COINS_PER_POP; i++) {
-      const x0 = sx + (Math.random() - 0.5) * 6 * bz;
-      const y0 = sy - (7 + (Math.random() - 0.5) * 6) * bz;
+    for (let i = 0; i < count; i++) {
+      const x0 = x + (Math.random() - 0.5) * spreadX;
+      const y0 = y + (Math.random() - 0.5) * spreadY;
       this.coins.push({
         x0,
         y0,

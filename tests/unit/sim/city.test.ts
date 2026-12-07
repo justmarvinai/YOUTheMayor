@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mulberry32, Stream } from '../../../src/core/rng';
 import { BUILDINGS, buildingIndex } from '../../../src/data/buildings';
 import { coverCode } from '../../../src/data/covers';
+import { ECONOMY } from '../../../src/data/economy';
 import { LAND } from '../../../src/data/land';
 import { en } from '../../../src/data/strings/en';
 import { City, cityName, foundCity } from '../../../src/sim/city';
@@ -91,6 +92,52 @@ describe('a new city', () => {
   it('is a test city only when asked to be', () => {
     const t = new City({ seed: 1, test: true });
     expect([t.test, t.world.entities.count]).toEqual([true, 0]);
+  });
+});
+
+describe('coming back to a city', () => {
+  const HOUR = 3_600_000;
+  const T0 = Date.UTC(2026, 11, 6, 12, 0, 0);
+  /** A city that earns: three cottages, a second of play. */
+  const earning = (): City => {
+    const city = foundCity({ seed: 4242 });
+    for (let i = 0; i < 3; i++)
+      expect(city.world.place(buildingIndex('home.cottage'), 3 + 2 * i, 3)).toBeGreaterThan(0);
+    city.advance(1000);
+    expect(city.economy.income().gt(0)).toBe(true);
+    return city;
+  };
+
+  it('counts no time away the first time it is played, nor between frames', () => {
+    const city = earning();
+    expect(city.resume(T0)).toBeNull();
+    expect(city.lastPlayed).toBe(T0);
+    expect(city.resume(T0 + 16)).toBeNull();
+    expect(city.resume(T0 + 16 + 999)).toBeNull();
+    expect(city.lastPlayed).toBe(T0 + 1015);
+  });
+
+  it('pays nothing for two hours away, then the idle share of its income, for at most seven days', () => {
+    const city = earning();
+    const perHour = city.economy.income().toNumber() * 3600 * ECONOMY.idle.rate;
+    city.resume(T0);
+    const coins = city.economy.coins;
+    const short = city.resume(T0 + 90 * 60_000);
+    expect(short).toMatchObject({ awayMs: 90 * 60_000, countedMs: 0 });
+    expect([short?.coins.toNumber(), city.economy.coins.eq(coins)]).toEqual([0, true]);
+    const back = T0 + 90 * 60_000 + 5 * HOUR;
+    const long = city.resume(back);
+    expect(long).toMatchObject({ awayMs: 5 * HOUR, countedMs: 3 * HOUR });
+    expect(long?.coins.toNumber()).toBeCloseTo(3 * perHour, 6);
+    expect(city.economy.coins.minus(coins).toNumber()).toBeCloseTo(3 * perHour, 6);
+    expect(city.resume(back + 30 * 24 * HOUR)?.countedMs).toBe(7 * 24 * HOUR);
+  });
+
+  it('counts a clock that was set back as no time away', () => {
+    const city = earning();
+    city.resume(T0);
+    expect(city.resume(T0 - 5 * HOUR)).toBeNull();
+    expect(city.lastPlayed).toBe(T0 - 5 * HOUR);
   });
 });
 

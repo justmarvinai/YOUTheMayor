@@ -768,7 +768,8 @@ canvas,
 }
 
 /* The banner of a new City Rank, under the top bar: it drops in by whole pixels and goes by itself. */
-.banner {
+.banner,
+.welcome {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -776,6 +777,12 @@ canvas,
   padding: 8px 28px 14px;
   text-align: center;
   animation: banner-in 240ms steps(3, end);
+}
+.welcome {
+  max-width: 620px;
+}
+.welcome-say {
+  margin-top: 6px;
 }
 
 .banner-ok {
@@ -850,5 +857,50 @@ canvas,
 /* An element of the world view switched off with the hidden attribute stays off, whatever display its class
    gives it. */
 .world [hidden] {
+  display: none;
+}
+
+/* ── The title screen of milestone M4 (docs/UI_UX.md section 7 describes the real one, for M11): the name at the
+      top and the menu at the lower right, so that the town in the middle stays in view. ── */
+.title-screen {
+  position: absolute;
+  inset: 0;
+}
+.title-name {
+  position: absolute;
+  top: 7vh;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.title-name > canvas {
+  display: block;
+  image-rendering: pixelated;
+}
+.title-menu {
+  position: absolute;
+  right: max(16px, 5vw);
+  bottom: max(16px, 10vh);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 360px;
+  max-width: calc(100vw - 32px);
+  padding: 12px 22px 14px;
+  text-align: center;
+}
+.title-btn {
+  width: 100%;
+}
+.title-line {
+  margin-bottom: 4px;
+}
+/* While the title screen is up, the city is not being played: no HUD. */
+.world.is-title .hud,
+.world.is-title .hud-left,
+.world.is-title .hud-right {
   display: none;
 }

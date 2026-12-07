@@ -117,6 +117,38 @@ export const en = {
   'banner.rank.opens': 'New: {list}.',
   'banner.ok': 'Hooray!',
 
+  // Coming back after time away (docs/GDD.md section 6.20). The lines in quotes are Dindelflute's; his final
+  // text comes with the tutorial (docs/TUTORIAL.md).
+  'welcome.title': 'Welcome back!',
+  'welcome.away': 'You were away for {time}.',
+  'welcome.earned': 'Meanwhile {city} earned {coins} coins.',
+  'welcome.earned.food': 'Meanwhile {city} earned {coins} coins and grew {food} Food.',
+  'welcome.rule':
+    'While nobody plays, a city earns {rate}% of what it earns in play: from the third hour away, and for seven days at most.',
+  'welcome.say.0': '"I kept an eye on things while you were away. Mostly I napped."',
+  'welcome.say.1': '"Splendid, you are back! The town behaved itself. Mostly."',
+  'welcome.say.2': '"Ah, my dear successor! The town does so much better when you are here."',
+  'welcome.say.3': '"In my day we called this a holiday. The coins trickled in all the same."',
+  'welcome.who': 'Dindelflute, the old mayor',
+  'welcome.ok': 'Back to work!',
+  'time.days.one': '1 day',
+  'time.days': '{n} days',
+  'time.hours.one': '1 hour',
+  'time.hours': '{n} hours',
+  'time.minutes.one': '1 minute',
+  'time.minutes': '{n} minutes',
+  'time.and': '{a} and {b}',
+
+  // The title screen of milestone M4. The real one comes in milestone M11 (docs/UI_UX.md section 7).
+  'title.continue': 'Continue',
+  'title.continue.city': '{city}, a {rank}. {played}.',
+  'title.new': 'New City',
+  'title.full': 'All {count} save slots hold a city.',
+  'title.full.which': 'Which one makes way for the new city? It is replaced for good.',
+  'title.slot': 'Slot {slot}: {city}, a {rank}',
+  'title.sure': 'Replace {city}?',
+  'title.back': 'Back',
+
   // Upgrades (docs/GDD.md section 6.13): one name per tier of each type.
   'panel.upgrades': 'Upgrades',
   'panel.upgrades.key': 'U',

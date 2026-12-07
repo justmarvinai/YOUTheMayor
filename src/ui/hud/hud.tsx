@@ -1,6 +1,6 @@
 // The HUD of milestone M4 (docs/UI_UX.md section 3): the top bar with coins, citizens and Food, the next City
 // Rank, the build bar with its tabs and slots, the status line, the card of the selected building, the upgrades
-// panel and the banner of a new rank. Preact lays out the plain data that ./model.ts works out a few times a
+// panel, the banner of a new rank and the "Welcome back" panel. Preact lays out the plain data that ./model.ts works out a few times a
 // second; the frame loop only moves the card.
 import { signal } from '@preact/signals';
 import { type ComponentChildren, render } from 'preact';
@@ -9,7 +9,7 @@ import type { Decimal } from '../../core/decimal';
 import { BUILDINGS } from '../../data/buildings';
 import { type StringKey, t } from '../../data/strings';
 import type { City } from '../../sim/city';
-import type { EconomyEvent } from '../../sim/economy';
+import type { AwayEarnings, EconomyEvent } from '../../sim/economy';
 import { fmt, named } from '../fmt';
 import { UI_SCALE } from '../theme';
 import type { Tone, Tools } from '../tools';
@@ -25,6 +25,8 @@ import {
   type Slot,
   type Tab,
   upgradeName,
+  type WelcomeBack,
+  welcomeBack,
 } from './model';
 
 /** How long news of something done, or of a problem, stays before the hint comes back, in milliseconds. */
@@ -39,6 +41,8 @@ const CARD_GAP = 12;
 /** How long a slot shines when its item becomes affordable, and how long the banner of a new rank stays. */
 const SHINE_MS = 900;
 const BANNER_MS = 12_000;
+/** How long the "Welcome back" panel stays, unless it is closed sooner. */
+const WELCOME_MS = 30_000;
 
 /** A rectangle on screen in CSS pixels. */
 export interface ScreenBox {
@@ -71,11 +75,13 @@ export class Hud {
   private readonly tab = signal<Tab>('home');
   private readonly panel = signal<HudPanel | null>(null);
   private readonly banner = signal<RankBanner | null>(null);
+  private readonly welcome = signal<WelcomeBack | null>(null);
   private readonly urls = new Map<string, string>();
   /** Whether each slot's item was affordable at the last refresh, and until when a slot shines. */
   private readonly afford = new Map<string, boolean>();
   private readonly shine = new Map<string, number>();
   private bannerTimer = 0;
+  private welcomeTimer = 0;
   private coinEl: HTMLElement | null = null;
   private hint = '';
   private timer = 0;
@@ -183,9 +189,19 @@ export class Hud {
   }
 
   /** Close the open panel. True if one was open. */
+  /** Show what time away brought, for a while. */
+  welcomeBack(city: City, away: AwayEarnings): void {
+    this.welcome.value = welcomeBack(city, away);
+    window.clearTimeout(this.welcomeTimer);
+    this.welcomeTimer = window.setTimeout(() => (this.welcome.value = null), WELCOME_MS);
+  }
+
+  /** Close the open panel, else the "Welcome back" panel, else the banner of a new rank. False if none is open. */
   closePanel(): boolean {
-    if (!this.panel.value) return false;
-    this.panel.value = null;
+    if (this.panel.value) this.panel.value = null;
+    else if (this.welcome.value) this.welcome.value = null;
+    else if (this.banner.value) this.banner.value = null;
+    else return false;
     return true;
   }
 
@@ -248,7 +264,13 @@ export class Hud {
       <>
         <div class="hud-top" ref={this.topRef}>
           <this.TopBar m={m} />
-          {this.banner.value ? <this.Banner /> : <this.RankPlate goal={m.goal} />}
+          {this.banner.value ? (
+            <this.Banner />
+          ) : this.welcome.value ? (
+            <this.Welcome />
+          ) : (
+            <this.RankPlate goal={m.goal} />
+          )}
         </div>
         <div class="hud-bottom" ref={this.bottomRef}>
           <this.Panels m={m} />
@@ -510,6 +532,25 @@ export class Hud {
         {b.opens && <div>{b.opens}</div>}
         <button type="button" class="btn teal banner-ok" onClick={() => (this.banner.value = null)}>
           <span>{t('banner.ok')}</span>
+        </button>
+      </div>
+    );
+  };
+
+  /** What the city earned while the player was away, in the place of the rank plate, with a word from Dindelflute. */
+  private Welcome = () => {
+    const w = this.welcome.value;
+    if (!w) return null;
+    return (
+      <div class="panel welcome" role="status">
+        <h1>{t('welcome.title')}</h1>
+        <div>{w.away}</div>
+        <div class="accent">{w.earned}</div>
+        <div class="dim">{w.rule}</div>
+        <div class="welcome-say">{w.say}</div>
+        <div class="dim welcome-who">{t('welcome.who')}</div>
+        <button type="button" class="btn teal banner-ok" onClick={() => (this.welcome.value = null)}>
+          <span>{t('welcome.ok')}</span>
         </button>
       </div>
     );

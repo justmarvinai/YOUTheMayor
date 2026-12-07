@@ -7,7 +7,7 @@ Version **0.0.1 is the first full release.** Everything before it is a developme
 | | |
 |---|---|
 | **Current milestone** | M4 First playable loop: in development (allowed 2026-12-06). |
-| **Status** | M3 is finished and confirmed by the owner (2× zoom, frame rate on a real machine, the gravel path). M4 is under way: the economy (coins, rent, Food, shops, milestones, upgrades, ranks), the HUD, the build bar, the selection card, bubbles with flying coins and floating numbers, the upgrades panel and the rank-up celebration are in. Next: idle income and "Welcome back", the temporary title screen, then the art of M4. |
+| **Status** | M3 is finished and confirmed by the owner (2× zoom, frame rate on a real machine, the gravel path). M4 is under way: the economy (coins, rent, Food, shops, milestones, upgrades, ranks), the HUD, the build bar, the selection card, bubbles with flying coins and floating numbers, the upgrades panel, the rank-up celebration, idle income with "Welcome back" and the temporary title screen are in. Next: the art of M4, then the pacing check. |
 | **Open with the owner** | Nothing. |
 | **Next action** | Build M4 item by item, in the order of the list below. When M4 is finished, stop and ask before M5. |
 
@@ -129,8 +129,8 @@ Acceptance: build a small town, reload the page, everything is where it was; exp
 - [x] Selection card with the multiplier breakdown
 - [x] First type upgrades and count milestones
 - [x] City Rank 1 → 2 with a celebration
-- [ ] Idle income (1% of active income, starting after 2 hours away, counted for up to 7 days) and the "Welcome back" panel
-- [ ] Temporary title screen (Continue, New City)
+- [x] Idle income (1% of active income, starting after 2 hours away, counted for up to 7 days) and the "Welcome back" panel
+- [x] Temporary title screen (Continue, New City)
 - Art: Lemonade Stand, Bakery, General Store, Well, Dirt Track, first 30 decorations
 
 Acceptance: a new player reaches Village in about 10 minutes without instructions, and wants to keep going.

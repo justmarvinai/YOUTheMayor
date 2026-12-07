@@ -36,6 +36,7 @@ function town(seed = 77): Career {
   city.advance(123_400);
   city.day = 0.62;
   city.view = { x: 40.5, y: -12, zoom: 3 };
+  city.lastPlayed = Date.UTC(2026, 11, 6, 18, 30, 15, 250);
   city.random.variants.next();
   return newCareer(city, { id: 'career-1', created: 900 });
 }
@@ -66,6 +67,7 @@ function snapshot(city: City): unknown {
     theme: city.theme,
     created: city.created,
     playMs: city.playMs,
+    lastPlayed: city.lastPlayed,
     day: city.day,
     view: city.view,
     now: city.world.now,
@@ -172,7 +174,7 @@ describe('migrations', () => {
     };
     expect(problem(() => migrate(doc(CURRENT_VERSION + 1)))).toBe('newer');
     expect(problem(() => migrate(doc(1), { 2: step(2) }, 3))).toBe('older');
-    expect(CURRENT_VERSION).toBe(2);
+    expect(CURRENT_VERSION).toBe(3);
   });
 });
 

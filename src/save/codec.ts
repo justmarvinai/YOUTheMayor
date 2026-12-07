@@ -9,7 +9,7 @@
 // land comes back from the seed, and everything the economy works out (counts, multipliers) from the buildings.
 //
 // Version 2 (milestone M4) added the economy and the planting times. A farm field's look became its crop: version
-// 1 counted its growth stages as looks.
+// 1 counted its growth stages as looks. Version 3 (also M4) added when each city was last played, for idle income.
 
 import { type Decimal, decimalFromSave, decimalToSave } from '../core/decimal';
 import { MAX_CELL } from '../core/grid';
@@ -25,7 +25,7 @@ import { NATURE_ROCK } from '../sim/world/terrain';
 import { blockAs, bytesOf, type SaveDoc, SaveError } from './format';
 
 /** The version of the save format this file reads and writes. */
-export const VERSION_2 = 2;
+export const VERSION_3 = 3;
 
 interface CityData {
   id: string;
@@ -34,6 +34,8 @@ interface CityData {
   theme: string;
   created: number;
   playMs: number;
+  /** When the city was last played, in milliseconds since 1970; 0 if never. Time away is counted from it. */
+  lastPlayed: number;
   day: number;
   view: { x: number; y: number; zoom: number } | null;
   random: { variants: number; bubbles: number };
@@ -90,7 +92,7 @@ export function writeCareer(career: Career, saved: number): SaveDoc {
     current: career.current,
     cities: career.cities.map((city) => writeCity(city, add)),
   };
-  return { version: VERSION_2, data, blocks };
+  return { version: VERSION_3, data, blocks };
 }
 
 function writeCity(city: City, add: (a: ArrayBufferView) => number): CityData {
@@ -139,6 +141,7 @@ function writeCity(city: City, add: (a: ArrayBufferView) => number): CityData {
     theme: city.theme,
     created: city.created,
     playMs: city.playMs,
+    lastPlayed: city.lastPlayed,
     day: city.day,
     view: city.view ? { x: city.view.x, y: city.view.y, zoom: city.view.zoom } : null,
     random: { variants: city.random.variants.state, bubbles: city.random.bubbles.state },
@@ -211,7 +214,7 @@ export interface ReadCareer {
 }
 
 export function readCareer(doc: SaveDoc): ReadCareer {
-  if (doc.version !== VERSION_2) throw bad(`version ${doc.version}`);
+  if (doc.version !== VERSION_3) throw bad(`version ${doc.version}`);
   const d = obj(doc.data, 'career');
   let lost = 0;
   const cities = list(d.cities, 'cities').map((c, i) => {
@@ -241,6 +244,7 @@ function readCity(c: Record<string, unknown>, blocks: readonly Uint8Array[]): { 
   city.playMs = num(c.playMs, 'time played', 0);
   // The world's clock is the time played, so planting times stay true from one visit to the next.
   city.world.now = city.playMs;
+  city.lastPlayed = num(c.lastPlayed, 'last played', 0);
   city.day = num(c.day, 'time of day', 0, 1);
   if (c.view !== null && c.view !== undefined) {
     const v = obj(c.view, 'view');

@@ -14,7 +14,7 @@ function button(label: string, onclick: () => void, cls = ''): HTMLButtonElement
 }
 
 /** A button that asks once more before it acts, whenever `ask` says the action replaces or deletes a city. */
-function sure(label: string, question: string, ask: () => boolean, act: () => void): HTMLButtonElement {
+export function sure(label: string, question: string, ask: () => boolean, act: () => void): HTMLButtonElement {
   let armed = 0;
   const disarm = (): void => {
     window.clearTimeout(armed);
@@ -40,7 +40,8 @@ function sure(label: string, question: string, ask: () => boolean, act: () => vo
 const counted = (n: number, one: StringKey, other: StringKey): string =>
   n === 1 ? t(one) : t(other, { count: n.toLocaleString('en') });
 
-const played = (ms: number): string => {
+/** Time played, as the slot list says it: "25 min played", "2 h 5 min played". */
+export const played = (ms: number): string => {
   const m = Math.floor(ms / 60_000);
   return m < 60 ? t('save.played.min', { m }) : t('save.played.hours', { h: Math.floor(m / 60), m: m % 60 });
 };

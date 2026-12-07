@@ -6,6 +6,9 @@
 //
 // A page whose address asks for a particular city (`?seed`, `?stress`) never touches the saves, so links for
 // screenshots and tests cannot replace a player's city.
+//
+// Nothing is written while the city on screen waits behind the title screen: it is not being played, and a new
+// city is not kept until the player starts it.
 
 import { t } from '../data/strings';
 import { chooseFile, downloadFile } from '../platform/files';
@@ -34,6 +37,8 @@ export interface SavingHost {
   show(city: City): boolean;
   /** The city on screen: the career's own, or a test city. */
   shown(): City | undefined;
+  /** Whether the city on screen is being played: false while the title screen is up. */
+  playing(): boolean;
   /** Write into a city what only the page knows (where the camera is), just before it is saved. */
   store(city: City): void;
   /** The seed of a new city. */
@@ -77,6 +82,8 @@ export class Saving {
   failed = '';
   /** Something the player must read when the save panel opens, or empty. */
   notice = '';
+  /** Whether the career came out of a slot when the page started, rather than being founded then. */
+  loaded = false;
 
   private readonly host: SavingHost;
   private slots: SaveSlots | null = null;
@@ -125,7 +132,10 @@ export class Saving {
     if (last) {
       try {
         const loaded = await this.slots.load(last);
-        if (loaded) return this.enter(last, loaded);
+        if (loaded) {
+          this.loaded = true;
+          return this.enter(last, loaded);
+        }
       } catch (e) {
         this.notice = t('save.error.load', { slot: last, why: readProblem(e) });
       }
@@ -202,10 +212,10 @@ export class Saving {
     });
   }
 
-  /** Found a new city in a slot, in place of whatever it held. */
+  /** Found a new city in a slot, in place of whatever it held; in slot 0, a city that is not saved. */
   fresh(slot: number): Promise<void> {
     return this.run(async () => {
-      if (!this.canWrite) return;
+      if (slot && !this.canWrite) return;
       if (slot !== this.slot) await this.write(false);
       this.host.show(this.found(slot));
       await this.write(false);
@@ -335,7 +345,7 @@ export class Saving {
   /** Write the career into its slot, if this page saves. A failure is remembered and shown, never thrown. */
   private async write(quick: boolean): Promise<void> {
     const { career, slot, slots } = this;
-    if (!career || !slot || !slots || !this.writable) return;
+    if (!career || !slot || !slots || !this.writable || !this.host.playing()) return;
     const city = currentCity(career);
     if (this.host.shown() === city) this.host.store(city);
     try {
@@ -352,7 +362,7 @@ export class Saving {
 
   /** The page is being hidden or closed: save at once, unpacked, past the queue. */
   private quick(): void {
-    if (!this.career || !this.slot || !this.canWrite) return;
+    if (!this.career || !this.slot || !this.canWrite || !this.host.playing()) return;
     // Hiding and then closing come one after the other, with nothing played in between: one save covers both.
     const played = currentCity(this.career).playMs;
     if (played === this.quickAt) return;
