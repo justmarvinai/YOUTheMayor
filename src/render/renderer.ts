@@ -31,6 +31,7 @@ import {
   TILE_VS,
 } from './gl/shaders';
 import { Batch, INSTANCE_BYTES, InstanceList, RectBatch, strength } from './instances';
+import { LiveLayer, type LiveSink } from './live';
 import { GHOST_STRIDE, Overlay, RECT_STRIDE } from './overlay';
 import { buildRegion, REACH, REACH_UP, type RegionLists } from './regionbuild';
 import { nightAmount, skyTint } from './sky';
@@ -53,6 +54,8 @@ export interface FrameInput {
   day: number;
   /** Animation clock in seconds. */
   time: number;
+  /** Puts this frame's moving things (citizens, cars) into the sink. Close zoom only. */
+  live?: (sink: LiveSink) => void;
 }
 
 export interface RenderStats {
@@ -177,6 +180,11 @@ export class Renderer {
   private readonly gulls: Batch;
   private readonly gullShadows: Batch;
   private readonly dots: Batch;
+  private readonly live = new LiveLayer();
+  private readonly liveObjects: Batch;
+  private readonly liveShadows: Batch;
+  private readonly liveGlows: Batch;
+  private entries: ReadonlyMap<string, number> = new Map();
   private dotData = new Uint8Array(4096 * INSTANCE_BYTES);
   /** What the interface draws over the world. Fill it; every frame shows what it holds. */
   readonly overlay = new Overlay();
@@ -229,6 +237,9 @@ export class Renderer {
     this.gulls = new Batch(gl);
     this.gullShadows = new Batch(gl);
     this.dots = new Batch(gl);
+    this.liveObjects = new Batch(gl);
+    this.liveShadows = new Batch(gl);
+    this.liveGlows = new Batch(gl);
     this.fills = new RectBatch(gl);
     this.lines = new RectBatch(gl);
     this.ghosts = new Batch(gl);
@@ -242,6 +253,7 @@ export class Renderer {
     const gl = this.gl;
     const atlas = buildAtlas(worldAtlasInputs(this.art));
     this.sprites = buildSpriteMap(this.art, atlas);
+    this.entries = atlas.index;
     gl.bindTexture(gl.TEXTURE_2D, this.atlasTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, atlas.width, atlas.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, atlas.colour);
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.nightTex);
@@ -274,6 +286,13 @@ export class Renderer {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16I, atlas.entries, rows, 0, gl.RGBA_INTEGER, gl.SHORT, data);
   }
 
+  /** The atlas entry of a sprite (or of a shadow, '<id>#shadow'), for whoever fills the live layer. */
+  entry(id: string): number {
+    const e = this.entries.get(id);
+    if (e === undefined) throw new Error(`Sprite is not in the atlas: ${id}`);
+    return e;
+  }
+
   // ── the frame ─────────────────────────────────────────────────────────────────────────
 
   render(input: FrameInput): View {
@@ -292,6 +311,12 @@ export class Renderer {
     s.sceneHeight = view.height;
 
     const visible = s.far ? this.prepareFar(view) : this.prepareLive(view);
+    const live = this.live;
+    live.begin(view);
+    if (!s.far && input.live) input.live(live);
+    this.liveObjects.set(live.objects, true);
+    this.liveShadows.set(live.shadows, true);
+    this.liveGlows.set(live.glows, true);
 
     this.target.resize(view.width, view.height);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.target.fbo);
@@ -512,6 +537,7 @@ export class Renderer {
     gl.colorMask(false, false, false, false);
     sp.i('u_mode', 1);
     this.drawRegions(view, visible, 'shadows');
+    this.drawMoving(view, this.liveShadows);
     gl.colorMask(true, true, true, true);
     gl.stencilFunc(gl.EQUAL, 1, 0xff);
     gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
@@ -526,6 +552,7 @@ export class Renderer {
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LESS);
     this.drawRegions(view, visible, 'objects');
+    this.drawMoving(view, this.liveObjects);
     gl.disable(gl.DEPTH_TEST);
 
     this.drawSky(view, input.time, night, step <= 2);
@@ -545,9 +572,24 @@ export class Renderer {
       gl.blendFunc(gl.ONE, gl.ONE);
       this.sprite.i('u_mode', 3);
       this.drawRegions(view, visible, 'glows');
+      this.drawMoving(view, this.liveGlows);
       gl.disable(gl.BLEND);
     }
     this.drawOverlay(view);
+  }
+
+  /** One list of the live layer, with the sprite program as it is set up for the pass. */
+  private drawMoving(view: View, batch: Batch): void {
+    if (!batch.count) return;
+    const gl = this.gl;
+    const sp = this.sprite;
+    sp.i2('u_offset', (this.live.x - view.originX) / view.step, (this.live.y - view.originY) / view.step);
+    sp.i('u_sortBase', this.live.y - view.originY + SORT_MARGIN);
+    gl.bindVertexArray(batch.vao);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, batch.count);
+    gl.bindVertexArray(null);
+    this.stats.drawCalls++;
+    this.stats.instances += batch.count;
   }
 
   // ── far zoom: one picture per region ──────────────────────────────────────────────────

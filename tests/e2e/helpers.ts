@@ -127,11 +127,13 @@ export async function pick(page: Page, name: string, how: 'click' | 'tap' = 'cli
 
 /**
  * Open the world view with the test handle and wait until the first view is complete. Play starts at once, without
- * the title screen, unless the query says `title=1`.
+ * the title screen, unless the query says `title=1`; citizens and traffic are off unless it says `life=1`.
  */
 export function openWorld(page: Page, query = ''): Promise<Opened> {
   const title = /(^|&)title=/.test(query) ? '' : '&title=0';
-  return openGame(page, `?test=1${title}${query ? `&${query}` : ''}`);
+  // Citizens and traffic move on their own, so they are off unless a test asks for them.
+  const life = /(^|&)life=/.test(query) ? '' : '&life=0';
+  return openGame(page, `?test=1${title}${life}${query ? `&${query}` : ''}`);
 }
 
 /** What the page drew, and the clock and planting times it drew the crops by. */

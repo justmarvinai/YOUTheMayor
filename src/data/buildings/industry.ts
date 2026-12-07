@@ -25,6 +25,7 @@ export const INDUSTRY: readonly BuildingDef[] = [
     rank: 3,
     fw: 3,
     fh: 2,
+    door: true,
     variants: ['industry.workshop'],
   },
 ];

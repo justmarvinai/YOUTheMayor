@@ -33,11 +33,15 @@ const STROLL_WALK = 2;
 const WALKS = Float64Array.from([0, ...COVERS.map((d) => d.walk)]);
 const TRAFFIC = Uint8Array.from([0, ...COVERS.map((d) => (d.traffic ? 1 : 0))]);
 
-/** A door: the tile in front of it, and the direction from that tile into the building. */
+/**
+ * A door: the tile in front of it, the direction from that tile into the building, and where on that edge it is,
+ * in pixels to the right of the middle as seen going in.
+ */
 export interface Door {
   tx: number;
   ty: number;
   d: number;
+  o: number;
 }
 
 export class RoadGraph {
@@ -140,16 +144,18 @@ export class RoadGraph {
     const x = e.x[id] as number;
     const y = e.y[id] as number;
     const mid = x + (def.fw >> 1);
-    // The front, from the middle outwards.
+    // The front, from the middle outwards. On an even front the middle is the line between two tiles: the door
+    // is there, at the left edge of the tile right of it.
     for (let k = 0; k < def.fw; k++) {
       const tx = mid + (k & 1 ? -((k + 1) >> 1) : k >> 1);
-      if (tx >= x && tx < x + def.fw && this.passable(tx, y + def.fh, mode)) return set(out, tx, y + def.fh, 0);
+      if (tx >= x && tx < x + def.fw && this.passable(tx, y + def.fh, mode))
+        return set(out, tx, y + def.fh, 0, tx === mid && !(def.fw & 1) ? -TS / 2 : 0);
     }
     for (let j = def.fh - 1; j >= 0; j--) {
-      if (this.passable(x - 1, y + j, mode)) return set(out, x - 1, y + j, 1);
-      if (this.passable(x + def.fw, y + j, mode)) return set(out, x + def.fw, y + j, 3);
+      if (this.passable(x - 1, y + j, mode)) return set(out, x - 1, y + j, 1, 0);
+      if (this.passable(x + def.fw, y + j, mode)) return set(out, x + def.fw, y + j, 3, 0);
     }
-    for (let i = 0; i < def.fw; i++) if (this.passable(x + i, y - 1, mode)) return set(out, x + i, y - 1, 2);
+    for (let i = 0; i < def.fw; i++) if (this.passable(x + i, y - 1, mode)) return set(out, x + i, y - 1, 2, 0);
     return false;
   }
 
@@ -162,10 +168,11 @@ export class RoadGraph {
   }
 }
 
-function set(out: Door, tx: number, ty: number, d: number): true {
+function set(out: Door, tx: number, ty: number, d: number, o: number): true {
   out.tx = tx;
   out.ty = ty;
   out.d = d;
+  out.o = o;
   return true;
 }
 

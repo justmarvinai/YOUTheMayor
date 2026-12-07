@@ -36,6 +36,14 @@ export function worldAtlasInputs(art: Art): AtlasInput[] {
   }
   // The reference draws a three-pixel line under every gull as its shadow on the ground.
   inputs.push({ id: 'sky.gull#shadow', p: new Pix(3, 1).rect(0, 0, 3, 1, SHADOW_INK), ax: 0, ay: 0, mask: true });
+  // And a flat box under every person and car: 5×2 under the feet, under a car its length less a pixel at each
+  // end, 4 deep, from 2 above the wheels.
+  const box = (id: string, w: number, h: number, ax: number, ay: number): void => {
+    inputs.push({ id, p: new Pix(w, h).rect(0, 0, w, h, SHADOW_INK), ax, ay, mask: true });
+  };
+  box('people#shadow', 5, 2, 2, 1);
+  box('vehicle.car.side#shadow', 13, 4, 5, 2);
+  box('vehicle.car.end#shadow', 7, 4, 2, 2);
   for (const [id, g] of art.glows) {
     const r = (g.w - 1) / 2;
     inputs.push({ id, rgba: { data: g.data, w: g.w, h: g.h }, ax: r, ay: r });

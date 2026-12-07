@@ -101,25 +101,26 @@ describe('road graph', () => {
     const w = ground();
     const id = w.place(COTTAGE, 0, -2);
     const g = new RoadGraph(w);
-    const door: Door = { tx: 0, ty: 0, d: -1 };
+    const door: Door = { tx: 0, ty: 0, d: -1, o: 0 };
     expect(g.door(id, WALK, door)).toBe(false);
+    // A cottage is two tiles wide: its door is on the line between them, the left edge of the right tile.
     expect(g.door(id, STROLL, door)).toBe(true);
-    expect(door).toEqual({ tx: 1, ty: 0, d: N });
+    expect(door).toEqual({ tx: 1, ty: 0, d: N, o: -8 });
     lay(w, ROAD, [[0, 0]]);
     expect(g.door(id, WALK, door)).toBe(true);
-    expect(door).toEqual({ tx: 0, ty: 0, d: N });
+    expect(door).toEqual({ tx: 0, ty: 0, d: N, o: 0 });
     lay(w, ROAD, [[1, 0]]);
     expect(g.door(id, DRIVE, door)).toBe(true);
-    expect(door).toEqual({ tx: 1, ty: 0, d: N });
+    expect(door).toEqual({ tx: 1, ty: 0, d: N, o: -8 });
     const side = new World(mainland(4242));
     const id2 = side.place(COTTAGE, 0, -2);
     lay(side, PATH, [[2, -1]]);
     expect(new RoadGraph(side).door(id2, WALK, door)).toBe(true);
-    expect(door).toEqual({ tx: 2, ty: -1, d: W });
+    expect(door).toEqual({ tx: 2, ty: -1, d: W, o: 0 });
     lay(side, PATH, [[0, -3]]);
     side.setCover(2, -1, 0);
     expect(new RoadGraph(side).door(id2, WALK, door)).toBe(true);
-    expect(door).toEqual({ tx: 0, ty: -3, d: S });
+    expect(door).toEqual({ tx: 0, ty: -3, d: S, o: 0 });
   });
 });
 

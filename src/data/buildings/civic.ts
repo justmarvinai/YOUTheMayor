@@ -12,6 +12,7 @@ export const CIVIC: readonly BuildingDef[] = [
     rank: 1,
     fw: 4,
     fh: 3,
+    door: true,
     permanent: true,
     variants: ['civic.town-hall'],
     attach: [{ sprite: 'civic.town-hall.flag.f0', frames: 4, fps: 6, point: 'flag', dx: 0, dy: -1 }],

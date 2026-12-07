@@ -122,6 +122,8 @@ After M4 (2026-12-07):
 Milestone M5, "Life" (in development):
 
 - **Ways for people and cars.** Citizens and cars will move on a road graph that reads the roads, tracks and paths the player lays: people walk on the pavements of roads, in the ruts of dirt tracks and down the middle of paths, step from a path onto the road it meets, and go in and out of buildings at their front door. Cars keep to their lane, on asphalt only. In a hamlet without roads, people stroll across open grass between the houses instead.
+- **Citizens.** People come out of the front doors of homes, walk along the pavements of the roads, the ruts of dirt tracks and the middle of paths, and go into shops, the workshop, the Town Hall and other homes. Now and then someone stops for a moment. How many are out depends on how many people live around the part of the city on screen: a hamlet has a few, a big city a crowd. In a hamlet without roads they stroll across the grass from house to house. They live only near the camera, at zoom 1/2 and closer, and change nothing in the city; further out the traffic dots stay.
+- **Traffic.** Cars drive on asphalt roads in the right-hand lane, turn at junctions, keep their distance from the car in front, wait a moment when a junction is busy, and have headlights at night. They pull out of homes on a road and drive in from beyond the edge of the screen. Cars wanted per city block follow the population too, and never more than one for every ten tiles of road.
 
 ### Changed
 

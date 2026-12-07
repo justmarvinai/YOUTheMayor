@@ -48,6 +48,11 @@ export interface BuildingDef {
   /** The building sprite itself plays these frames in a loop (the fountain's water). */
   readonly anim?: { readonly frames: number; readonly fps: number };
   readonly attach?: readonly Attachment[];
+  /**
+   * People go in and out of it. Citizens come out of the doors of homes and walk to the doors of the buildings
+   * around them; they are cosmetic and change nothing (docs/ARCHITECTURE.md section 5).
+   */
+  readonly door?: boolean;
   /** Lies flat on the ground (fields), so people and cars at its lower edge are drawn in front of it. */
   readonly flat?: boolean;
   /** Can be moved but never demolished: the Town Hall. */

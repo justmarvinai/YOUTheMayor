@@ -258,6 +258,12 @@ Each city keeps when it was last played, as wall-clock time, and a save keeps it
 
 Citizens and vehicles are not simulated individuals. They are spawned from a pool around the camera in proportion to local population and road density, walk or drive along the road graph, enter buildings and disappear. They have no effect on the economy. Budgets shrink them gracefully on slow machines.
 
+How it is built (M5):
+
+- `agents/roadgraph.ts` reads the ground: which tiles people and cars may use and how they join, the line across a tile from one edge to another (lanes, pavements, turns), the door of a building, and a short search for a route. It keeps no copy of the world.
+- `agents/life.ts` holds the people and cars in a pool. A census of the area around the camera (homes, doors, way tiles) is taken again only when the camera leaves the area or a region there changes its revision; between censuses a frame touches only the agents. Cars are sorted into buckets by tile each frame for the checks between cars. The randomness is a stream of its own, so the simulation never sees it, and nothing is saved.
+- `render/live.ts` is the live layer: instance lists filled anew each frame, drawn in the same shadow, object and glow passes as the regions, with positions relative to a region corner near the view so they fit the 16-bit instance format anywhere in an endless world.
+
 ## 6. Content as data
 
 Everything in `src/data` is plain typed data: a building definition names its sprite, footprint, cost curve, recipe, auras, synergies, tags, unlock and breakdown type. Systems read definitions; they never contain special cases for a named building. A validation test checks every definition at build time (sprite exists and matches the footprint, costs are positive, unlocks reference real ranks, strings exist).

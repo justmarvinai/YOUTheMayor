@@ -4,6 +4,7 @@
 // waits behind the title screen; the time it spent unplayed is paid as idle income when play begins.
 // One city is shown at a time. A renderer belongs to one world, so another city gets a canvas and a renderer of
 // its own.
+import { Life } from '../agents/life';
 import type { Art } from '../art/registry';
 import { ZERO } from '../core/decimal';
 import { randomSeed } from '../core/ids';
@@ -52,10 +53,15 @@ export interface TestHandle {
   readonly tools: Tools;
   readonly hud: Hud;
   readonly juice: Juice;
+  /** The citizens and traffic of the city on screen, or null with ?life=0. */
+  readonly life: Life | null;
   /** Resolves when nothing is being loaded, built or painted any more. */
   settled(): Promise<void>;
-  /** Frame times of the last frames in milliseconds: time between frames, and main-thread time in the renderer. */
-  timings(): { frame: number[]; cpu: number[] };
+  /**
+   * Frame times of the last frames in milliseconds: time between frames, main-thread time in the renderer, and
+   * main-thread time moving the citizens and traffic.
+   */
+  timings(): { frame: number[]; cpu: number[]; life: number[] };
   /** Build the stress city, in a test city of its own unless the city shown is one already. */
   stress(count: number): Promise<number>;
   readonly saving: Saving;
@@ -77,7 +83,7 @@ function button(label: string, onclick: () => void, cls = '', title?: string): H
  *   seed, x, y (tiles), zoom, day (0..1, stops the clock), t (seconds, stops animation), sky=0,
  *   stress (number of buildings, in a test city where all land is open), hud=0, test=1, debug=1,
  *   bubbles=0 (the economy is not told what is on screen, so no bubble ever comes between a click and the map),
- *   title=0 (no title screen: play starts at once)
+ *   title=0 (no title screen: play starts at once), life=0 (no citizens or traffic: pixel tests)
  * Without them the page shows the title screen over the city played last, or over a new one (with ?test=1 always
  * the same one). With `seed` or `stress` it shows the city asked for, plays it at once and does not touch the
  * saves.
@@ -109,6 +115,8 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
   let city: City | undefined;
   let renderer: Renderer | undefined;
   let canvas: HTMLCanvasElement | undefined;
+  let life: Life | null = null;
+  const lively = q.get('life') !== '0';
 
   const sizeTo = (c: HTMLCanvasElement, w: number, h: number): void => {
     if (c.width !== w || c.height !== h) {
@@ -193,6 +201,7 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     city = next;
     renderer = r;
     canvas = c;
+    life = lively ? new Life(next.world, next.seed, (id) => r.entry(id)) : null;
     // A city opens where it was left; a new one at the Town Hall.
     const view = next.view;
     if (view && !(first && placed)) {
@@ -497,6 +506,7 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
   // ── the frame loop ──
   const frameMs: number[] = [];
   const cpuMs: number[] = [];
+  const lifeMs: number[] = [];
   let last = performance.now();
   let visibleAt = 0;
   const onScreen: number[] = [];
@@ -607,8 +617,15 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     // What the next click would do, where the pointer is now: the map may have moved under a still mouse.
     const hover = pointer.hover;
     if (hover) tools.point(...toWorld(hover[0], hover[1]));
-    tools.draw(r.overlay, viewOf(camera, cv.width, cv.height), state.time);
-    r.render({ camera, day: state.day, time: state.time });
+    const view = viewOf(camera, cv.width, cv.height);
+    tools.draw(r.overlay, view, state.time);
+    // People and cars live at close zoom only; far out the traffic is dots.
+    const people = life && view.step <= 2 ? life : null;
+    const lifeAt = performance.now();
+    people?.update(state.animate ? dt : 0, view);
+    lifeMs.push(performance.now() - lifeAt);
+    if (lifeMs.length > 240) lifeMs.shift();
+    r.render({ camera, day: state.day, time: state.time, live: people ? (sink) => people.draw(sink) : undefined });
     if (effects) {
       (juice as Juice).frame(now, cv.width, cv.height);
       stage.classList.toggle('is-bubble', hover !== null && (juice as Juice).hits(hover[0], hover[1]));
@@ -689,8 +706,11 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
       tools,
       hud: hud as Hud,
       juice: juice as Juice,
+      get life() {
+        return life;
+      },
       settled,
-      timings: () => ({ frame: [...frameMs], cpu: [...cpuMs] }),
+      timings: () => ({ frame: [...frameMs], cpu: [...cpuMs], life: [...lifeMs] }),
       stress,
       saving,
       get playing() {
