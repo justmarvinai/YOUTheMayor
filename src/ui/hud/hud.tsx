@@ -15,10 +15,12 @@ import { hasText, type StringKey, t } from '../../data/strings';
 import type { City } from '../../sim/city';
 import type { AwayEarnings, EconomyEvent } from '../../sim/economy';
 import { fmt, materialNamed, named } from '../fmt';
+import { OVERLAYS } from '../lenses';
 import { UI_SCALE } from '../theme';
 import { logo } from '../title';
 import type { GhostSpot, Tone, Tools } from '../tools';
 import { type LedgerModel, ledgerModel, powerHint, shortHint } from './ledger';
+import { type LegendModel, legendModel, OVERLAY_ICONS, type Swatch } from './legend';
 import {
   type CardModel,
   cardModel,
@@ -38,6 +40,7 @@ import {
   type WelcomeBack,
   welcomeBack,
 } from './model';
+import { swatch, swatchKey } from './swatch';
 
 /** How long news of something done, or of a problem, stays before the hint comes back, in milliseconds. */
 const NEWS_MS = 3500;
@@ -103,6 +106,8 @@ export class Hud {
   private readonly panel = signal<HudPanel | null>(null);
   /** What the City Ledger shows, worked out while it is open. */
   private readonly ledger = signal<LedgerModel | null>(null);
+  /** The legend of the overlay that is on, or null. */
+  private readonly legend = signal<LegendModel | null>(null);
   private readonly banner = signal<RankBanner | null>(null);
   private readonly welcome = signal<WelcomeBack | null>(null);
   private readonly urls = new Map<string, string>();
@@ -127,8 +132,12 @@ export class Hud {
   private plateEl: HTMLElement | null = null;
   private topEl: HTMLElement | null = null;
   private bottomEl: HTMLElement | null = null;
-  /** The free band between the top of the HUD and the build bar, measured when the HUD is refreshed. */
-  private band = { top: MARGIN, bottom: 10_000 };
+  private lensesEl: HTMLElement | null = null;
+  /**
+   * The free band between the top of the HUD and the build bar, and what hangs from the top right into it (the
+   * overlays' buttons and legend): its left edge and its bottom. Measured when the HUD is refreshed.
+   */
+  private band = { top: MARGIN, bottom: 10_000, hang: { left: 10_000, bottom: -10_000 } };
   /** Where the city's plate ends, in CSS pixels, as last handed to the style sheet. */
   private plateLow = -1;
 
@@ -156,11 +165,16 @@ export class Hud {
     const id = tools.selected;
     this.card.value = id >= 0 && tools.holding < 0 ? cardModel(city, id) : null;
     this.preview.value = this.spot ? previewModel(city, this.spot) : null;
+    this.legend.value = m.overlays && tools.overlay ? legendModel(city, tools.overlay, tools.shownNeed) : null;
     const vh = this.element.clientHeight;
     const below = (e: HTMLElement | null): number => (e ? e.getBoundingClientRect().bottom + MARGIN : MARGIN);
+    const hang = this.lensesEl?.getBoundingClientRect();
     this.band = {
       top: Math.max(below(this.plateEl), below(this.topEl)),
       bottom: this.bottomEl ? this.bottomEl.getBoundingClientRect().top - MARGIN : vh - MARGIN,
+      hang: hang?.width
+        ? { left: hang.left - MARGIN, bottom: hang.bottom + MARGIN }
+        : { left: 10_000, bottom: -10_000 },
     };
     // The banner of a new rank and the Welcome back panel come in under the plate, which they would cover on a
     // narrow screen. The style sheet reads where it ends; it is set only when it moves, to cost no style changes.
@@ -217,10 +231,12 @@ export class Hud {
     }
     const w = el.offsetWidth;
     const h = el.offsetHeight;
-    let x = box.x1 + CARD_GAP;
-    if (x + w > vw - MARGIN) x = box.x0 - CARD_GAP - w;
-    x = Math.max(MARGIN, Math.min(vw - MARGIN - w, x));
     const y = Math.max(this.band.top, Math.min(this.band.bottom - h, (box.y0 + box.y1) / 2 - h / 2));
+    // Beside the overlays' buttons and legend, the band ends at their left.
+    const right = y < this.band.hang.bottom ? Math.min(vw - MARGIN, this.band.hang.left) : vw - MARGIN;
+    let x = box.x1 + CARD_GAP;
+    if (x + w > right) x = box.x0 - CARD_GAP - w;
+    x = Math.max(MARGIN, Math.min(right - w, x));
     const now = `${Math.round(x)},${Math.round(y)}`;
     if (now === at) return at;
     el.style.left = `${Math.round(x)}px`;
@@ -306,6 +322,17 @@ export class Hud {
     return this.band;
   }
 
+  /** The overlay legend's swatch as a data URL at the interface's pixel size, made once. */
+  private swatchUrl(s: Swatch): string {
+    const key = `swatch:${swatchKey(s)}`;
+    let u = this.urls.get(key);
+    if (u === undefined) {
+      u = swatch(s).url(UI_SCALE);
+      this.urls.set(key, u);
+    }
+    return u;
+  }
+
   /** The middle of the coin counter in CSS pixels, or null when it is not on screen. */
   counterAt(): [number, number] | null {
     const r = this.coinEl?.getBoundingClientRect();
@@ -375,6 +402,10 @@ export class Hud {
     this.bottomEl = el;
   };
 
+  private lensesRef = (el: HTMLDivElement | null): void => {
+    this.lensesEl = el;
+  };
+
   private coinRef = (el: HTMLSpanElement | null): void => {
     this.coinEl = el;
   };
@@ -396,6 +427,7 @@ export class Hud {
           <this.Status />
           <this.BuildBar m={m} />
         </div>
+        <this.Lenses m={m} />
         <this.Card />
         <this.Preview />
       </>
@@ -706,6 +738,95 @@ export class Hud {
             {ready && <mark class="badge">{m.upgradesReady}</mark>}
           </button>
         )}
+      </div>
+    );
+  };
+
+  /**
+   * The overlays' buttons, a column at the top right under the Saves and Debug buttons, and the legend of the one
+   * that is on to their left (docs/UI_UX.md section 5). One overlay is on at a time; its button is gold and pressed.
+   */
+  private Lenses = ({ m }: { m: HudModel }) => {
+    if (!m.overlays) return null;
+    const Icon = this.Icon;
+    const tools = this.host.tools;
+    const legend = this.legend.value;
+    return (
+      <div class="hud-lenses" ref={this.lensesRef}>
+        {legend && <this.Legend l={legend} />}
+        <div class="lens-buttons">
+          {OVERLAYS.map((kind) => {
+            const on = legend?.kind === kind;
+            const name = t(`overlay.${kind}`);
+            return (
+              <button
+                type="button"
+                key={kind}
+                class={`btn tall tool lens-btn is-${kind}${on ? ' gold is-down' : ''}`}
+                title={on ? t('overlay.off', { name }) : t('overlay.tip', { name })}
+                aria-label={name}
+                aria-pressed={on}
+                onClick={() => tools.toggleOverlay(kind)}
+              >
+                <Icon name={OVERLAY_ICONS[kind]} />
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
+
+  /** What the overlay that is on shows: a line for each colour, with its swatch and, where it is kept, a count. */
+  private Legend = ({ l }: { l: LegendModel }) => {
+    const Icon = this.Icon;
+    const tools = this.host.tools;
+    return (
+      <div class={`panel legend is-${l.kind}`}>
+        <div class="card-head">
+          <h3 class="head-icon">
+            <Icon name={l.icon} />
+            {l.title}
+          </h3>
+          <this.Close onClick={() => tools.setOverlay(null)} />
+        </div>
+        <div class="dim">{l.about}</div>
+        {l.needs.length > 1 && (
+          <div class="legend-needs">
+            {l.needs.map((n) => (
+              <button
+                type="button"
+                key={n.id}
+                class={`btn${n.on ? ' gold is-down' : ''}`}
+                aria-pressed={n.on}
+                onClick={() => tools.setOverlayNeed(n.id)}
+              >
+                <Icon name={n.icon} />
+                <span>{n.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        <div class="legend-lines">
+          {l.lines.map((x) => (
+            <div key={x.text} class="legend-line">
+              {x.swatch ? (
+                <img
+                  class="swatch"
+                  src={this.swatchUrl(x.swatch)}
+                  width={10 * UI_SCALE}
+                  height={10 * UI_SCALE}
+                  alt=""
+                />
+              ) : (
+                x.icon && <Icon name={x.icon} />
+              )}
+              <span class="legend-text">{x.text}</span>
+              {x.count && <span class="legend-count">{x.count}</span>}
+            </div>
+          ))}
+        </div>
+        {l.note && <div class="dim legend-note">{l.note}</div>}
       </div>
     );
   };

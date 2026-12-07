@@ -1,5 +1,6 @@
 // Turns one region of the world (64×64 tiles) into lists of sprite instances. This runs when a region first comes
 // into view and again when something in it changes, never per frame; the GPU animates and sorts what it draws.
+import { hexRgb } from '../core/color';
 import { mod } from '../core/grid';
 import { hash2 } from '../core/rng';
 import { CHUNK_TILES, REGION_CHUNKS, REGION_TILES, TS } from '../core/units';
@@ -9,6 +10,7 @@ import { CHUNK_AREA } from '../sim/world/chunk';
 import { WATER } from '../sim/world/terrain';
 import type { World } from '../sim/world/world';
 import { FLAG_DETAIL, FLAG_GROW, FLAG_POP, FLAG_VARIANT, type InstanceList, POP_MS, strength } from './instances';
+import { LENS_TINTS, type Lens, TINT_SHIFT } from './lens';
 import { DUST, DUST_MS, PLUME, PUFF } from './particles';
 import type { SpriteMap } from './spritemap';
 
@@ -150,51 +152,9 @@ export function buildRegion(world: World, rx: number, ry: number, sprites: Sprit
     const look = looks[(e.variant[id] as number) % looks.length] as (typeof looks)[number];
     const px = ((e.x[id] as number) - tx0) * TS;
     const py = ((e.y[id] as number) - ty0) * TS;
-    const sort = py + def.fh * TS - (def.flat ? 6 : 0);
     const born = e.born[id] as number;
     const variant = id & 1;
-    // Only a building put up a moment ago bounces into place; a later rebuild of its region must not start it again.
-    const pop = world.now - born < POP_MS;
-    const anim = def.anim;
-    const grow = def.grow;
-    if (grow) {
-      // A crop is drawn at its growth stage, which the GPU works out from when it was planted. Only the place in
-      // the growth cycle matters, so the latest time with the same place goes in: it keeps the difference small
-      // for the GPU's 32-bit clock. It is a whole number of cycles after the planting, so it stays a whole
-      // millisecond and the GPU sees exactly the stage the economy does.
-      const planted = e.planted[id] as number;
-      const cycle = grow.frames * grow.stageSeconds * 1000;
-      const sown = Number.isFinite(planted)
-        ? planted + Math.floor(Math.max(0, world.now - planted) / cycle) * cycle
-        : Math.floor(world.now);
-      const flags = (variant * FLAG_VARIANT) | FLAG_GROW | (pop ? FLAG_POP : 0);
-      out.objects.push(
-        px,
-        py,
-        sort,
-        tie(px + look.x, 0),
-        look.sprite,
-        flags,
-        grow.frames,
-        grow.stageSeconds,
-        0,
-        0,
-        sown,
-      );
-    } else
-      out.objects.push(
-        px,
-        py,
-        sort,
-        tie(px + look.x, 0),
-        look.sprite,
-        (variant * FLAG_VARIANT) | (pop ? FLAG_POP : 0),
-        anim?.frames ?? 0,
-        anim?.frames ?? 0,
-        (anim?.fps ?? 0) * 10,
-        0,
-        pop ? born : 0,
-      );
+    pushBuilding(world, id, tx0, ty0, sprites, out.objects);
     if (look.shadow >= 0) out.shadows.push(px, py, 0, 0, look.shadow);
     if (def.smoke && look.smoke) {
       const sx = px + look.smoke[0];
@@ -204,19 +164,6 @@ export function buildRegion(world: World, rx: number, ry: number, sprites: Sprit
     }
     // A building put up a moment ago throws up dust (one that was loaded or generated was born at -Infinity).
     if (world.now - born < DUST_MS) out.emitters.push(DUST, px, py + def.fh * TS, def.fw * TS, born);
-    for (const a of look.attach)
-      out.objects.push(
-        px + a.x,
-        py + a.y,
-        sort,
-        tie(px + look.x, 1),
-        a.sprite,
-        0,
-        a.frames,
-        a.frames,
-        a.fps10,
-        (id * 67) & 255,
-      );
     const lights = look.lights?.[variant];
     if (lights) {
       const sx = px + look.x;
@@ -266,4 +213,120 @@ export function buildRegion(world: World, rx: number, ry: number, sprites: Sprit
   };
   runs(false);
   runs(true);
+}
+
+/**
+ * Put a building's sprite and its moving parts into `objects` as a region's lists draw it. A lens draws the same
+ * instances again, so that the depth test lets through exactly what the scene shows of the building; `flags` go
+ * on each of them (a lens's tint).
+ */
+export function pushBuilding(
+  world: World,
+  id: number,
+  tx0: number,
+  ty0: number,
+  sprites: SpriteMap,
+  objects: InstanceList,
+  flags = 0,
+): void {
+  const e = world.entities;
+  const defIndex = e.def[id] as number;
+  const def = BUILDINGS[defIndex] as BuildingDef;
+  const looks = sprites.buildings[defIndex] as (typeof sprites.buildings)[number];
+  const look = looks[(e.variant[id] as number) % looks.length] as (typeof looks)[number];
+  const px = ((e.x[id] as number) - tx0) * TS;
+  const py = ((e.y[id] as number) - ty0) * TS;
+  const sort = py + def.fh * TS - (def.flat ? 6 : 0);
+  const born = e.born[id] as number;
+  const variant = id & 1;
+  // Only a building put up a moment ago bounces into place; a later rebuild of its region must not start it again.
+  const pop = world.now - born < POP_MS;
+  const anim = def.anim;
+  const grow = def.grow;
+  if (grow) {
+    // A crop is drawn at its growth stage, which the GPU works out from when it was planted. Only the place in
+    // the growth cycle matters, so the latest time with the same place goes in: it keeps the difference small
+    // for the GPU's 32-bit clock. It is a whole number of cycles after the planting, so it stays a whole
+    // millisecond and the GPU sees exactly the stage the economy does.
+    const planted = e.planted[id] as number;
+    const cycle = grow.frames * grow.stageSeconds * 1000;
+    const sown = Number.isFinite(planted)
+      ? planted + Math.floor(Math.max(0, world.now - planted) / cycle) * cycle
+      : Math.floor(world.now);
+    objects.push(
+      px,
+      py,
+      sort,
+      tie(px + look.x, 0),
+      look.sprite,
+      (variant * FLAG_VARIANT) | FLAG_GROW | (pop ? FLAG_POP : 0) | flags,
+      grow.frames,
+      grow.stageSeconds,
+      0,
+      0,
+      sown,
+    );
+  } else
+    objects.push(
+      px,
+      py,
+      sort,
+      tie(px + look.x, 0),
+      look.sprite,
+      (variant * FLAG_VARIANT) | (pop ? FLAG_POP : 0) | flags,
+      anim?.frames ?? 0,
+      anim?.frames ?? 0,
+      (anim?.fps ?? 0) * 10,
+      0,
+      pop ? born : 0,
+    );
+  for (const a of look.attach)
+    objects.push(
+      px + a.x,
+      py + a.y,
+      sort,
+      tie(px + look.x, 1),
+      a.sprite,
+      flags,
+      a.frames,
+      a.frames,
+      a.fps10,
+      (id * 67) & 255,
+    );
+}
+
+/** What a lens draws of a region: buildings again with their tint, and tinted boxes (RECT_STRIDE numbers each). */
+export interface LensLists {
+  objects: InstanceList;
+  boxes: number[];
+}
+
+/**
+ * Fill `out` with what `lens` shows of region (rx, ry): the buildings it is about, back to front, for far zoom,
+ * where nothing sorts them, and the boxes it tints. Like the region's own lists it is built when the region or the
+ * lens changes, never per frame.
+ */
+export function buildLens(world: World, rx: number, ry: number, sprites: SpriteMap, lens: Lens, out: LensLists): void {
+  out.objects.reset();
+  out.boxes.length = 0;
+  const tx0 = rx * REGION_TILES;
+  const ty0 = ry * REGION_TILES;
+  const e = world.entities;
+  const shown: number[] = [];
+  const tints: number[] = [];
+  for (const id of world.entitiesIn(rx, ry)) {
+    const tint = lens.tintOf(id);
+    if (tint < 0 || tint >= LENS_TINTS) continue;
+    shown.push(id);
+    tints[id] = tint;
+  }
+  const bottom = (id: number): number => (e.y[id] as number) + (BUILDINGS[e.def[id] as number] as BuildingDef).fh;
+  shown.sort((a, b) => bottom(a) - bottom(b) || (e.x[a] as number) - (e.x[b] as number));
+  for (const id of shown) pushBuilding(world, id, tx0, ty0, sprites, out.objects, (tints[id] as number) << TINT_SHIFT);
+  if (!lens.tiles) return;
+  const rgba = lens.tints.map((k) => [...hexRgb(k.colour), Math.round(Math.min(1, Math.max(0, k.alpha)) * 255)]);
+  lens.tiles(tx0, ty0, tx0 + REGION_TILES - 1, ty0 + REGION_TILES - 1, (x0, y0, x1, y1, tint) => {
+    const c = rgba[tint];
+    if (c) out.boxes.push(x0, y0, x1, y1, c[0] as number, c[1] as number, c[2] as number, c[3] as number);
+  });
 }

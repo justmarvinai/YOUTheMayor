@@ -10,7 +10,7 @@ import { BUILDINGS, buildingIndex } from '../../src/data/buildings';
 import { coverCode } from '../../src/data/covers';
 import { t } from '../../src/data/strings';
 import { small } from '../../src/ui/fmt';
-import { grant, openWorld, pick, type WorldHandle } from './helpers';
+import { grabScene, grant, openWorld, pick, type WorldHandle } from './helpers';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -655,6 +655,118 @@ test('the plate beside the ghost says what a building would earn there before th
   // With the tool put away, there is no ghost and no plate.
   await page.keyboard.press('Escape');
   await expect(plate).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('overlays: their buttons come with Town, one is on at a time with its legend, and Escape turns it off', async ({
+  page,
+}) => {
+  const { errors } = await openWorld(page, 'day=0.3&t=0&x=8&y=4&bubbles=0');
+  await page.locator('.hud-toggle').click();
+  const buttons = page.locator('.hud-lenses .lens-btn');
+  const button = (kind: string) => page.locator(`.lens-btn.is-${kind}`);
+  const legend = page.locator('.panel.legend');
+  const lines = legend.locator('.legend-line');
+  const lens = () =>
+    page.evaluate(
+      () => (window as unknown as { mm: { renderer: { lens: { key: string } | null } } }).mm.renderer.lens?.key ?? null,
+    );
+  // How bright and how colourful the scene is on average: the overlay's veil takes both down, over the whole city.
+  const measure = async (): Promise<{ mean: number; colour: number }> => {
+    const { pixels } = await grabScene(page);
+    let sum = 0;
+    let colour = 0;
+    for (let o = 0; o < pixels.length; o += 4) {
+      const r = pixels[o] as number;
+      const g = pixels[o + 1] as number;
+      const b = pixels[o + 2] as number;
+      sum += r + g + b;
+      colour += Math.max(r, g, b) - Math.min(r, g, b);
+    }
+    const n = pixels.length / 4;
+    return { mean: sum / n, colour: colour / n };
+  };
+
+  // A Village has none yet.
+  await grant(page, 1e6, 2);
+  await expect(page.locator('.ledger-btn')).toBeVisible();
+  await expect(buttons).toHaveCount(0);
+  await grant(page, 0, 3);
+  await expect(buttons).toHaveCount(5);
+  await expect(legend).toHaveCount(0);
+
+  // A Well with a cottage in its reach and one out of it, and a bakery that wants power nobody makes.
+  await build(page, [
+    [WELL, 2, 2],
+    [COTTAGE, 4, 2],
+    [COTTAGE, 14, 2],
+    [BAKERY, 8, 6],
+  ]);
+  const plain = await measure();
+
+  // Needs, on Water first: one home has it and one has not.
+  await button('needs').click();
+  await expect(button('needs')).toHaveClass(/is-down/);
+  await expect(button('needs')).toHaveAttribute('aria-pressed', 'true');
+  await expect(legend).toHaveClass(/is-needs/);
+  await expect(legend.locator('.head-icon')).toHaveText(t('overlay.needs'));
+  await expect(lines.nth(0)).toContainText(t('legend.needs.with', { need: t('need.water') }));
+  await expect(lines.nth(0).locator('.legend-count')).toHaveText('1');
+  await expect(lines.nth(1).locator('.legend-count')).toHaveText('1');
+  await expect(legend.locator('.legend-line .swatch').first()).toBeVisible();
+  await expect.poll(lens).toMatch(/^needs:.*:water$/);
+  const veiled = await measure();
+  expect(veiled.mean).toBeLessThan(plain.mean * 0.85);
+  expect(veiled.colour).toBeLessThan(plain.colour * 0.35);
+  await page.screenshot({ path: 'test-results/overlay-needs.png' });
+
+  // The legend chooses the need it shows.
+  const needs = legend.locator('.legend-needs .btn');
+  await expect(needs).toHaveCount(2);
+  await expect(needs.nth(0)).toHaveAttribute('aria-pressed', 'true');
+  await legend.locator('.legend-needs .btn', { hasText: t('need.leisure') }).click();
+  await expect(needs.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(lines.nth(0)).toContainText(t('legend.needs.with', { need: t('need.leisure') }));
+  await expect(lines.nth(0).locator('.legend-count')).toHaveText('0');
+  await expect.poll(lens).toMatch(/^needs:.*:leisure$/);
+
+  // One overlay at a time: each button turns its own on and the one before off.
+  const keys = new Set([await lens()]);
+  for (const kind of ['synergy', 'beauty', 'power', 'productivity']) {
+    await button(kind).click();
+    await expect(button(kind)).toHaveClass(/is-down/);
+    await expect(page.locator('.lens-btn.is-down')).toHaveCount(1);
+    await expect(legend).toHaveClass(new RegExp(`is-${kind}`));
+    await expect(legend.locator('.head-icon')).toHaveText(t(`overlay.${kind}` as Parameters<typeof t>[0]));
+    await expect.poll(lens).toMatch(new RegExp(`^${kind}:`));
+    keys.add(await lens());
+  }
+  expect(keys.size).toBe(5);
+  // Nothing makes power, so the bakery is short of it.
+  await button('power').click();
+  await expect(lines.nth(0).locator('.legend-text')).toHaveText(t('legend.power.short'));
+  await expect(lines.nth(0).locator('.legend-count')).toHaveText('1');
+  await expect(legend.locator('.legend-note')).toHaveText(
+    t('legend.power.note', { supply: '0', demand: '1', factor: small(1) }),
+  );
+  await expect.poll(lens).toMatch(/^power:.*:short$/);
+
+  // Its own button again, Escape, or the legend's close button turns it off, and the city has its colours back.
+  await button('power').click();
+  await expect(legend).toHaveCount(0);
+  await expect(page.locator('.lens-btn.is-down')).toHaveCount(0);
+  await expect.poll(lens).toBeNull();
+  await button('beauty').click();
+  await expect(legend).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(legend).toHaveCount(0);
+  await expect.poll(lens).toBeNull();
+  await button('synergy').click();
+  await legend.locator('.card-close').click();
+  await expect(legend).toHaveCount(0);
+  await expect.poll(lens).toBeNull();
+  const back = await measure();
+  expect(Math.abs(back.mean - plain.mean)).toBeLessThan(plain.mean * 0.02);
   expect(errors).toEqual([]);
 });
 

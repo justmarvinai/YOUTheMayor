@@ -16,7 +16,7 @@ import { BUILDINGS } from '../data/buildings';
 import { CHUNK_AREA } from '../sim/world/chunk';
 import type { World } from '../sim/world/world';
 import { type Camera, type View, viewOf } from './camera';
-import { createGl, type GL, nearestTexture, Program, Target } from './gl/gl';
+import { createGl, type GL, nearestTexture, Program, Snapshot, Target } from './gl/gl';
 import { LayerCache } from './gl/layers';
 import {
   DOT_FS,
@@ -29,12 +29,14 @@ import {
   SPRITE_VS,
   TILE_FS,
   TILE_VS,
+  VEIL_FS,
 } from './gl/shaders';
 import { Batch, INSTANCE_BYTES, InstanceList, RectBatch, strength } from './instances';
+import { LENS_TINTS, type Lens } from './lens';
 import { LiveLayer, type LiveSink } from './live';
 import { GHOST_STRIDE, Overlay, RECT_STRIDE } from './overlay';
 import { BOX, Particles } from './particles';
-import { buildRegion, REACH, REACH_UP, type RegionLists } from './regionbuild';
+import { buildLens, buildRegion, type LensLists, REACH, REACH_UP, type RegionLists } from './regionbuild';
 import { nightAmount, skyTint } from './sky';
 import { fillClouds, fillGulls, SKY_H, SKY_W } from './skylife';
 import { buildSpriteMap, type SpriteMap } from './spritemap';
@@ -96,6 +98,8 @@ export interface RenderStats {
   regions: number;
   regionsBuilt: number;
   regionsHeld: number;
+  /** Regions whose lens lists were worked out again this frame. */
+  lensesBuilt: number;
   /** Far zoom: region pictures on screen, still missing, and drawn this frame. */
   pictures: number;
   picturesMissing: number;
@@ -121,6 +125,15 @@ interface RegionSlot {
   dots: Uint8Array;
   /** Particle emitters (particles.ts). */
   emitters: readonly number[];
+  /** What the lens shows of the region, once a lens has looked at it. */
+  lens: LensSlot | null;
+}
+
+interface LensSlot {
+  /** The lens's key and the region's revision the lists were worked out for. */
+  key: string;
+  objects: Batch;
+  boxes: RectBatch;
 }
 
 interface PictureCache {
@@ -158,6 +171,7 @@ export class Renderer {
     regions: 0,
     regionsBuilt: 0,
     regionsHeld: 0,
+    lensesBuilt: 0,
     pictures: 0,
     picturesMissing: 0,
     picturesBaked: 0,
@@ -177,9 +191,12 @@ export class Renderer {
   private readonly cacheBytes: number;
   private readonly client: TerrainClient;
   private readonly target: Target;
+  /** The scene as it was before an overlay's veil, which greys it. */
+  private readonly snapshot: Snapshot;
   private readonly sprite: Program;
   private readonly tile: Program;
   private readonly fill: Program;
+  private readonly veil: Program;
   private readonly dot: Program;
   private readonly rect: Program;
   private readonly atlasTex: WebGLTexture;
@@ -227,6 +244,11 @@ export class Renderer {
   private dotData = new Uint8Array(4096 * INSTANCE_BYTES);
   /** What the interface draws over the world. Fill it; every frame shows what it holds. */
   readonly overlay = new Overlay();
+  /** An overlay of the interface that looks at the whole city (docs/UI_UX.md section 5), or null. */
+  lens: Lens | null = null;
+  private readonly lensLists: LensLists = { objects: new InstanceList(1024), boxes: [] };
+  private readonly lensTints = new Float32Array(LENS_TINTS * 4);
+  private readonly lensStripes = new Float32Array(LENS_TINTS * 3);
   private readonly fills: RectBatch;
   private readonly lines: RectBatch;
   private readonly ghosts: Batch;
@@ -254,9 +276,11 @@ export class Renderer {
     this.client = new TerrainClient(world.terrain.seed, options.workers ?? Math.max(1, Math.min(4, cores - 1)));
 
     this.target = new Target(gl);
+    this.snapshot = new Snapshot(gl);
     this.sprite = new Program(gl, SPRITE_VS, SPRITE_FS);
     this.tile = new Program(gl, TILE_VS, TILE_FS);
     this.fill = new Program(gl, FILL_VS, FILL_FS);
+    this.veil = new Program(gl, FILL_VS, VEIL_FS);
     this.dot = new Program(gl, DOT_VS, DOT_FS);
     this.rect = new Program(gl, RECT_VS, RECT_FS);
     this.atlasTex = nearestTexture(gl, gl.TEXTURE_2D);
@@ -344,7 +368,7 @@ export class Renderer {
     const s = this.stats;
     this.frame++;
     s.drawCalls = s.instances = s.groundTiles = s.groundMissing = 0;
-    s.regions = s.regionsBuilt = s.pictures = s.picturesMissing = s.picturesBaked = 0;
+    s.regions = s.regionsBuilt = s.lensesBuilt = s.pictures = s.picturesMissing = s.picturesBaked = 0;
 
     const view = viewOf(input.camera, gl.drawingBufferWidth, gl.drawingBufferHeight);
     this.view = view;
@@ -448,6 +472,7 @@ export class Renderer {
         glows: new Batch(gl),
         dots: NO_DOTS,
         emitters: NO_EMITTERS,
+        lens: null,
       };
       this.regions.set(key, slot);
     }
@@ -490,6 +515,31 @@ export class Renderer {
     this.gl.bindVertexArray(null);
   }
 
+  /**
+   * Work out again what the lens shows of the regions on screen whose lists are older than the lens or the region,
+   * nearest first, in what is left of the frame's budget. Until then a region shows what the lens showed before.
+   */
+  private buildLenses(slots: RegionSlot[], cx: number, cy: number): void {
+    const lens = this.lens;
+    if (!lens) return;
+    const keyOf = (slot: RegionSlot): string => `${lens.key}|${slot.rev}`;
+    const stale = slots.filter((slot) => slot.rev >= 0 && slot.lens?.key !== keyOf(slot));
+    if (!stale.length) return;
+    const far = (r: RegionSlot): number => (r.rx + 0.5 - cx) ** 2 + (r.ry + 0.5 - cy) ** 2;
+    stale.sort((a, b) => far(a) - far(b));
+    const gl = this.gl;
+    for (const slot of stale) {
+      if (this.stats.lensesBuilt > 0 && this.overBudget()) break;
+      buildLens(this.world, slot.rx, slot.ry, this.sprites, lens, this.lensLists);
+      if (!slot.lens) slot.lens = { key: '', objects: new Batch(gl), boxes: new RectBatch(gl) };
+      slot.lens.objects.set(this.lensLists.objects);
+      slot.lens.boxes.set(this.lensLists.boxes, RECT_STRIDE, slot.rx * REGION_PX, slot.ry * REGION_PX);
+      slot.lens.key = keyOf(slot);
+      this.stats.lensesBuilt++;
+    }
+    gl.bindVertexArray(null);
+  }
+
   private evict(visible: number): void {
     // Keep clearly more than one screenful, so panning back and forth does not rebuild.
     const cap = Math.max(256, visible * 3);
@@ -498,6 +548,8 @@ export class Renderer {
     for (const [key, slot] of old) {
       if (slot.usedAt === this.frame) break;
       for (const b of [slot.flat, slot.shadows, slot.objects, slot.glows]) b.dispose();
+      slot.lens?.objects.dispose();
+      slot.lens?.boxes.dispose();
       this.regions.delete(key);
     }
     for (const [key, g] of this.groundReady) if (this.frame - g.at > 600) this.groundReady.delete(key);
@@ -524,6 +576,7 @@ export class Renderer {
     this.build(queue, cx, cy);
     // Regions that were built just now can be drawn in this same frame.
     for (const slot of queue) if (slot.rev >= 0 && !found.includes(slot)) found.push(slot);
+    this.buildLenses(found, cx, cy);
     return found;
   }
 
@@ -636,6 +689,7 @@ export class Renderer {
       this.drawMoving(view, this.highGlows, this.high);
       gl.disable(gl.BLEND);
     }
+    this.drawLens(view, visible, true);
     this.drawOverlay(view);
   }
 
@@ -777,6 +831,7 @@ export class Renderer {
       this.bake(cache, level, w.rx, w.ry);
     }
     for (const slot of queue) if (slot.rev >= 0 && !found.includes(slot)) found.push(slot);
+    this.buildLenses(found, cx, cy);
     return found;
   }
 
@@ -919,7 +974,96 @@ export class Renderer {
       this.drawMoving(view, this.highGlows, this.high);
       gl.disable(gl.BLEND);
     }
+    this.drawLens(view, visible, false);
     this.drawOverlay(view);
+  }
+
+  // ── the lens ──────────────────────────────────────────────────────────────────────────
+
+  /**
+   * The lens over the graded scene, so that it reads the same by day and by night: the veil, the tinted ground, then
+   * the buildings it is about in their own colours and under their tints. At close zoom the depth test lets through
+   * only what the scene shows of each, so whatever stands in front of a building stays in front of it; far out
+   * nothing is sorted, and the lists come back to front.
+   */
+  private drawLens(view: View, visible: readonly RegionSlot[], sorted: boolean): void {
+    const lens = this.lens;
+    if (!lens) return;
+    const gl = this.gl;
+    const s = this.stats;
+    if (lens.veil > 0 || lens.grey > 0) {
+      // The veil reads the scene, so the scene is copied first: a target cannot be read while it is drawn on.
+      this.snapshot.take(this.target, view.width, view.height);
+      gl.activeTexture(gl.TEXTURE4);
+      gl.bindTexture(gl.TEXTURE_2D, this.snapshot.colour);
+      gl.activeTexture(gl.TEXTURE0);
+      this.veil.use().i('u_scene', 4).f4('u_veil', INK[0], INK[1], INK[2], lens.veil).f('u_grey', lens.grey);
+      gl.bindVertexArray(this.emptyVao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindVertexArray(null);
+      s.drawCalls += 2;
+    }
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    this.rect.use().i('u_shift', view.level).f2('u_view', view.width, view.height);
+    for (const slot of visible) {
+      const boxes = slot.lens?.boxes;
+      if (!boxes?.count) continue;
+      this.rect.i2(
+        'u_offset',
+        (slot.rx * REGION_PX - view.originX) / view.step,
+        (slot.ry * REGION_PX - view.originY) / view.step,
+      );
+      gl.bindVertexArray(boxes.vao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, boxes.count);
+      s.drawCalls++;
+      s.instances += boxes.count;
+    }
+    gl.bindVertexArray(null);
+
+    const tints = this.lensTints;
+    const stripes = this.lensStripes;
+    tints.fill(0);
+    stripes.fill(0);
+    lens.tints.forEach((k, i) => {
+      if (i >= LENS_TINTS) return;
+      const [r, g, b] = rgb(k.colour);
+      tints.set([r, g, b, Math.min(1, Math.max(0, k.alpha))], i * 4);
+      stripes.set(k.stripe ? rgb(k.stripe) : [r, g, b], i * 3);
+    });
+    // Where the stripes start: the sum of the world's texel coordinates at the top-left of the scene, less one row,
+    // as rows count upwards in the shader.
+    const anchor = (((view.originX + view.originY) / view.step + view.height - 1) % 4) + 4;
+    if (sorted) {
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      gl.depthMask(false);
+    }
+    // Each building once, in its own colours under its tint: the shader mixes the two.
+    const sp = this.sprite.use().i('u_mode', 4).f4('u_color', 1, 1, 1, 1);
+    sp.f4v('u_tints', tints)
+      .f3v('u_stripes', stripes)
+      .i('u_anchor', anchor % 4);
+    for (const slot of visible) {
+      const batch = slot.lens?.objects;
+      if (!batch?.count) continue;
+      sp.i2(
+        'u_offset',
+        (slot.rx * REGION_PX - view.originX) / view.step,
+        (slot.ry * REGION_PX - view.originY) / view.step,
+      );
+      sp.i('u_sortBase', slot.ry * REGION_PX - view.originY + SORT_MARGIN);
+      gl.bindVertexArray(batch.vao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, batch.count);
+      s.drawCalls++;
+      s.instances += batch.count;
+    }
+    gl.bindVertexArray(null);
+    if (sorted) {
+      gl.disable(gl.DEPTH_TEST);
+      gl.depthMask(true);
+    }
+    gl.disable(gl.BLEND);
   }
 
   // ── the overlay ───────────────────────────────────────────────────────────────────────

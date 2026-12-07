@@ -90,6 +90,11 @@ export class Program {
     this.gl.uniform3fv(this.loc(name), values);
     return this;
   }
+
+  f4v(name: string, values: Float32Array): this {
+    this.gl.uniform4fv(this.loc(name), values);
+    return this;
+  }
 }
 
 /** A texture that is sampled texel by texel. Pixel art is never filtered. */
@@ -101,6 +106,41 @@ export function nearestTexture(gl: GL, target: number): WebGLTexture {
   gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   gl.texParameteri(target, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   return tex;
+}
+
+/**
+ * A copy of a target's colour, read while the target itself is drawn on: the veil of an overlay greys the scene
+ * under it. Grows with its target and never shrinks.
+ */
+export class Snapshot {
+  readonly fbo: WebGLFramebuffer;
+  readonly colour: WebGLTexture;
+  private readonly gl: GL;
+  private width = 0;
+  private height = 0;
+
+  constructor(gl: GL) {
+    this.gl = gl;
+    this.fbo = gl.createFramebuffer() as WebGLFramebuffer;
+    this.colour = nearestTexture(gl, gl.TEXTURE_2D);
+  }
+
+  /** Copy `width` × `height` texels of the target's colour from its corner, and leave the target bound. */
+  take(from: Target, width: number, height: number): void {
+    const gl = this.gl;
+    if (from.width > this.width || from.height > this.height) {
+      this.width = from.width;
+      this.height = from.height;
+      gl.bindTexture(gl.TEXTURE_2D, this.colour);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, this.width, this.height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.colour, 0);
+    }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from.fbo);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.fbo);
+    gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, from.fbo);
+  }
 }
 
 /** An off-screen picture with a depth and stencil buffer. The scene is drawn into one and then shown enlarged. */

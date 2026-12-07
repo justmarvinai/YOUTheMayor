@@ -2,7 +2,7 @@
 
 ## Status
 
-**Five questions are open: 63**, when the interface gets its game look, **64**, when the City Ledger opens, **65**, the first needs, **66**, how homes evolve, **and 67**, the new synergies and the plate beside the ghost. Their recommended defaults are applied until you say otherwise. Milestone M6 (management layer) is in development.
+**Six questions are open: 63**, when the interface gets its game look, **64**, when the City Ledger opens, **65**, the first needs, **66**, how homes evolve, **67**, the new synergies and the plate beside the ghost, **and 68**, the overlays. Their recommended defaults are applied until you say otherwise. Milestone M6 (management layer) is in development.
 
 - 2026-12-06: you answered questions 2, 3, 4 and 5 and accepted the recommended default (★) for everything else.
 - 2026-12-06: you accepted the defaults for all six follow-up questions (5a and 53 to 57) and gave permission to start coding milestone M1.
@@ -20,6 +20,7 @@
 - 2026-12-07: power and brownouts are in the game (review sheet `docs/art/review/m6-power.png`), then the citizens' needs (review sheet `docs/art/review/m6-needs.png`). Question 65: the first needs.
 - 2026-12-07: happiness and the evolution of homes are in the game (review sheet `docs/art/review/m6-happiness.png`). Question 66: how homes evolve.
 - 2026-12-07: synergies between buildings and the plate beside the ghost are in the game (review sheet `docs/art/review/m6-preview.png`). Question 67: the new synergies and what the plate says.
+- 2026-12-07: the overlays are in the game (review sheet `docs/art/review/m6-overlays.png`). Question 68: when they come, where their buttons are and how they look.
 
 Your answers changed the plan in three big ways:
 
@@ -32,6 +33,20 @@ New questions that come up during development are added at the top of this file,
 ---
 
 # Part 0. Questions from development
+
+### 68. The overlays: when they come, where their buttons are, and how they look
+Five overlays now show what the city is made of: Needs, Synergy, Beauty, Power and Productivity. These are the choices made:
+
+- **When.** At Town, together with power. Village already brings the Ledger, the needs and happiness, and the design wants one new idea per rank; by Town there are needs, synergies and power for the overlays to show.
+- **Where.** A column of five buttons at the top right, under the Saves and Settings buttons. The design put them in the corner of a minimap; there is no minimap yet, and they can move there when one comes. One overlay is on at a time: its button turns gold and its legend opens beside it. Its own button, the legend's close button or Escape turns it off. There are no keys for them yet.
+- **How they look.** The whole city goes dark and grey under a veil, and what the overlay is about is coloured over it. Needs: homes with the need in green, and the reach of what brings it tinted in that need's colour with an edge. Synergy: gold for buildings that get a bonus from their neighbours, green for those that give one, and lines from the selected building or the one in hand. Beauty: four steps of pink on the ground. Power: gold for what uses it, pale blue for what makes it. Productivity: from grey through teal to gold. Whatever means "missing" (a home without the need, a building with nothing near that it likes, a spot with no bonus) is light grey with darker stripes, so it reads without colour too. Buildings keep their own shading under the colour, by day and by night.
+- **The legend.** A small panel with a swatch for each colour, drawn like the rest of the art, and the counts where the game keeps them (homes with and without the need, buildings that use and make power). The Needs legend also chooses which need it shows.
+- **Not yet.** Risk comes with the City Watch in M7. Land stays with the Land tool, which already shows it.
+
+- ★ **A.** As built and shown on the review sheet `docs/art/review/m6-overlays.png`.
+- **B.** Change any of it: say which (for example the overlays already at Village, keys for them, or a lighter veil).
+
+**Answer:** none yet; the default (A) is applied, as you asked for new questions.
 
 ### 67. The new synergies, and what the plate beside the ghost says
 Some buildings now work better near others, and while you place or move a building a plate beside its ghost says what it would do at that exact spot, before you click. These are the choices made; the numbers are ones M8's balancing can still move:

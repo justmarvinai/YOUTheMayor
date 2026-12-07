@@ -23,10 +23,10 @@ describe('the sprite registry', () => {
     // build-bar card, 2 badges and the plate of a number; then the first production chain: the Lumber Camp, the
     // Sawmill and its blade in 3 frames, their 2 miniatures, and 7 icons (five materials, the Ledger, Industry); then
     // the icons of 2 needs (Water and Leisure); then happiness and evolution: 3 faces, the arrow's bubble and the
-    // miniatures of the 3 tiers a cottage evolves into.
+    // miniatures of the 3 tiers a cottage evolves into; then the icons of 2 overlays (Synergy and Productivity).
     const m4 = 8 + 34 + 16 + 26;
     const m5 = 2 + 48 + 6 + 57 + 36;
-    const m6 = 15 + 10 + 3 + 1 + 1 + 2 + 1 + (2 + 3 + 2 + 7) + 2 + (3 + 1 + 3);
+    const m6 = 15 + 10 + 3 + 1 + 1 + 2 + 1 + (2 + 3 + 2 + 7) + 2 + (3 + 1 + 3) + 2;
     expect(all.length).toBe(224 + 16 + 3 + m4 + m5 + m6);
     for (const id of ['icon.road', 'icon.gear', 'ui.tall.gold.pressed', 'ui.ribbon.big', 'ui.medal', 'ui.pill'])
       expect(art.sprites.has(id), id).toBe(true);

@@ -17,10 +17,18 @@ interface Sample {
   cpuWorst: number;
   drawCalls: number;
   sprites: number;
+  /** Regions on screen. */
+  regions: number;
   far: boolean;
 }
 
 const median = (v: number[]): number => [...v].sort((a, b) => a - b)[v.length >> 1] ?? 0;
+const label = (zoom: number): string => (zoom >= 1 ? `${zoom}x` : `1/${1 / zoom}`);
+
+/** The test handle with the overlay switch of the tools. */
+interface OverlayHandle extends WorldHandle {
+  tools: WorldHandle['tools'] & { setOverlay(kind: string | null): void };
+}
 
 /** Let the page run for a while and report its frames. */
 async function measure(page: Page, frames = 90): Promise<Sample> {
@@ -46,6 +54,7 @@ async function measure(page: Page, frames = 90): Promise<Sample> {
       frame: frame.slice(1),
       drawCalls: s.drawCalls as number,
       sprites: s.instances as number,
+      regions: s.regions as number,
       far: s.far as boolean,
     };
   }, frames);
@@ -55,6 +64,7 @@ async function measure(page: Page, frames = 90): Promise<Sample> {
     cpuWorst: Math.max(...r.cpu),
     drawCalls: r.drawCalls,
     sprites: r.sprites,
+    regions: r.regions,
     far: r.far,
   };
 }
@@ -88,7 +98,7 @@ test('100,000 buildings: frame cost stays small and flat at every zoom', async (
     const s = await measure(page, frames);
     results.set(zoom, s);
     report.push(
-      `zoom ${zoom >= 1 ? `${zoom}x` : `1/${1 / zoom}`}: ${s.cpu.toFixed(2)} ms main thread (worst ${s.cpuWorst.toFixed(1)}), ` +
+      `zoom ${label(zoom)}: ${s.cpu.toFixed(2)} ms main thread (worst ${s.cpuWorst.toFixed(1)}), ` +
         `${s.drawCalls} draw calls, ${s.sprites} sprites, ${(1000 / s.frame).toFixed(0)} fps here`,
     );
     expect(s.cpu, `main-thread time at zoom ${zoom}`).toBeLessThan(CPU_BUDGET_MS);
@@ -98,6 +108,34 @@ test('100,000 buildings: frame cost stays small and flat at every zoom', async (
   // Far zoom draws pictures of regions: the 100,000 buildings are not drawn one by one any more.
   expect(results.get(0.125)?.far).toBe(true);
   expect(results.get(0.125)?.sprites as number).toBeLessThan(20_000);
+
+  // An overlay (milestone M6) adds a veil over the scene, then for each region on screen its tinted ground and its
+  // buildings under their tints, from lists worked out within the frame budget: the main thread stays inside it, and
+  // the overlay adds at most two draw calls for each region on screen, never more with more buildings. Needs and
+  // Beauty have the most ground to tint.
+  const overlays = software ? ['needs', 'beauty'] : ['needs', 'synergy', 'beauty', 'power', 'productivity'];
+  for (const kind of overlays)
+    for (const zoom of zooms) {
+      await page.evaluate(
+        ([k, z]) => {
+          const mm = (window as unknown as { mm: OverlayHandle }).mm;
+          mm.tools.setOverlay(k);
+          mm.camera.zoom = z;
+        },
+        [kind, zoom] as const,
+      );
+      const s = await measure(page, frames);
+      report.push(
+        `${kind} overlay at ${label(zoom)}: ${s.cpu.toFixed(2)} ms main thread (worst ${s.cpuWorst.toFixed(1)}), ` +
+          `${s.drawCalls} draw calls for ${s.regions} regions, ${s.sprites} sprites`,
+      );
+      expect(s.cpu, `main-thread time with the ${kind} overlay at zoom ${zoom}`).toBeLessThan(CPU_BUDGET_MS);
+      const plain = (results.get(zoom) as Sample).drawCalls;
+      expect(s.drawCalls, `draw calls with the ${kind} overlay at zoom ${zoom}`).toBeLessThanOrEqual(
+        plain + 2 * s.regions + 4,
+      );
+    }
+  await page.evaluate(() => (window as unknown as { mm: OverlayHandle }).mm.tools.setOverlay(null));
 
   // Flying across the city at zoom 2: new regions are built inside the frame budget, never all at once.
   await page.evaluate(() => {

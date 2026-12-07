@@ -499,6 +499,7 @@ canvas,
 .hud-top > .panel,
 .hud-bottom > *,
 .hud-right > *,
+.hud-lenses > *,
 .card,
 .preview,
 .title-menu {
@@ -1375,6 +1376,73 @@ canvas,
   height: auto;
   min-height: 32px;
   white-space: normal;
+}
+
+/* ── The overlays (docs/UI_UX.md section 5): a column of tall buttons at the top right, under the Saves and Debug
+      buttons (8 px from the top, 40 px tall, 8 px apart), and the legend of the one that is on to its left. The
+      column on the right comes later in the page, so the save panel lies over them while it is open. ── */
+.hud-lenses {
+  position: absolute;
+  top: 56px;
+  right: 8px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.hud-lenses > * {
+  pointer-events: auto;
+}
+
+.lens-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.legend {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 300px;
+}
+
+.legend-needs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 2px;
+}
+
+.legend-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.legend-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The swatch or the icon keeps its size beside a long line. */
+.legend-line > img {
+  flex: none;
+}
+
+.legend-text {
+  flex: 1;
+}
+
+.legend-count {
+  color: var(--title);
+}
+
+.legend-note {
+  margin-top: 4px;
 }
 
 .btn.tall.tool {

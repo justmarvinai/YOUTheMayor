@@ -7,6 +7,7 @@ import { BUILDINGS, type BuildingDef, EVOLVES_TO } from '../data/buildings';
 import { COVER_NONE, coverDef, coverJoins } from '../data/covers';
 import { LAND } from '../data/land';
 import { type StringKey, t } from '../data/strings';
+import type { Lens } from '../render/lens';
 import type { Overlay } from '../render/overlay';
 import { pickBuilding } from '../render/pick';
 import {
@@ -33,6 +34,7 @@ import type { Bill } from '../sim/economy';
 import { plotOf, plotStart } from '../sim/land';
 import { NATURE_NONE } from '../sim/world/terrain';
 import { fmt, listOf, materialNamed, price } from './fmt';
+import { lensOf, type OverlayKind, overlayNeeds, overlaysOpen } from './lenses';
 
 export type Tool =
   | { kind: 'select' }
@@ -89,6 +91,9 @@ const INK = '#1c1830';
 const LIGHT = '#fff8c9';
 const INFO = '#7ccdec';
 const GOLD = '#f9c846';
+/** The Synergy overlay's lines: to what helps a building, in gold, and to what it helps, in green. */
+const HELPED_BY = '#ffe680';
+const HELPS = '#b3e8b8';
 /** A rectangle drag of the bulldozer marks every thing it would take, up to this many tiles; beyond, only the box. */
 const MARK_BUDGET = 16384;
 
@@ -112,6 +117,12 @@ export class Tools {
   private liftedLook = 0;
   /** The last press came from a finger: a drag pans, so roads are laid with two taps. */
   private touch = false;
+  /** The overlay that is on (docs/UI_UX.md section 5), or null, and the need the Needs overlay shows. */
+  overlay: OverlayKind | null = null;
+  overlayNeed = '';
+  /** The lens of the overlay, made again when the overlay or what it shows changes. */
+  private lensMade: Lens | null = null;
+  private lensFor = '';
 
   constructor(host: ToolHost) {
     this.host = host;
@@ -124,6 +135,47 @@ export class Tools {
   /** The building being moved, or -1. */
   get holding(): number {
     return this.lifted;
+  }
+
+  // ── overlays ────────────────────────────────────────────────────────────────────────────
+
+  /** Turn an overlay on, or off if it is on. One is on at a time; none before the city shows them. */
+  toggleOverlay(kind: OverlayKind): void {
+    this.setOverlay(this.overlay === kind ? null : kind);
+  }
+
+  setOverlay(kind: OverlayKind | null): void {
+    if (kind && !overlaysOpen(this.city)) return;
+    this.overlay = kind;
+    this.host.changed();
+  }
+
+  /** Which cover need the Needs overlay shows, by id. */
+  setOverlayNeed(id: string): void {
+    this.overlayNeed = id;
+    this.host.changed();
+  }
+
+  /** The cover need the Needs overlay shows: the one chosen while it is open, else the first that is. */
+  get shownNeed(): string {
+    const open = overlayNeeds(this.city);
+    return (open.find((n) => n.id === this.overlayNeed) ?? open[0])?.id ?? '';
+  }
+
+  /** The lens of the overlay that is on, for the renderer, or null. */
+  lens(): Lens | null {
+    const city = this.city;
+    const kind = this.overlay;
+    if (!kind || !overlaysOpen(city)) return null;
+    const need = overlayNeeds(city).find((n) => n.id === this.shownNeed);
+    if (kind === 'needs' && !need) return null;
+    const eco = city.economy;
+    const made = `${kind}:${need?.id}:${eco.revision}:${kind === 'power' ? eco.power().share < 1 : ''}`;
+    if (made !== this.lensFor || !this.lensMade) {
+      this.lensFor = made;
+      this.lensMade = lensOf(city, kind, need);
+    }
+    return this.lensMade;
   }
 
   // ── choosing ────────────────────────────────────────────────────────────────────────────
@@ -471,6 +523,7 @@ export class Tools {
       o.brackets(x0 - 2 - pulse, y0 - 2 - pulse, x1 + 2 + pulse, y1 + 2 + pulse, INK);
       o.brackets(x0 - 1 - pulse, y0 - 1 - pulse, x1 + 1 + pulse, y1 + 1 + pulse, LIGHT);
     }
+    if (this.overlay === 'synergy' && overlaysOpen(city)) this.drawLinks(o);
     if (tool.kind === 'land') {
       this.drawLand(o, box);
       return;
@@ -501,6 +554,50 @@ export class Tools {
       }
     } else if (tool.kind === 'cover') this.drawStroke(o, tool.code, wx, wy);
     else if (tool.kind === 'bulldoze') this.drawDozer(o, wx, wy);
+  }
+
+  /**
+   * The Synergy overlay's lines, from the building in hand or else the selected one: to each building it counts for
+   * its synergies, in gold, and to each that counts it, in green; and a dashed line round the tiles it counts in.
+   */
+  private drawLinks(o: Overlay): void {
+    const city = this.city;
+    const e = city.world.entities;
+    const spot = this.ghostSpot();
+    let d: number;
+    let x: number;
+    let y: number;
+    let except: number;
+    if (spot) {
+      ({ def: d, tx: x, ty: y, moving: except } = spot);
+    } else if (this.selected >= 0 && e.alive(this.selected)) {
+      except = this.selected;
+      d = e.def[except] as number;
+      x = e.x[except] as number;
+      y = e.y[except] as number;
+    } else return;
+    const def = BUILDINGS[d] as BuildingDef;
+    const links = city.economy.links(d, x, y, except);
+    const mx = x * TS + (def.fw * TS) / 2;
+    const my = y * TS + (def.fh * TS) / 2;
+    for (const s of def.synergies ?? [])
+      o.dashed(
+        (x - s.radius) * TS,
+        (y - s.radius) * TS,
+        (x + def.fw + s.radius) * TS,
+        (y + def.fh + s.radius) * TS,
+        HELPED_BY,
+      );
+    const to = (id: number, colour: string): void => {
+      const other = BUILDINGS[e.def[id] as number] as BuildingDef;
+      const ox = (e.x[id] as number) * TS + (other.fw * TS) / 2;
+      const oy = (e.y[id] as number) * TS + (other.fh * TS) / 2;
+      o.path(Math.round(mx) + 1, Math.round(my) + 1, Math.round(ox) + 1, Math.round(oy) + 1, INK);
+      o.path(Math.round(mx), Math.round(my), Math.round(ox), Math.round(oy), colour);
+      o.line(Math.round(ox) - 1, Math.round(oy) - 1, Math.round(ox) + 2, Math.round(oy) + 2, colour);
+    };
+    for (const id of links.from) to(id, HELPED_BY);
+    for (const id of links.to) to(id, HELPS);
   }
 
   private footprint(id: number): [number, number, number, number] {

@@ -77,6 +77,63 @@ export class Overlay {
     }
   }
 
+  /**
+   * A line one art pixel wide from (x0, y0) to (x1, y1), both ends included, in the top layer: the pixels a
+   * Bresenham line visits, put together into runs along its longer direction, so a long line is few boxes.
+   */
+  path(x0: number, y0: number, x1: number, y1: number, colour: string): void {
+    const dx = Math.abs(x1 - x0);
+    const dy = Math.abs(y1 - y0);
+    const sx = x0 < x1 ? 1 : -1;
+    const sy = y0 < y1 ? 1 : -1;
+    const flat = dx >= dy;
+    let x = x0;
+    let y = y0;
+    let err = dx - dy;
+    // The run so far: it starts at (rx, ry) and has reached (x, y).
+    let rx = x;
+    let ry = y;
+    const flush = (): void => {
+      this.line(Math.min(rx, x), Math.min(ry, y), Math.max(rx, x) + 1, Math.max(ry, y) + 1, colour);
+    };
+    while (x !== x1 || y !== y1) {
+      const e2 = 2 * err;
+      let nx = x;
+      let ny = y;
+      if (e2 > -dy) {
+        err -= dy;
+        nx += sx;
+      }
+      if (e2 < dx) {
+        err += dx;
+        ny += sy;
+      }
+      // A step across the run's direction ends the run.
+      if (flat ? ny !== y : nx !== x) {
+        flush();
+        rx = nx;
+        ry = ny;
+      }
+      x = nx;
+      y = ny;
+    }
+    flush();
+  }
+
+  /** A dashed outline one art pixel wide inside a box: dashes of 4 pixels, gaps of 4, from each corner. */
+  dashed(x0: number, y0: number, x1: number, y1: number, colour: string): void {
+    for (let x = x0; x < x1; x += 8) {
+      const e = Math.min(x + 4, x1);
+      this.line(x, y0, e, y0 + 1, colour);
+      this.line(x, y1 - 1, e, y1, colour);
+    }
+    for (let y = y0; y < y1; y += 8) {
+      const e = Math.min(y + 4, y1);
+      this.line(x0, y, x0 + 1, e, colour);
+      this.line(x1 - 1, y, x1, e, colour);
+    }
+  }
+
   /** A see-through building with its top-left footprint tile at (tx, ty). */
   building(def: number, variant: number, tx: number, ty: number, alpha: number): void {
     this.buildings.push(def, variant, tx, ty, alpha);

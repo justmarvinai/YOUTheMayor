@@ -231,6 +231,26 @@ export const GLYPH_MAPS = {
     '   9    ',
     '   V    ',
     '    V   '],
+  // milestone M6's overlays: two links of a chain, gold and green as the Synergy lines, and rising bars from grey
+  // through teal to gold as the Productivity overlay's colours
+  link: [
+    ' yyY    ',
+    'yeeeY   ',
+    'yeeeYAA ',
+    'yeeAYeex',
+    'YeeAYeex',
+    ' YYAeeex',
+    '   Aeeex',
+    '    xxx '],
+  chart: [
+    '      yD',
+    '      YD',
+    '   Xx YD',
+    '   Xx YD',
+    'lv Xx YD',
+    'lv Xx YD',
+    'lv Xx YD',
+    'nnnnnnnn'],
 };
 export type GlyphName = keyof typeof GLYPH_MAPS;
 

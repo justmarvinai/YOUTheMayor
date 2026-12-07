@@ -180,6 +180,7 @@ Animation is done in the vertex shader. An animated sprite's frames are neighbou
 6. Cloud shadows at 8.5%, the shadow of what flies high (the blimp), gulls and their shadows, then the high layer itself over everything.
 7. Day and night grade as a full-screen multiply.
 8. Night: lit windows through the same depth test, at night opacity, and the high layer's lights; then stepped additive glows (headlights, boat lights and the blimp's beacon among them).
+9. The overlay that is on, if any (M6): the lens, below.
 
 Details that the prototype also hides at zoom 1 (lamps, sparkle, the shadows of trees) carry a flag and are skipped below zoom 2. Moving agents, particles, weather and overlays join this list in the milestones that bring them (M3 to M5).
 
@@ -200,6 +201,18 @@ Small sprites are produced at boot (`src/art/lod.ts`): at level n every block of
 A region picture is baked on the GPU from the same instance lists as the live path: painted ground, roads, the shadows and objects of the region and its eight neighbours (so nothing is cut at the border). Its alpha channel marks shadow, and the frame darkens those texels, so the strength of shadows still follows the time of day. A second picture holds lit windows and glows for the night. Pictures are baked inside the frame's budget, nearest first, and cached in texture arrays with a memory limit.
 
 Far-zoom traffic needs no simulation: every straight run of road carries dots whose position is a function of time and a hash. All dots on screen are one draw call.
+
+### Overlays: the lens (M6)
+
+An overlay reaches the renderer as a `Lens` (`src/render/lens.ts`), made by the interface from the economy (`src/ui/lenses.ts`): a key, how much to veil and grey the city, up to 16 tints (a colour, a strength and an optional stripe colour), a function that gives a building's tint or none, and optionally one that lays tinted ground boxes over a rectangle of tiles. The lens answers from the economy's grids and per-building arrays (`coverOf`, `reachRect`, `beautyRect`, `synergyOf`, `local`), so asking about one building or one region costs the same in a city of any size.
+
+Each region slot keeps lens lists beside its own (`buildLens` in `src/render/regionbuild.ts`): the region's buildings that the lens tints, as sprite instances carrying their tint, and its ground boxes. They are worked out when the lens's key (which holds the economy's revision) or the region's revision changes, nearest first, inside the frame's budget; until then the region shows the lists it had. Drawing, over the graded scene, by day and by night alike:
+
+1. The scene is copied into a snapshot texture, and one full-screen pass draws it back greyed and darkened towards ink (the veil).
+2. Per region: its ground boxes, one draw call.
+3. Per region: its tinted buildings, one draw call. The sprite shader (mode 4) colours each pixel with its tint at the pixel's own lightness, uses the stripe colour on every fourth screen diagonal, and mixes the result with the sprite's own colour by the tint's strength. At close zoom it uses the depth test of the scene; at far zoom the lists are sorted back to front.
+
+An overlay therefore adds two draw calls for the veil and at most two per region on screen; the browser test of the performance scene checks both that and the main-thread time with overlays on. The Synergy overlay's lines and the reach of a building in hand are drawn by the ordinary overlay pass (`src/render/overlay.ts`).
 
 ### What M2 measured
 

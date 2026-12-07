@@ -7,9 +7,9 @@ Version **0.0.1 is the first full release.** Everything before it is a developme
 | | |
 |---|---|
 | **Current milestone** | M6 Management layer: in development (allowed 2026-12-07). |
-| **Status** | M5 is finished and the owner kept its art (question 62). M6's first seven items are done: the interface's look as a game (question 63; review sheet `docs/art/review/m6-interface.png`), the stockpile of materials with room and the sale of surplus, the first production chain (Lumber Camp, Sawmill, Workshop, General Store) with the City Ledger (review sheet `docs/art/review/m6-chain.png`), power with brownouts (review sheet `docs/art/review/m6-power.png`), the citizens' needs with Beauty from nature (review sheet `docs/art/review/m6-needs.png`), happiness with the evolution of homes (review sheet `docs/art/review/m6-happiness.png`), and synergies with a cap on their total and the plate beside the ghost that says what a spot would yield (review sheet `docs/art/review/m6-preview.png`). |
-| **Open with the owner** | Question 63, when the interface gets its look; question 64, when the City Ledger opens; question 65, the first needs; question 66, how homes evolve; question 67, the new synergies and the plate beside the ghost. All five defaults are applied. |
-| **Next action** | The overlays: needs, synergy, beauty, power and productivity (the eighth item of M6), then the rest of the list in order. When M6 is finished, stop and ask before M7. |
+| **Status** | M5 is finished and the owner kept its art (question 62). M6's first eight items are done: the interface's look as a game (question 63; review sheet `docs/art/review/m6-interface.png`), the stockpile of materials with room and the sale of surplus, the first production chain (Lumber Camp, Sawmill, Workshop, General Store) with the City Ledger (review sheet `docs/art/review/m6-chain.png`), power with brownouts (review sheet `docs/art/review/m6-power.png`), the citizens' needs with Beauty from nature (review sheet `docs/art/review/m6-needs.png`), happiness with the evolution of homes (review sheet `docs/art/review/m6-happiness.png`), synergies with a cap on their total and the plate beside the ghost that says what a spot would yield (review sheet `docs/art/review/m6-preview.png`), and the five overlays (review sheet `docs/art/review/m6-overlays.png`). |
+| **Open with the owner** | Question 63, when the interface gets its look; question 64, when the City Ledger opens; question 65, the first needs; question 66, how homes evolve; question 67, the new synergies and the plate beside the ghost; question 68, the overlays. All six defaults are applied. |
+| **Next action** | Ranks 2 → 4 with the rest of M6's buildings and art (the ninth item), then M6's acceptance check and report. When M6 is finished, stop and ask before M7. |
 
 Permission is given milestone by milestone. M7 does not start until the owner says so.
 
@@ -162,7 +162,7 @@ Checked on 2026-12-07 in the built game, in a town of 1,500 buildings with the c
 - [x] Aura grids; coverage needs; supply needs (a Food shortage hurts); Beauty
 - [x] Two-sided home happiness (needs raise it, trouble lowers it); city happiness factor from ×0.6 to ×2; evolution of homes
 - [x] Synergy system with caps; ghost preview of the placement's yield
-- [ ] Overlays: needs, synergy, beauty, power, productivity
+- [x] Overlays: needs, synergy, beauty, power, productivity
 - [ ] Ranks 2 → 4
 - Art: Lumber Camp ✔, Quarry, Sawmill ✔, miniatures of the Townhouse, Apartments and Glass Tower ✔, Fishing Hut, Windmill, Brickworks, Park, Playground, School, Clinic, Bus Stop, Water Tower, Hamster Wheel Station, Water Wheel, Solar Farm, Warehouse, Trading Post
 

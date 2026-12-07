@@ -184,4 +184,9 @@ export class RectBatch {
     gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(this.data, 0, n * RECT_BYTES), gl.DYNAMIC_DRAW);
     this.count = n;
   }
+
+  dispose(): void {
+    this.gl.deleteBuffer(this.buffer);
+    this.gl.deleteVertexArray(this.vao);
+  }
 }

@@ -10,6 +10,35 @@ import { CHUNK_TILES } from '../core/units';
 
 const AREA = CHUNK_TILES * CHUNK_TILES;
 
+/**
+ * Add the values of a rectangle of tiles, `w` by `h` from (x0, y0), to `out`, row by row: one look-up per chunk, for
+ * the overlays, which want whole regions at once.
+ */
+function addRect(
+  chunks: ReadonlyMap<number, ArrayLike<number>>,
+  x0: number,
+  y0: number,
+  w: number,
+  h: number,
+  out: { [i: number]: number },
+): void {
+  const x1 = x0 + w - 1;
+  const y1 = y0 + h - 1;
+  for (let cy = cell(y0, CHUNK_TILES); cy <= cell(y1, CHUNK_TILES); cy++)
+    for (let cx = cell(x0, CHUNK_TILES); cx <= cell(x1, CHUNK_TILES); cx++) {
+      const a = chunks.get(packXY(cx, cy));
+      if (!a) continue;
+      const ox = cx * CHUNK_TILES;
+      const oy = cy * CHUNK_TILES;
+      const i0 = Math.max(x0, ox) - ox;
+      const i1 = Math.min(x1, ox + CHUNK_TILES - 1) - ox;
+      for (let j = Math.max(y0, oy) - oy; j <= Math.min(y1, oy + CHUNK_TILES - 1) - oy; j++) {
+        const row = (oy + j - y0) * w + ox - x0;
+        for (let i = i0; i <= i1; i++) out[row + i] = (out[row + i] as number) + (a[j * CHUNK_TILES + i] as number);
+      }
+    }
+}
+
 export class PointGrid {
   private readonly chunks = new Map<number, Float64Array>();
 
@@ -28,6 +57,11 @@ export class PointGrid {
   at(tx: number, ty: number): number {
     const a = this.chunks.get(packXY(cell(tx, CHUNK_TILES), cell(ty, CHUNK_TILES)));
     return a ? (a[mod(ty, CHUNK_TILES) * CHUNK_TILES + mod(tx, CHUNK_TILES)] as number) : 0;
+  }
+
+  /** Add the values of the `w` by `h` tiles from (x0, y0) to `out`, row by row. */
+  addRect(x0: number, y0: number, w: number, h: number, out: Float64Array): void {
+    addRect(this.chunks, x0, y0, w, h, out);
   }
 
   /** The sum over a rectangle of tiles, corners included. */
@@ -85,6 +119,11 @@ export class CoverGrid {
   at(tx: number, ty: number): number {
     const a = this.chunks.get(packXY(cell(tx, CHUNK_TILES), cell(ty, CHUNK_TILES)));
     return a ? (a[mod(ty, CHUNK_TILES) * CHUNK_TILES + mod(tx, CHUNK_TILES)] as number) : 0;
+  }
+
+  /** Add, for each of the `w` by `h` tiles from (x0, y0), how many sources reach it to `out`, row by row. */
+  addRect(x0: number, y0: number, w: number, h: number, out: Int32Array): void {
+    addRect(this.chunks, x0, y0, w, h, out);
   }
 
   /** Whether some source reaches at least one tile of a rectangle. */

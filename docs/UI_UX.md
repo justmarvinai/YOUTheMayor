@@ -90,17 +90,19 @@ Touch (pinch to zoom, drag to pan, tap to place) works at a basic level; a phone
 
 ## 5. Overlays
 
-Toggled from the minimap corner. Each tints the world and adds simple icons.
+Toggled from the minimap corner once there is a minimap. Until then (M6) they open at Town from a column of buttons at the top right, under the Saves and Settings buttons. One overlay is on at a time: its button is gold and pressed, and its legend opens to the left of the column with the overlay's name, a sentence on what it shows, a swatch for each of its colours (drawn with `Pix`, as the colour lies over a building or over the ground) and, where the economy keeps them, counts. The button again, the legend's close button or Escape (the last step of the Escape chain) turns it off.
+
+Under an overlay the whole city is veiled: greyed to a fifth of its colour and darkened towards ink. What the overlay is about is drawn over the veil in its colour, at the lightness of each of its own pixels, so buildings keep their shading and their lit windows. A colour that means something is missing is light grey with darker stripes on every fourth diagonal, which reads without colour vision. The look is the same by day and by night and at every zoom (decision 78).
 
 | Overlay | Shows |
 |---|---|
-| Needs | Coverage of one chosen need: covered homes in green, uncovered in neutral grey |
-| Risk | One chosen risk (fire, crime, illness, traffic): protected areas clear, unprotected areas hatched in amber. Damaged buildings are marked. |
-| Synergy | Lines from the selected or ghost building to everything it benefits from or benefits |
-| Beauty | A soft heat map |
-| Land | Owned plots, plots for sale with prices |
-| Power | Which buildings use power and the current bonus |
-| Productivity | Each building's local multiplier as a colour, to find the best and weakest spots |
+| Needs | Coverage of one chosen need, chosen in the legend: homes with it in green, homes without it striped grey, what brings it in its own colours, and its reach tinted in the need's colour with a line along the edge. The legend counts the homes with and without it. |
+| Risk | One chosen risk (fire, crime, illness, traffic): protected areas clear, unprotected areas hatched in amber. Damaged buildings are marked. (M7) |
+| Synergy | Gold for buildings that get a bonus from their neighbours, striped grey for those that could and have nothing near, green for those that give one; lines from the selected or ghost building to everything it benefits from (gold) or benefits (green) |
+| Beauty | The ground in four steps of pink, from +2% to +30% or more; decorations keep their colours |
+| Land | Owned plots, plots for sale with prices (shown by the Land tool) |
+| Power | What uses power in gold (striped while the supply is short), what makes it in pale blue; the legend says how much is supplied and what it multiplies |
+| Productivity | Each building's local multiplier (Beauty, synergy, road, customers) in five steps from striped grey (none) through teal to gold (×2 or more), to find the best and weakest spots |
 
 Overlays use colours that remain distinguishable with common colour-vision differences, and always pair colour with an icon or pattern.
 

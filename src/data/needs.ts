@@ -16,6 +16,8 @@ export interface NeedDef {
   readonly rank: number;
   /** Its icon: the name of an `icon.*` sprite. */
   readonly icon: string;
+  /** Its colour in the Needs overlay: the name of a palette ramp, as light and dark as its icon. */
+  readonly tint: string;
   /**
    * A supply need of a material: every citizen uses `perCitizen` of it a second from the stockpile, while the need
    * is open. Without it, a supply need is power, met as far as the grid covers what the city wants. A need that
@@ -26,11 +28,18 @@ export interface NeedDef {
 }
 
 export const NEEDS: readonly NeedDef[] = [
-  { id: 'water', kind: 'cover', rank: 2, icon: 'water' },
-  { id: 'leisure', kind: 'cover', rank: 2, icon: 'leisure' },
-  { id: 'food', kind: 'supply', rank: 2, icon: 'wheat', eats: { material: 'food', perCitizen: 0.005, hurts: true } },
-  { id: 'power', kind: 'supply', rank: 3, icon: 'bolt' },
-  { id: 'goods', kind: 'supply', rank: 3, icon: 'goods', eats: { material: 'goods', perCitizen: 0.002 } },
+  { id: 'water', kind: 'cover', rank: 2, icon: 'water', tint: 'water' },
+  { id: 'leisure', kind: 'cover', rank: 2, icon: 'leisure', tint: 'purple' },
+  {
+    id: 'food',
+    kind: 'supply',
+    rank: 2,
+    icon: 'wheat',
+    tint: 'mustard',
+    eats: { material: 'food', perCitizen: 0.005, hurts: true },
+  },
+  { id: 'power', kind: 'supply', rank: 3, icon: 'bolt', tint: 'gold' },
+  { id: 'goods', kind: 'supply', rank: 3, icon: 'goods', tint: 'wood', eats: { material: 'goods', perCitizen: 0.002 } },
 ];
 
 /** The cover needs in the order of NEEDS: a home keeps which of them it has as the bits of one number. */

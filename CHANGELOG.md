@@ -232,6 +232,17 @@ Milestone M6, "Management layer" (in progress):
   - It never takes a click: the click goes to the city.
 - A building's card notes when its synergies reach their limit together.
 - One new question for the owner: 67, the new synergies and the plate beside the ghost. The defaults are applied.
+- **Overlays** arrive at Town (review sheet `docs/art/review/m6-overlays.png`). Five buttons at the top right, under the Saves and Settings buttons, each turn one on: the whole city goes dark and grey, and what the overlay is about lights up in colour over it.
+  - **Needs:** which homes have the need (green) and which do not (grey with stripes), the buildings that bring it, and how far they reach, tinted in the need's colour with an edge. The legend chooses Water or Leisure and counts the homes with and without it.
+  - **Synergy:** gold for buildings that get a bonus from their neighbours, striped grey for those that could but have nothing they like near, green for those that give one. Select a building, or take one in hand, to see its links: gold lines to what helps it, green to what it helps.
+  - **Beauty:** the ground in four steps of pink, from +2% to +30% or more, from decorations and nature. The decorations keep their colours.
+  - **Power:** gold for what uses power (striped while it is short), pale blue for what makes it, and how much is supplied.
+  - **Productivity:** how much its spot multiplies what each building earns or makes, from striped grey (nothing) through teal to gold (×2 or more), to find the best and the weakest spots.
+  - One overlay is on at a time. Its button turns gold and a legend opens beside it with a swatch for each colour and the counts. The button again, the legend's close button or Escape turns it off.
+  - Anything that means "missing" is grey with stripes, so the overlays read without colour vision too. Buildings keep their own shading under the colour, by night as well as by day.
+  - They hold in a city of any size: in the test city of 100,000 buildings an overlay keeps a frame's work on the main thread under 2 ms at every zoom.
+  - Two new icons: linked rings for Synergy and rising bars for Productivity.
+- One new question for the owner: 68, the overlays (when they come, where their buttons are and how they look). The default is applied.
 
 ### Changed
 

@@ -389,7 +389,9 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
       e.preventDefault();
       openDev(debug.hidden === true);
     } else if (key === 'escape') {
-      if (!tools.cancel() && !hud?.closePanel() && savePanel.isOpen) savePanel.close();
+      if (tools.cancel() || hud?.closePanel()) return;
+      if (savePanel.isOpen) savePanel.close();
+      else tools.setOverlay(null);
     } else if (key === 'u') hud?.togglePanel('upgrades');
     else if (key === 'l') hud?.togglePanel('ledger');
     else if (key === 'r') tools.rotate();
@@ -734,6 +736,7 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     if (hover) tools.point(...toWorld(hover[0], hover[1]));
     const view = viewOf(camera, cv.width, cv.height);
     tools.draw(r.overlay, view, state.time);
+    r.lens = tools.lens();
     // People and cars live at close zoom only; far out the traffic is dots. Boats and the blimp are seen at every zoom.
     const people = life && view.step <= LIFE_STEP ? life : null;
     // What moves keeps to the share of its budgets that the performance setting allows.
@@ -799,6 +802,7 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
       s.groundMissing > 0 ||
       s.picturesMissing > 0 ||
       s.regionsBuilt > 0 ||
+      s.lensesBuilt > 0 ||
       s.picturesBaked > 0 ||
       building !== undefined;
     quiet = busy ? 0 : quiet + 1;

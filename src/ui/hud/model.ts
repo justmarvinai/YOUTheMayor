@@ -129,6 +129,8 @@ export interface HudModel {
   readonly tabs: readonly { readonly tab: Tab; readonly slots: readonly Slot[] }[];
   /** Whether the Land tool is open yet. */
   readonly land: boolean;
+  /** Whether the overlays' buttons show yet: from Town. */
+  readonly overlays: boolean;
   /** The key of the tool in hand (toolKey). */
   readonly active: string;
   readonly canUndo: boolean;
@@ -204,6 +206,7 @@ export function hudModel(city: City, tool: Tool, canUndo: boolean, held: Decimal
     goal: goalOf(eco),
     tabs,
     land: opened(city, 'land'),
+    overlays: opened(city, 'overlays'),
     active: toolKey(tool),
     canUndo,
     upgrades,

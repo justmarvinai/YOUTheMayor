@@ -16,7 +16,7 @@ precision highp isampler2D;
 export const SPRITE_VS = `${HEAD}
 layout(location = 0) in ivec2 a_pos;   // anchor in art pixels, relative to the region
 layout(location = 1) in ivec2 a_sort;  // sort line in art pixels relative to the region; tie-break
-layout(location = 2) in uvec2 a_spr;   // atlas entry; flags (1 light variant, 2 detail, 4 pop-in, 8 crop, high byte strength)
+layout(location = 2) in uvec2 a_spr;   // atlas entry; flags (1 light variant, 2 detail, 4 pop-in, 8 crop, 4 bits tint, high byte strength)
 layout(location = 3) in uvec4 a_anim;  // frames, cycle length, frames per second times ten, phase
 layout(location = 4) in uint a_birth;  // world time of placement (of planting, for a crop) in milliseconds
 uniform isampler2D u_table;
@@ -34,6 +34,7 @@ out vec2 v_uv;
 flat out vec4 v_rect;
 flat out vec2 v_extra;     // light variant, strength
 flat out float v_flicker;  // how bright its lights are now, 0 to 1
+flat out int v_tint;       // a lens's tint of the building
 const vec4 HIDDEN = vec4(2.0, 2.0, 2.0, 1.0);
 void main() {
   uint flags = a_spr.y;
@@ -68,6 +69,7 @@ void main() {
   v_uv = vec2(rect.xy + corner * size);
   v_rect = vec4(rect.xy, rect.xy + size - 1);
   v_extra = vec2(float(flags & 1u), float(flags >> 8u) / 255.0);
+  v_tint = int((flags >> 4u) & 15u);
   v_flicker = 1.0;
   if (u_brownout > 0.0) {
     // Each building's lights stutter on a clock of their own: now and then they drop for a moment. Its place in the
@@ -88,12 +90,16 @@ void main() {
 export const SPRITE_FS = `${HEAD}
 uniform sampler2D u_atlas;
 uniform sampler2DArray u_night;
-uniform int u_mode;     // 0 sprite, 1 flat colour through the sprite's shape, 2 night lights, 3 glow
+uniform int u_mode;     // 0 sprite, 1 flat colour through the sprite's shape, 2 night lights, 3 glow, 4 a lens's tint
 uniform vec4 u_color;
+uniform vec4 u_tints[16];    // a lens's tints
+uniform vec3 u_stripes[16];  // the colour of a tint's stripes: its own for a plain one
+uniform int u_anchor;      // where the stripes start, so that they stay put on the world while the view moves
 in vec2 v_uv;
 flat in vec4 v_rect;
 flat in vec2 v_extra;
 flat in float v_flicker;
+flat in int v_tint;
 out vec4 o;
 void main() {
   ivec2 t = ivec2(clamp(floor(v_uv), v_rect.xy, v_rect.zw));
@@ -108,6 +114,19 @@ void main() {
   if (c.a < 0.5) discard;
   float strength = v_extra.y > 0.0 ? v_extra.y : 1.0;
   if (u_mode == 1) { o = vec4(u_color.rgb, u_color.a * strength); return; }
+  if (u_mode == 4) {
+    // A building under a lens's tint: the tint's colour at the lightness of the sprite's own pixel, so that it keeps
+    // its shape and all the buildings under one tint read as one colour, over its own colours as far as the tint is
+    // see-through. Stripes run up to the right, one texel wide on every fourth diagonal of the world. Rows count up
+    // here and down in the world, so a diagonal of the world is a fixed difference of the two.
+    vec4 k = u_tints[v_tint];
+    ivec2 f = ivec2(gl_FragCoord.xy);
+    bool stripe = ((f.x - f.y + u_anchor + 65536) & 3) == 0;
+    float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+    vec3 tinted = min((stripe ? u_stripes[v_tint] : k.rgb) * (0.45 + l), vec3(1.0));
+    o = vec4(mix(c.rgb, tinted, k.a), 1.0);
+    return;
+  }
   // A strength on a plain sprite makes it see-through: the placement ghosts.
   o = vec4(c.rgb, u_color.a * strength);
 }`;
@@ -179,6 +198,18 @@ export const FILL_FS = `${HEAD}
 uniform vec4 u_color;
 out vec4 o;
 void main() { o = u_color; }`;
+
+/** An overlay's veil: the scene as it was, greyed and darkened, so that what the overlay is about stands out. */
+export const VEIL_FS = `${HEAD}
+uniform sampler2D u_scene;
+uniform vec4 u_veil;   // the veil's colour, and how much of it covers the scene
+uniform float u_grey;  // how much of its colour the scene loses
+out vec4 o;
+void main() {
+  vec3 c = texelFetch(u_scene, ivec2(gl_FragCoord.xy), 0).rgb;
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  o = vec4(mix(mix(c, vec3(l), u_grey), u_veil.rgb, u_veil.a), 1.0);
+}`;
 
 /**
  * Traffic seen from far away: dots that run along a straight piece of road and start again at its beginning.

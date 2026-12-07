@@ -160,6 +160,28 @@ export class World {
     return n;
   }
 
+  /**
+   * What grows on each of the `w` by `h` tiles from (x0, y0), into `out` row by row; tiles of chunks that do not
+   * exist yet are left as they are. For the overlays, which want whole regions at once without making chunks.
+   */
+  natureRect(x0: number, y0: number, w: number, h: number, out: Uint8Array): void {
+    const x1 = x0 + w - 1;
+    const y1 = y0 + h - 1;
+    for (let cy = cell(y0, CHUNK_TILES); cy <= cell(y1, CHUNK_TILES); cy++)
+      for (let cx = cell(x0, CHUNK_TILES); cx <= cell(x1, CHUNK_TILES); cx++) {
+        const a = this.peek(cx, cy)?.nature;
+        if (!a) continue;
+        const ox = cx * CHUNK_TILES;
+        const oy = cy * CHUNK_TILES;
+        const i0 = Math.max(x0, ox) - ox;
+        const i1 = Math.min(x1, ox + CHUNK_TILES - 1) - ox;
+        for (let j = Math.max(y0, oy) - oy; j <= Math.min(y1, oy + CHUNK_TILES - 1) - oy; j++) {
+          const row = (oy + j - y0) * w + ox - x0;
+          for (let i = i0; i <= i1; i++) out[row + i] = a[j * CHUNK_TILES + i] as number;
+        }
+      }
+  }
+
   cover(tx: number, ty: number): number {
     return this.at(tx, ty).cover[mod(ty, CHUNK_TILES) * CHUNK_TILES + mod(tx, CHUNK_TILES)] as number;
   }

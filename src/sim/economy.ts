@@ -336,6 +336,11 @@ export class Economy implements WorldListener {
   readonly bubbles = new Map<number, Bubble>();
   /** News for the interface, oldest first. The interface takes them. */
   readonly events: EconomyEvent[] = [];
+  /**
+   * Grows with every change of what stands where, and with the rank: whatever the overlays show of the city may
+   * have changed (docs/UI_UX.md section 5).
+   */
+  revision = 0;
 
   private readonly world: World;
   private readonly random: Stream;
@@ -1009,6 +1014,136 @@ export class Economy implements WorldListener {
     return codes ? n + this.world.countNature(x0, y0, x1, y1, codes[0], codes[1]) : n;
   }
 
+  // ── for the overlays ─────────────────────────────────────────────────────────────────────
+
+  /**
+   * For each of the `w` by `h` tiles from (x0, y0), row by row: how many buildings that serve the `k`th cover need
+   * reach it (the Needs overlay). Costs the size of the rectangle.
+   */
+  reachRect(k: number, x0: number, y0: number, w: number, h: number): Int32Array {
+    const out = new Int32Array(w * h);
+    this.reach[k]?.addRect(x0, y0, w, h, out);
+    return out;
+  }
+
+  /**
+   * For each of the `w` by `h` tiles from (x0, y0), row by row: the Beauty bonus a building on that one tile would
+   * have, from decorations and from nature, as `terms` works it out (the Beauty overlay). Costs the size of the
+   * rectangle widened by the Beauty radius, however pretty it is.
+   */
+  beautyRect(x0: number, y0: number, w: number, h: number): Float32Array {
+    const R = BEAUTY_RADIUS;
+    const W = w + 2 * R;
+    const H = h + 2 * R;
+    const points = new Float64Array(W * H);
+    this.beauty.addRect(x0 - R, y0 - R, W, H, points);
+    const nature = new Uint8Array(W * H);
+    this.world.natureRect(x0 - R, y0 - R, W, H, nature);
+    // Running sums with a row and a column of zeros in front: any box is then four look-ups.
+    const P = new Float64Array((W + 1) * (H + 1));
+    const G = new Int32Array((W + 1) * (H + 1));
+    for (let j = 0; j < H; j++) {
+      let p = 0;
+      let g = 0;
+      for (let i = 0; i < W; i++) {
+        p += points[j * W + i] as number;
+        const code = nature[j * W + i] as number;
+        if (code >= GREEN_FIRST && code <= GREEN_LAST) g++;
+        const at = (j + 1) * (W + 1) + i + 1;
+        P[at] = (P[at - W - 1] as number) + p;
+        G[at] = (G[at - W - 1] as number) + g;
+      }
+    }
+    const S = 2 * R + 1;
+    const out = new Float32Array(w * h);
+    for (let j = 0; j < h; j++)
+      for (let i = 0; i < w; i++) {
+        const a = j * (W + 1) + i;
+        const b = a + S;
+        const c = a + S * (W + 1);
+        const d = c + S;
+        const sum = (P[d] as number) - (P[b] as number) - (P[c] as number) + (P[a] as number);
+        const green = (G[d] as number) - (G[b] as number) - (G[c] as number) + (G[a] as number);
+        // As in `sum`: adding and taking away the same whole numbers is exact, fractions may leave a trace.
+        const decor = Math.abs(sum) < 1e-9 ? 0 : sum;
+        out[j * w + i] = beautyBonus(decor + Math.min(ECONOMY.beauty.natureMax, green * ECONOMY.beauty.nature));
+      }
+    return out;
+  }
+
+  /** The bonus a building has from its synergies, all of them together (0 for one that has none). */
+  synergyOf(id: number): number {
+    const e = this.world.entities;
+    if (!e.alive(id)) return 0;
+    const def = BUILDINGS[e.def[id] as number] as BuildingDef;
+    if (!def.synergies) return 0;
+    const x = e.x[id] as number;
+    const y = e.y[id] as number;
+    let sum = 0;
+    for (const s of def.synergies)
+      sum += synergyBonus(
+        s,
+        this.countTag(s.from, x - s.radius, y - s.radius, x + def.fw - 1 + s.radius, y + def.fh - 1 + s.radius),
+      );
+    return Math.min(sum, ECONOMY.synergy.cap);
+  }
+
+  /** Whether a building takes part in synergies: it has some, or it carries a tag that some building counts. */
+  takesPart(d: number): boolean {
+    const def = BUILDINGS[d] as BuildingDef;
+    return !!def.synergies?.length || !!def.tags?.some((tag) => TAGS.has(tag));
+  }
+
+  /**
+   * The buildings a building of type `d` with its corner at (x, y) would count for its synergies (`from`), and those
+   * that would count it for theirs (`to`), as `terms` and `preview` count them: by the middle tile of each footprint.
+   * `moving` is a building being moved, which counts for neither. Costs the size of the synergies' reach.
+   */
+  links(d: number, x: number, y: number, moving = -1): { from: number[]; to: number[] } {
+    const def = BUILDINGS[d] as BuildingDef;
+    const e = this.world.entities;
+    const from: number[] = [];
+    const to: number[] = [];
+    const middle = (id: number): [number, number] => {
+      const o = BUILDINGS[e.def[id] as number] as BuildingDef;
+      return [(e.x[id] as number) + (o.fw >> 1), (e.y[id] as number) + (o.fh >> 1)];
+    };
+    for (const s of def.synergies ?? []) {
+      const x0 = x - s.radius;
+      const y0 = y - s.radius;
+      const x1 = x + def.fw - 1 + s.radius;
+      const y1 = y + def.fh - 1 + s.radius;
+      // A footprint's middle is one of its own tiles: a building that counts has a tile in the reach.
+      this.visit(x0, y0, x1, y1, moving, null, (id) => {
+        if (!(BUILDINGS[e.def[id] as number] as BuildingDef).tags?.includes(s.from)) return;
+        const [mx, my] = middle(id);
+        if (mx >= x0 && mx <= x1 && my >= y0 && my <= y1 && !from.includes(id)) from.push(id);
+      });
+    }
+    const cx = x + (def.fw >> 1);
+    const cy = y + (def.fh >> 1);
+    for (const tag of def.tags ?? []) {
+      const info = TAGS.get(tag);
+      if (!info) continue;
+      const r = info.reach;
+      this.visit(cx - r, cy - r, cx + r, cy + r, moving, info.users, (id) => {
+        const other = BUILDINGS[e.def[id] as number] as BuildingDef;
+        const bx = e.x[id] as number;
+        const by = e.y[id] as number;
+        const near = (other.synergies ?? []).some(
+          (sy) =>
+            sy.from === tag &&
+            cx >= bx - sy.radius &&
+            cx <= bx + other.fw - 1 + sy.radius &&
+            cy >= by - sy.radius &&
+            cy <= by + other.fh - 1 + sy.radius,
+        );
+        if (near && !to.includes(id)) to.push(id);
+      });
+    }
+    return { from, to };
+  }
+
   /** A building's local multiplier at a spot: (1 + synergies) × (1 + road) × (1 + Beauty) × (1 + customers). */
   localAt(def: BuildingDef, x: number, y: number): number {
     return produces(def) ? localFrom(this.terms(def, x, y)) : 0;
@@ -1184,6 +1319,7 @@ export class Economy implements WorldListener {
 
   placed(id: number): void {
     if (!this.listening) return;
+    this.revision++;
     const e = this.world.entities;
     const d = e.def[id] as number;
     const def = BUILDINGS[d] as BuildingDef;
@@ -1205,6 +1341,7 @@ export class Economy implements WorldListener {
 
   removing(id: number): void {
     if (!this.listening) return;
+    this.revision++;
     const e = this.world.entities;
     const d = e.def[id] as number;
     const def = BUILDINGS[d] as BuildingDef;
@@ -1222,6 +1359,7 @@ export class Economy implements WorldListener {
 
   grown(x0: number, y0: number, x1: number, y1: number): void {
     if (!this.listening) return;
+    this.revision++;
     // Trees and bushes are Beauty for everything near them, and trees count for the synergies that want them.
     const R = BEAUTY_RADIUS;
     this.around(x0 - R, y0 - R, x1 + R, y1 + R, -1, null);
@@ -1230,6 +1368,7 @@ export class Economy implements WorldListener {
 
   covered(tx: number, ty: number): void {
     if (!this.listening) return;
+    this.revision++;
     const w = this.world;
     for (const [x, y] of [
       [tx, ty - 1],
@@ -1319,6 +1458,7 @@ export class Economy implements WorldListener {
   /** Work everything out from scratch: after loading, once. Costs one pass over the city. */
   rebuild(): void {
     this.listening = true;
+    this.revision++;
     this.count.fill(0);
     this.sumLocal.fill(0);
     this.beauty.clear();
@@ -1420,6 +1560,7 @@ export class Economy implements WorldListener {
 
   setRank(rank: number): void {
     this.rank = rank;
+    this.revision++;
     this.mods.set('rank', rank > 1 ? [{ stat: 'output', op: 'mul', value: ECONOMY.rankFactor ** (rank - 1) }] : []);
   }
 
