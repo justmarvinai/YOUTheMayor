@@ -79,7 +79,9 @@ src/
     renderer.ts          the frame: close zoom drawn live, far zoom from region pictures
     overlay.ts           what the interface draws over the world: ghosts, tile tints, brackets, the land overlay
     pick.ts              which building is under the pointer, exact to the pixel
-    particles.ts  text.ts   (later milestones)
+    particles.ts         smoke, dust and sparks, worked out each frame from the emitters in the regions on screen
+    live.ts              the live layer: citizens and cars, drawn in the same passes as the regions
+    text.ts              (later milestones)
   agents/                cosmetic citizens, vehicles, boats, sky life
   ui/                    Preact components: hud, buildbar, panels, tooltips, dialogs, skilltree,
                          minigames, title, tutorial, settings. So far: hud/ (the HUD of M4 in Preact: top
@@ -172,10 +174,11 @@ Animation is done in the vertex shader. An animated sprite's frames are neighbou
 1. Ground: one picture per chunk from the cache.
 2. Roads and water sparkle (flat, never overlapping, no sorting).
 3. Ground shadows: every shadow shape marks the stencil buffer, then one fill darkens the marked texels by 27% (less at night). Overlapping shadows count once, as the art bible requires.
-4. Standing objects with the depth test: trees, lamps, buildings, their moving parts.
-5. Cloud shadows at 8.5%, gulls and their shadows.
-6. Day and night grade as a full-screen multiply.
-7. Night: lit windows through the same depth test, at night opacity; then stepped additive glows.
+4. Standing objects with the depth test: trees, lamps, buildings, their moving parts, and the live layer (citizens and cars).
+5. Particles: see-through boxes over everything that stands (smoke, dust, sparks; M5).
+6. Cloud shadows at 8.5%, gulls and their shadows.
+7. Day and night grade as a full-screen multiply.
+8. Night: lit windows through the same depth test, at night opacity; then stepped additive glows (headlights among them).
 
 Details that the prototype also hides at zoom 1 (lamps, sparkle, the shadows of trees) carry a flag and are skipped below zoom 2. Moving agents, particles, weather and overlays join this list in the milestones that bring them (M3 to M5).
 

@@ -1,0 +1,80 @@
+<!doctype html>
+<!--
+  The particles of the art bible (section 12) on the grass colour, enlarged, drawn by the game's own particle code
+  (src/render/particles.ts): a home's chimney, a works' plume, the dust of a new building, and the dark smoke and
+  sparks of a damaged building (used from M7). One row per kind, one frame per column, by day and by night.
+  Served by the Vite dev server, through tools/shot.js. Not part of the built game.
+
+    tools/particles.html#6        at 6x (the default)
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Particles</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #1c1830;
+      }
+      canvas {
+        display: block;
+        image-rendering: pixelated;
+      }
+    </style>
+  </head>
+  <body>
+    <script type="module">
+      import { PAL } from '/src/art/palette.ts';
+      import { BOX, DARK, DUST, Particles, PLUME, PUFF } from '/src/render/particles.ts';
+
+      const scale = Math.max(1, Math.round(+(location.hash.slice(1) || 6)));
+      const CELL = 40;
+      const COLS = 8;
+      const LABEL = 190;
+      const rows = [
+        { name: 'Chimney (home)', list: [PUFF, 18, 36, 4242, 0], times: (i) => 30 + i * 0.25 },
+        { name: 'Plume (works)', list: [PLUME, 14, 36, 77, 0], times: (i) => 30 + i * 0.35 },
+        { name: 'Dust (placed)', list: [DUST, 4, 34, 32, 1000], times: () => 0, now: (i) => 1000 + i * 120 },
+        { name: 'Damaged (M7)', list: [DARK, 4, 38, 32, 9], times: (i) => 30 + i * 0.1 },
+      ];
+      const night = [false, true];
+      const canvas = document.createElement('canvas');
+      canvas.width = LABEL + COLS * (CELL + 2) * scale;
+      canvas.height = rows.length * night.length * (CELL + 2) * scale;
+      const g = canvas.getContext('2d');
+      g.imageSmoothingEnabled = false;
+      g.font = '14px sans-serif';
+      let y = 0;
+      for (const dark of night)
+        for (const row of rows) {
+          g.fillStyle = '#fff';
+          g.fillText(`${row.name}${dark ? ', night' : ''}`, 8, y + 20);
+          for (let i = 0; i < COLS; i++) {
+            const x = LABEL + i * (CELL + 2) * scale;
+            g.fillStyle = PAL.grass[3];
+            g.fillRect(x, y, CELL * scale, CELL * scale);
+            const p = new Particles();
+            p.begin({ x0: 0, y0: 0, x1: CELL, y1: CELL }, 1);
+            p.measure(row.list, 0, 0);
+            p.emit(row.list, 0, 0, row.times(i), row.now ? row.now(i) : 0);
+            for (let k = 0; k < p.boxes.length; k += BOX) {
+              const [x0, y0, x1, y1, r, gg, b, a] = p.boxes.slice(k, k + BOX);
+              g.fillStyle = `rgba(${r},${gg},${b},${a / 255})`;
+              g.fillRect(x + x0 * scale, y + y0 * scale, (x1 - x0) * scale, (y1 - y0) * scale);
+            }
+            if (dark) {
+              // The night grade: the whole frame multiplied by the night tint (art bible section 13).
+              g.globalCompositeOperation = 'multiply';
+              g.fillStyle = '#5a66b8';
+              g.fillRect(x, y, CELL * scale, CELL * scale);
+              g.globalCompositeOperation = 'source-over';
+            }
+          }
+          y += (CELL + 2) * scale;
+        }
+      document.body.append(canvas);
+      document.documentElement.dataset.ready = '1';
+    </script>
+  </body>
+</html>

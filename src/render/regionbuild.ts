@@ -9,6 +9,7 @@ import { CHUNK_AREA } from '../sim/world/chunk';
 import { WATER } from '../sim/world/terrain';
 import type { World } from '../sim/world/world';
 import { FLAG_DETAIL, FLAG_GROW, FLAG_POP, FLAG_VARIANT, type InstanceList, POP_MS, strength } from './instances';
+import { DUST, DUST_MS, PLUME, PUFF } from './particles';
 import type { SpriteMap } from './spritemap';
 
 export interface RegionLists {
@@ -22,6 +23,8 @@ export interface RegionLists {
   glows: InstanceList;
   /** Traffic dots for far zoom, one per instance, in the format of the dot shader. */
   dots: InstanceList;
+  /** Particle emitters: chimneys, and buildings put up a moment ago (particles.ts, EMITTER numbers each). */
+  emitters: number[];
 }
 
 /**
@@ -51,6 +54,7 @@ export function buildRegion(world: World, rx: number, ry: number, sprites: Sprit
   out.objects.reset();
   out.glows.reset();
   out.dots.reset();
+  out.emitters.length = 0;
   const tx0 = rx * REGION_TILES;
   const ty0 = ry * REGION_TILES;
 
@@ -192,6 +196,14 @@ export function buildRegion(world: World, rx: number, ry: number, sprites: Sprit
         pop ? born : 0,
       );
     if (look.shadow >= 0) out.shadows.push(px, py, 0, 0, look.shadow);
+    if (def.smoke && look.smoke) {
+      const sx = px + look.smoke[0];
+      const sy = py + look.smoke[1];
+      const seed = (hash2(tx0 * TS + sx, ty0 * TS + sy, 60) * 0x7fffffff) | 0;
+      out.emitters.push(def.smoke === 'plume' ? PLUME : PUFF, sx, sy, seed, 0);
+    }
+    // A building put up a moment ago throws up dust (one that was loaded or generated was born at -Infinity).
+    if (world.now - born < DUST_MS) out.emitters.push(DUST, px, py + def.fh * TS, def.fw * TS, born);
     for (const a of look.attach)
       out.objects.push(
         px + a.x,

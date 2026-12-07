@@ -120,6 +120,7 @@ export function compose(world: World, k: Kit, view: SceneView, detail: boolean, 
         objects: new InstanceList(),
         glows: new InstanceList(),
         dots: new InstanceList(),
+        emitters: [],
       };
       buildRegion(world, rx, ry, sprites, l);
       lists.push({ rx, ry, lists: l });

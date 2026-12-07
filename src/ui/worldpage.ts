@@ -83,7 +83,7 @@ function button(label: string, onclick: () => void, cls = '', title?: string): H
  *   seed, x, y (tiles), zoom, day (0..1, stops the clock), t (seconds, stops animation), sky=0,
  *   stress (number of buildings, in a test city where all land is open), hud=0, test=1, debug=1,
  *   bubbles=0 (the economy is not told what is on screen, so no bubble ever comes between a click and the map),
- *   title=0 (no title screen: play starts at once), life=0 (no citizens or traffic: pixel tests)
+ *   title=0 (no title screen: play starts at once), life=0 (no citizens, traffic or smoke: pixel tests)
  * Without them the page shows the title screen over the city played last, or over a new one (with ?test=1 always
  * the same one). With `seed` or `stress` it shows the city asked for, plays it at once and does not touch the
  * saves.
@@ -625,7 +625,13 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     people?.update(state.animate ? dt : 0, view);
     lifeMs.push(performance.now() - lifeAt);
     if (lifeMs.length > 240) lifeMs.shift();
-    r.render({ camera, day: state.day, time: state.time, live: people ? (sink) => people.draw(sink) : undefined });
+    r.render({
+      camera,
+      day: state.day,
+      time: state.time,
+      live: people ? (sink) => people.draw(sink) : undefined,
+      particles: lively,
+    });
     if (effects) {
       (juice as Juice).frame(now, cv.width, cv.height);
       stage.classList.toggle('is-bubble', hover !== null && (juice as Juice).hits(hover[0], hover[1]));

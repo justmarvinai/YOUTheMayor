@@ -98,7 +98,7 @@ test('every whole zoom shows the scene enlarged by whole pixels, nothing else', 
       mm.camera.x += 3.7;
       mm.camera.y -= 11.2;
       await mm.settled();
-      const view = mm.renderer.render({ camera: mm.camera, day: mm.state.day, time: mm.state.time });
+      const view = mm.renderer.render({ camera: mm.camera, day: mm.state.day, time: mm.state.time, particles: false });
       // The canvas, read in the same task as it was drawn.
       const gl = mm.renderer.gl;
       const W = gl.drawingBufferWidth;
@@ -175,15 +175,17 @@ test('a new building pops in from 55% of its height and settles on its exact pix
       ([def, ms]) => {
         const mm = (window as unknown as { mm: WorldHandle }).mm;
         const w = window as unknown as { placedAt?: number };
+        // Without the dust it throws up: only the building's own pixels are compared.
+        const frame = { camera: mm.camera, day: mm.state.day, time: mm.state.time, particles: false };
         if (w.placedAt === undefined) {
           mm.world.now = 5_000_000;
           w.placedAt = mm.world.now;
           mm.world.place(def as number, 4, 3);
           // The first frame after a change rebuilds the region's lists.
-          mm.renderer.render({ camera: mm.camera, day: mm.state.day, time: mm.state.time });
+          mm.renderer.render(frame);
         }
         mm.world.now = w.placedAt + (ms as number);
-        mm.renderer.render({ camera: mm.camera, day: mm.state.day, time: mm.state.time });
+        mm.renderer.render(frame);
         const pixels = mm.renderer.readScene().pixels;
         let binary = '';
         for (let i = 0; i < pixels.length; i += 0x8000)
@@ -424,7 +426,7 @@ test('on a 1920 x 947 screen, at 100% and at 150% scaling, the wheel visits ever
     const look = (): Promise<{ zoom: number; canvas: number[]; scene: number[] }> =>
       page.evaluate(() => {
         const mm = (window as unknown as { mm: WorldHandle }).mm;
-        const view = mm.renderer.render({ camera: mm.camera, day: 0.3, time: 0 });
+        const view = mm.renderer.render({ camera: mm.camera, day: 0.3, time: 0, particles: false });
         return {
           zoom: mm.camera.zoom,
           canvas: [mm.renderer.gl.drawingBufferWidth, mm.renderer.gl.drawingBufferHeight],

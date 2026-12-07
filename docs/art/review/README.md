@@ -2,6 +2,14 @@
 
 One set of sheets per batch of art, for the owner to look at. Sprites are shown enlarged on the grass colour, the way they are judged while drawing. Newest batch first.
 
+## M5: smoke, dust and the animated buildings (2026-12-07)
+
+No sprite was drawn for these. The particles follow the art bible (section 12) to the number; the sheet shows them so they can be judged before trouble uses the dark ones.
+
+| Sheet | Shows |
+|---|---|
+| `m5-particles.png` | Every kind of particle at 5× on the grass colour, eight frames each, by day and by night (from `tools/particles.html`): a home's chimney, the works' plume, the dust of a new building, and the dark smoke and sparks of a damaged building, which M7 will use. Then the game at zoom 4: a street of chimneys smoking by day and by night, and the dust as a General Store is put up. Last, the animated buildings in the game: the fountain, the flag and the rotor in three frames, and crops at three ages. |
+
 ## M4: the first new buildings, decorations and the Dirt Track (2026-12-07)
 
 New art in the style of the art bible (question 61). Each sheet shows the sprites enlarged on the grass colour by day and by night, then in a scene, then the miniatures as the build bar shows them.

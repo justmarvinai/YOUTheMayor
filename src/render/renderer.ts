@@ -33,6 +33,7 @@ import {
 import { Batch, INSTANCE_BYTES, InstanceList, RectBatch, strength } from './instances';
 import { LiveLayer, type LiveSink } from './live';
 import { GHOST_STRIDE, Overlay, RECT_STRIDE } from './overlay';
+import { BOX, Particles } from './particles';
 import { buildRegion, REACH, REACH_UP, type RegionLists } from './regionbuild';
 import { nightAmount, skyTint } from './sky';
 import { fillClouds, fillGulls, SKY_H, SKY_W } from './skylife';
@@ -56,6 +57,8 @@ export interface FrameInput {
   time: number;
   /** Puts this frame's moving things (citizens, cars) into the sink. Close zoom only. */
   live?: (sink: LiveSink) => void;
+  /** Smoke and dust; off for the pixel tests, which compare the picture with a drawing that has none. */
+  particles?: boolean;
 }
 
 export interface RenderStats {
@@ -94,6 +97,8 @@ interface RegionSlot {
   glows: Batch;
   /** Traffic dots as instance bytes. Far zoom draws the dots of the whole screen as one batch. */
   dots: Uint8Array;
+  /** Particle emitters (particles.ts). */
+  emitters: readonly number[];
 }
 
 interface PictureCache {
@@ -111,6 +116,7 @@ const SORT_MARGIN = 64;
 /** Main-thread time per frame for building region lists and far-zoom pictures, in milliseconds. */
 const BUILD_BUDGET_MS = 4;
 const NO_DOTS = new Uint8Array(0);
+const NO_EMITTERS: readonly number[] = [];
 const DOT_PALETTE = new Float32Array(
   [PAL.red[3], PAL.blue[4], PAL.mustard[4], PAL.teal[4], PAL.white[3], PAL.purple[4], PAL.slate[5], '#fff3c4'].flatMap(
     (c) => rgb(c as string),
@@ -168,6 +174,7 @@ export class Renderer {
     objects: new InstanceList(2048),
     glows: new InstanceList(1024),
     dots: new InstanceList(256),
+    emitters: [],
   };
   private readonly ground = new Map<number, LayerCache>();
   private readonly pictures = new Map<number, PictureCache>();
@@ -184,6 +191,9 @@ export class Renderer {
   private readonly liveObjects: Batch;
   private readonly liveShadows: Batch;
   private readonly liveGlows: Batch;
+  /** Smoke, dust and sparks on screen: worked out each frame from the emitters of the regions. */
+  readonly particles = new Particles();
+  private readonly particleBoxes: RectBatch;
   private entries: ReadonlyMap<string, number> = new Map();
   private dotData = new Uint8Array(4096 * INSTANCE_BYTES);
   /** What the interface draws over the world. Fill it; every frame shows what it holds. */
@@ -241,6 +251,7 @@ export class Renderer {
     this.liveShadows = new Batch(gl);
     this.liveGlows = new Batch(gl);
     this.fills = new RectBatch(gl);
+    this.particleBoxes = new RectBatch(gl);
     this.lines = new RectBatch(gl);
     this.ghosts = new Batch(gl);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
@@ -396,6 +407,7 @@ export class Renderer {
         objects: new Batch(gl),
         glows: new Batch(gl),
         dots: NO_DOTS,
+        emitters: NO_EMITTERS,
       };
       this.regions.set(key, slot);
     }
@@ -431,6 +443,7 @@ export class Renderer {
       slot.objects.set(this.lists.objects);
       slot.glows.set(this.lists.glows);
       slot.dots = this.lists.dots.count ? this.lists.dots.bytes().slice() : NO_DOTS;
+      slot.emitters = this.lists.emitters.length ? this.lists.emitters.slice() : NO_EMITTERS;
       slot.rev = rev;
       this.stats.regionsBuilt++;
     }
@@ -555,6 +568,7 @@ export class Renderer {
     this.drawMoving(view, this.liveObjects);
     gl.disable(gl.DEPTH_TEST);
 
+    if (input.particles !== false) this.drawParticles(view, visible, input.time);
     this.drawSky(view, input.time, night, step <= 2);
     this.grade(input.day);
 
@@ -576,6 +590,32 @@ export class Renderer {
       gl.disable(gl.BLEND);
     }
     this.drawOverlay(view);
+  }
+
+  /** Smoke, dust and sparks over everything that stands, see-through, under the grade (art bible section 13). */
+  private drawParticles(view: View, visible: readonly RegionSlot[], time: number): void {
+    const p = this.particles;
+    p.begin(view, view.step);
+    for (const slot of visible) p.measure(slot.emitters, slot.rx * REGION_PX, slot.ry * REGION_PX);
+    for (const slot of visible) p.emit(slot.emitters, slot.rx * REGION_PX, slot.ry * REGION_PX, time, this.world.now);
+    if (!p.count) return;
+    const gl = this.gl;
+    const bx = this.live.x;
+    const by = this.live.y;
+    this.particleBoxes.set(p.boxes, BOX, bx, by);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    this.rect
+      .use()
+      .i2('u_offset', (bx - view.originX) / view.step, (by - view.originY) / view.step)
+      .i('u_shift', view.level)
+      .f2('u_view', view.width, view.height);
+    gl.bindVertexArray(this.particleBoxes.vao);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.particleBoxes.count);
+    gl.bindVertexArray(null);
+    gl.disable(gl.BLEND);
+    this.stats.drawCalls++;
+    this.stats.instances += this.particleBoxes.count;
   }
 
   /** One list of the live layer, with the sprite program as it is set up for the pass. */

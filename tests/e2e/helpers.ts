@@ -63,7 +63,7 @@ export interface WorldHandle {
   renderer: {
     gl: WebGL2RenderingContext;
     stats: Record<string, number | boolean>;
-    render(input: { camera: unknown; day: number; time: number }): SceneInfo;
+    render(input: { camera: unknown; day: number; time: number; particles?: boolean }): SceneInfo;
     readScene(): { width: number; height: number; pixels: Uint8Array };
   };
   camera: { x: number; y: number; zoom: number };
@@ -127,11 +127,11 @@ export async function pick(page: Page, name: string, how: 'click' | 'tap' = 'cli
 
 /**
  * Open the world view with the test handle and wait until the first view is complete. Play starts at once, without
- * the title screen, unless the query says `title=1`; citizens and traffic are off unless it says `life=1`.
+ * the title screen, unless the query says `title=1`; citizens, traffic and smoke are off unless it says `life=1`.
  */
 export function openWorld(page: Page, query = ''): Promise<Opened> {
   const title = /(^|&)title=/.test(query) ? '' : '&title=0';
-  // Citizens and traffic move on their own, so they are off unless a test asks for them.
+  // Citizens, traffic and smoke move on their own, so they are off unless a test asks for them.
   const life = /(^|&)life=/.test(query) ? '' : '&life=0';
   return openGame(page, `?test=1${title}${life}${query ? `&${query}` : ''}`);
 }
@@ -148,12 +148,15 @@ export interface Grabbed {
   far: boolean;
 }
 
-/** Wait until nothing is loading, draw one more frame and read the scene back from the GPU. */
+/**
+ * Wait until nothing is loading, draw one more frame and read the scene back from the GPU. Without smoke and
+ * dust, which the reference painter does not draw.
+ */
 export async function grabScene(page: Page): Promise<Grabbed> {
   const r = await page.evaluate(async () => {
     const mm = (window as unknown as { mm: WorldHandle }).mm;
     await mm.settled();
-    const view = mm.renderer.render({ camera: mm.camera, day: mm.state.day, time: mm.state.time });
+    const view = mm.renderer.render({ camera: mm.camera, day: mm.state.day, time: mm.state.time, particles: false });
     const scene = mm.renderer.readScene();
     let binary = '';
     for (let i = 0; i < scene.pixels.length; i += 0x8000)

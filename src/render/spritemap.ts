@@ -42,6 +42,8 @@ export interface BuildingLook {
   /** The two night variants, or null if nothing lights up. */
   lights: readonly [LightSpec, LightSpec] | null;
   attach: readonly AttachLook[];
+  /** The top of its chimney relative to the footprint's top-left corner, or null. */
+  smoke: readonly [number, number] | null;
 }
 
 export interface SpriteMap {
@@ -121,6 +123,7 @@ export function buildSpriteMap(art: Art, atlas: Atlas): SpriteMap {
             fps10: a.fps * 10,
           };
         }),
+        smoke: s.smoke ? [x + s.smoke[0], y + s.smoke[1]] : null,
       };
     }),
   );

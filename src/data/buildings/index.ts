@@ -53,6 +53,11 @@ export interface BuildingDef {
    * around them; they are cosmetic and change nothing (docs/ARCHITECTURE.md section 5).
    */
   readonly door?: boolean;
+  /**
+   * Smoke from the chimney at its sprite's `smoke` point (art bible section 12): now and then a puff from a home
+   * or a bakery, a thick plume from a works. Every look of a building that smokes has that point.
+   */
+  readonly smoke?: 'puff' | 'plume';
   /** Lies flat on the ground (fields), so people and cars at its lower edge are drawn in front of it. */
   readonly flat?: boolean;
   /** Can be moved but never demolished: the Town Hall. */

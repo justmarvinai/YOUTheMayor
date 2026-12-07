@@ -42,6 +42,7 @@ export const SHOPS: readonly BuildingDef[] = [
     fw: 2,
     fh: 2,
     door: true,
+    smoke: 'puff',
     variants: ids('shop.bakery.v', 2),
     cost: { base: 400, growth: 1.07 },
     coins: 1.25,

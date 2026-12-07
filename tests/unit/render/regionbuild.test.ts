@@ -5,6 +5,7 @@ import { REGION_TILES, TS } from '../../../src/core/units';
 import { BUILDINGS, buildingIndex } from '../../../src/data/buildings';
 import { coverCode } from '../../../src/data/covers';
 import { FLAG_DETAIL, FLAG_GROW, FLAG_POP, INSTANCE_BYTES, InstanceList } from '../../../src/render/instances';
+import { DUST, EMITTER, PLUME, PUFF } from '../../../src/render/particles';
 import { buildRegion, REACH, REACH_UP, type RegionLists } from '../../../src/render/regionbuild';
 import { buildSpriteMap } from '../../../src/render/spritemap';
 import { worldAtlasInputs } from '../../../src/render/worldatlas';
@@ -23,6 +24,7 @@ const lists = (): RegionLists => ({
   objects: new InstanceList(),
   glows: new InstanceList(),
   dots: new InstanceList(),
+  emitters: [],
 });
 
 /** The instances of a list as plain objects. */
@@ -113,6 +115,34 @@ describe('region builder', () => {
     // The turbine casts a shadow and has one lit window; the field has neither.
     expect(out.shadows.count).toBe(1);
     expect(out.glows.count).toBe(1);
+  });
+
+  it('makes a smoke emitter at every chimney, and dust for a building put up a moment ago', () => {
+    const w = new World(mainland(4242));
+    loadRegion(w, 0, 0);
+    for (let ty = 0; ty < REGION_TILES; ty++) for (let tx = 0; tx < REGION_TILES; tx++) w.setNature(tx, ty, 0);
+    w.now = 9000;
+    // A cottage put up long ago (look 1 has its chimney on the left), a works just now, a tower without a chimney.
+    w.place(buildingIndex('home.cottage'), 4, 6, 1, Number.NEGATIVE_INFINITY);
+    w.place(buildingIndex('industry.workshop'), 20, 6, 0, 8600);
+    w.place(buildingIndex('home.glass-tower'), 30, 6, 0, Number.NEGATIVE_INFINITY);
+    const out = lists();
+    buildRegion(w, 0, 0, sprites, out);
+    const e = out.emitters;
+    expect(e).toHaveLength(3 * EMITTER);
+    const cottage = art.sprites.get('home.cottage.v1');
+    const works = art.sprites.get('industry.workshop');
+    // The chimney's place in the sprite, from the footprint's corner (the sprite stands up from its bottom edge).
+    const top = (s: typeof cottage, fh: number): [number, number] => [
+      s?.smoke?.[0] ?? 0,
+      (s?.smoke?.[1] ?? 0) + fh * TS - (s?.h ?? 0),
+    ];
+    expect(e.slice(0, 3)).toEqual([PUFF, 4 * TS + top(cottage, 2)[0], 6 * TS + top(cottage, 2)[1]]);
+    expect(e.slice(5, 8)).toEqual([PLUME, 20 * TS + top(works, 2)[0], 6 * TS + top(works, 2)[1]]);
+    // The works was put up 0.4 s ago: dust along its front edge, 3 tiles wide.
+    expect(e.slice(10, 15)).toEqual([DUST, 20 * TS, 8 * TS, 3 * TS, 8600]);
+    // Chimneys get different seeds.
+    expect(e[3]).not.toBe(e[8]);
   });
 
   it('joins roads across the region border, adds lamps on straight streets and traffic dots on runs', () => {
