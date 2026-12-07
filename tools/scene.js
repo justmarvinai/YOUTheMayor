@@ -129,7 +129,7 @@ try {
     await page.screenshot({ path: file });
     console.log(`wrote ${file}`);
   };
-  if (!shore || !shore.alone) await snap(out);
+  if (!shore?.alone) await snap(out);
   if (shore) {
     await page.evaluate(
       ([x, y]) => {
