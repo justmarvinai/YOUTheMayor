@@ -345,6 +345,8 @@ export class Economy implements WorldListener {
   readonly bubbles = new Map<number, Bubble>();
   /** News for the interface, oldest first. The interface takes them. */
   readonly events: EconomyEvent[] = [];
+  /** During one action (`together`), the homes that lost cover needs in it, with those needs. */
+  private lostInAction: Map<number, number> | null = null;
   /**
    * Grows with every change of what stands where, and with the rank: whatever the overlays show of the city may
    * have changed (docs/UI_UX.md section 5).
@@ -1356,6 +1358,20 @@ export class Economy implements WorldListener {
     this.counted(d, 1, id);
   }
 
+  /**
+   * Run an action that takes buildings away and puts them down again (a move, an undo) as one: a home that loses a
+   * need in it and has it again by its end is not told it gained that need.
+   */
+  together<T>(action: () => T): T {
+    if (this.lostInAction) return action();
+    this.lostInAction = new Map();
+    try {
+      return action();
+    } finally {
+      this.lostInAction = null;
+    }
+  }
+
   removing(id: number): void {
     if (!this.listening) return;
     this.revision++;
@@ -1425,11 +1441,17 @@ export class Economy implements WorldListener {
       const [x0, y0, x1, y1] = this.reachOf(id, def);
       for (let k = 0; k < COVER_NEEDS.length; k++)
         if (bits & (1 << k)) (this.reach[k] as CoverGrid).stamp(x0, y0, x1, y1, sign);
-      // The homes that now have a need they want are told to the effects, so the mayor sees whom it reaches.
+      // The homes that now have a need they want are told to the effects, so the mayor sees whom it reaches. Within
+      // one action (a move, an undo) a home that lost a need and has it again gains nothing.
       const wanted = bits & this.openCover();
+      const lost = this.lostInAction;
       const homes: number[] = [];
       this.visit(x0, y0, x1, y1, except, HOME_TYPES, (h) => {
-        if (this.recover(h) & wanted) homes.push(h);
+        const was = this.met[h] as number;
+        const gained = this.recover(h);
+        const gone = was & ~(this.met[h] as number);
+        if (gone && lost) lost.set(h, (lost.get(h) ?? 0) | gone);
+        if (gained & wanted & ~(lost?.get(h) ?? 0)) homes.push(h);
       });
       if (homes.length) this.events.push({ kind: 'reached', entity: id, homes, needs: wanted });
     }

@@ -17,6 +17,7 @@ import {
   type Problem,
   place,
   placeProblem,
+  undo,
 } from '../../../src/sim/actions';
 import { City } from '../../../src/sim/city';
 import { synergyBonus } from '../../../src/sim/economy';
@@ -208,6 +209,25 @@ describe('Borough', () => {
     ok(place(city, SCHOOL, 12, 10, 0));
     expect(reached()).toEqual([]);
     ok(bulldoze(city, 8, 10));
+    expect(reached()).toEqual([]);
+    // Moved, a School tells only the homes it reaches from its new spot and did not before; undone, the same.
+    ok(bulldoze(city, 12, 10));
+    ok(place(city, SCHOOL, 8, 10, 0));
+    const moved = city.world.occupant(8, 10);
+    ok(place(city, COTTAGE, 8, 19, 0));
+    eco.events.length = 0;
+    const back = ok(move(city, moved, 8, 13));
+    expect(reached()).toEqual([
+      {
+        kind: 'reached',
+        entity: city.world.occupant(8, 13),
+        homes: [city.world.occupant(8, 19)],
+        needs: 1 << coverBit('education'),
+      },
+    ]);
+    // Undone, it goes back to where the homes it reaches had Education all along.
+    expect(undo(city, back)).toBeNull();
+    expect(city.world.occupant(8, 10)).toBeGreaterThanOrEqual(0);
     expect(reached()).toEqual([]);
   });
 });

@@ -359,14 +359,16 @@ export function move(city: City, id: number, tx: number, ty: number, variant?: n
   const def = BUILDINGS[before.def] as BuildingDef;
   const problem = placeProblem(city, def, tx, ty, id);
   if (problem) return problem;
-  w.remove(id);
-  const tiles = natureUnder(w, def, tx, ty);
-  if (w.place(before.def, tx, ty, look, w.now, before.cond) < 0) {
-    // The rules above said it fits; if the world disagrees, the building must not be lost on the way.
-    w.restore(before.def, before.x, before.y, before.variant, before.cond);
-    return 'blocked';
-  }
-  return change({ tiles, removed: [before], added: [{ ...before, x: tx, y: ty, variant: look }] });
+  return city.economy.together(() => {
+    w.remove(id);
+    const tiles = natureUnder(w, def, tx, ty);
+    if (w.place(before.def, tx, ty, look, w.now, before.cond) < 0) {
+      // The rules above said it fits; if the world disagrees, the building must not be lost on the way.
+      w.restore(before.def, before.x, before.y, before.variant, before.cond);
+      return 'blocked';
+    }
+    return change({ tiles, removed: [before], added: [{ ...before, x: tx, y: ty, variant: look }] });
+  });
 }
 
 /**
@@ -453,12 +455,14 @@ export function undo(city: City, ch: Change): UndoProblem | null {
   if (ch.paid.lt(0) && !city.economy.canAfford(ch.paid.neg())) return 'coins';
   const back = negate(ch.stock);
   if (!city.economy.hasMaterials(back)) return 'materials';
-  for (const id of added) w.remove(id);
-  for (let i = ch.tiles.length - 1; i >= 0; i--) {
-    const t = ch.tiles[i] as TileBefore;
-    w.restoreTile(t.x, t.y, t.cover, t.nature);
-  }
-  for (const r of ch.removed) w.restore(r.def, r.x, r.y, r.variant, r.cond);
+  city.economy.together(() => {
+    for (const id of added) w.remove(id);
+    for (let i = ch.tiles.length - 1; i >= 0; i--) {
+      const t = ch.tiles[i] as TileBefore;
+      w.restoreTile(t.x, t.y, t.cover, t.nature);
+    }
+    for (const r of ch.removed) w.restore(r.def, r.x, r.y, r.variant, r.cond);
+  });
   for (const [px, py] of ch.plots) city.land.release(px, py);
   city.economy.pay(ch.paid.neg());
   city.economy.spend(back);
