@@ -6,12 +6,12 @@ Version **0.0.1 is the first full release.** Everything before it is a developme
 
 | | |
 |---|---|
-| **Current milestone** | M5 Life: finished (2026-12-07). M6 waits for the owner's permission. |
-| **Status** | M5 is finished. The city lives: citizens on the pavements (children, adults in hats, workers in overalls), cars, vans, lorries and buses in the traffic, chimney smoke and building dust, animated buildings, a name and a thought when a citizen is clicked, boats on every water and the blimp; the amount of what moves follows the computer. Left alone for two minutes at zoom 3, 1 and 1/4 it stayed busy and nothing got stuck (review sheet `docs/art/review/m5-life.png`). |
-| **Open with the owner** | 1. Watch the city for a couple of minutes at zoom 3, 1 and 1/4, by day and at night: is it pleasant to watch? 2. Question 62, the new art of M5 and how busy the city is (its default is applied). 3. Permission to start M6. |
-| **Next action** | Wait for the owner. Until M6 is allowed, only documents, answers and fixes the owner asks for. |
+| **Current milestone** | M6 Management layer: in development (allowed 2026-12-07). |
+| **Status** | M5 is finished and the owner kept its art (question 62). M6 starts with the interface's look as a game (question 63), then the management systems. |
+| **Open with the owner** | Question 63, when the interface gets its look (its default, first in M6, is applied). |
+| **Next action** | Build M6 item by item, in the order of the list below. When M6 is finished, stop and ask before M7. |
 
-Permission is given milestone by milestone. M6 does not start until the owner says so.
+Permission is given milestone by milestone. M7 does not start until the owner says so.
 
 ## How to use this file
 
@@ -155,6 +155,7 @@ Checked on 2026-12-07 in the built game, in a town of 1,500 buildings with the c
 
 ## M6. Management layer
 
+- [ ] The interface's look as a game (question 63): icons for every number, tab, tool and panel; the top bar with the city's banner and rank badge; a build bar of big picture cards with prices; panel buttons with badges; the development panels out of the way
 - [ ] Materials, recipes, stockpile, storage, auto-sale of surplus
 - [ ] Production chain to Planks and Goods; City Ledger panel
 - [ ] Power supply and demand; brownouts when power is short

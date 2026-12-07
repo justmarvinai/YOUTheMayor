@@ -2,7 +2,7 @@
 
 ## Status
 
-**One question is open: 62**, the new art of M5 and how busy the city is. Its recommended default is applied until you say otherwise. Milestone M5 (life) is finished; M6 waits for your permission.
+**One question is open: 63**, when the interface gets its game look. Its recommended default is applied until you say otherwise. Milestone M6 (management layer) is in development.
 
 - 2026-12-06: you answered questions 2, 3, 4 and 5 and accepted the recommended default (★) for everything else.
 - 2026-12-06: you accepted the defaults for all six follow-up questions (5a and 53 to 57) and gave permission to start coding milestone M1.
@@ -15,6 +15,7 @@
 - 2026-12-07: milestone M4 is finished. To bring the first rank to about ten minutes, every income was halved (decision 56). M5 waits for your permission.
 - 2026-12-07: you answered question 61 ("as you recommend": the art of M4 stays as it is) and gave permission to start milestone M5.
 - 2026-12-07: milestone M5 is finished, with question 62 about its new art and how busy the city is. M6 waits for your permission.
+- 2026-12-07: you answered question 62 ("all your recommendation": the art and the life of M5 stay as they are), said that everything feels good but the interface is still very bare-bones and does not look like a fun game, and gave permission to start milestone M6. Question 63 answers how the interface was planned and when it gets its look.
 
 Your answers changed the plan in three big ways:
 
@@ -27,6 +28,15 @@ New questions that come up during development are added at the top of this file,
 ---
 
 # Part 0. Questions from development
+
+### 63. When the interface gets its game look
+You said the interface is still very bare-bones and does not look like a fun game. How it was planned: M4 built a first working HUD (the top bar, the rank, the build bar, the building card, the upgrades panel, the banners) from the parts the art bible defines (panels, buttons, slots, progress bars, the Jersey 10 type), and the development panels (Debug, Saves, Stress city) and a temporary title screen sit beside it. Each milestone adds its own panels: materials, the City Ledger and the overlays in M6, the City Watch in M7, and so on. M11 brings the real title screen, settings and save screens. A pass that gives the whole interface its look as a game (an icon for every number, tab and tool, a build bar of big pictures with prices, a top bar that reads at a glance, more motion) was not planned as such: it would have fallen to the polish of M14, which is far too late.
+
+- ★ **A.** Do it now, as the first item of M6: icons drawn in code for every number, tab, tool and panel; a top bar with the city's name on a banner and its rank as a badge; a build bar of big picture cards with their prices; panel buttons with badges; the development panels out of the way. You get a review sheet of the new look first. The new panels of M6 (materials, the Ledger, overlays, the placement preview) are then built in it.
+- **B.** After M6, as a short milestone of its own.
+- **C.** Keep the plan: the title and settings in M11, the rest in the polish of M14.
+
+**Answer:** none yet; the default (A) is applied, as you asked for new questions. Say so if you would rather have B or C.
 
 ### 62. The new art of M5, and how busy the city is
 Milestone M5 brings the city to life, with new art drawn in the style of the art bible next to your reference citizens and car (which are unchanged). Five sheets in `docs/art/review/`:
@@ -43,6 +53,8 @@ Choices worth a look: about one person in eight is a child and one in five wears
 - **B.** Change a figure, a vehicle, a boat or the blimp (say which and what you see).
 - **C.** Busier or calmer streets: more or fewer people or vehicles out at a time.
 - **D.** Change the smoke: more, less, or a different colour.
+
+**Answer (2026-12-07):** "All your recommendation": A, the art and the life of M5 stay as they are.
 
 ### 61. The new art of M4: four buildings, the first decorations, the Dirt Track
 Milestone M4 brings the first content drawn new for this game, in the style of the art bible and with its helpers; your reference art is unchanged. Three sheets in `docs/art/review/`:

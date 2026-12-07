@@ -140,6 +140,11 @@ Milestone M5, "Life" (2026-12-07):
 - **The milestone's check.** The game was left alone for two minutes at a time in a town of 1,500 buildings: at zoom 3 by day and at night, at zoom 1 and at zoom 1/4, with the clock running and the automatic performance setting on. People, cars, vans, lorries and buses came and went the whole time (at zoom 1, some 1,900 people and 600 vehicles in two minutes), nobody stood still for more than about three seconds, the boats sailed, the blimp came over in every run, the detail stayed at 100% and nothing went wrong. Review sheet `docs/art/review/m5-life.png`.
 - M5 is finished. M6 waits for the owner's permission; `AGENTS.md` now says "WAITING FOR THE OWNER".
 
+After M5 (2026-12-07):
+
+- The owner kept the art and the life of M5 as they are (question 62), said that the interface still looks bare-bones and not like a fun game, and gave permission to start milestone M6 (management layer). `AGENTS.md` now says "IN DEVELOPMENT, milestone M6".
+- Question 63: the interface gets its look as a game first in M6, before M6 adds its panels (the recommended default, applied).
+
 ### Changed
 
 The plan was updated on 2026-12-06 with the owner's answers to questions 2, 3, 4 and 5. Every other question keeps its recommended default.

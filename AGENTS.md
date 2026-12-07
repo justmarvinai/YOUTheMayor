@@ -8,10 +8,10 @@ Working rules for any AI coding agent in this repository. `CLAUDE.md` imports th
 
 ## 0. Development gate (read this first)
 
-> **STATUS: WAITING FOR THE OWNER. Milestone M5 (life) is finished; M6 is not allowed yet.**
+> **STATUS: IN DEVELOPMENT, milestone M6 (management layer).**
 >
 > The project owner has said: *"You will NEVER start coding without me allowing you to."*
-> Permission was given for M1, M2, M3, M4 and then M5 (2026-12-07: "Start with M5"). M5 was finished on 2026-12-07. Permission does not cover M6: until the owner allows M6, only documents, answers to the owner's questions and fixes to finished milestones that the owner asks for may be written. Update this box whenever the owner allows the next milestone, and record it in `CHANGELOG.md`.
+> Permission was given for M1, M2, M3, M4, M5 and then M6 (2026-12-07: "Start with M6"). Permission covers M6 only, including the interface look that question 63 put at its start. When M6 is finished, stop, report and wait: M7 needs its own permission. Update this box whenever the owner allows the next milestone, and record it in `CHANGELOG.md`.
 
 Approval of one milestone or feature is not approval of the next thing that looks related. When in doubt, ask.
 
