@@ -11,3 +11,6 @@ art-out/
 .env
 .env.*
 *.tsbuildinfo
+
+# Temporary git worktrees of helper agents
+.claude/worktrees/
