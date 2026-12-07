@@ -34,7 +34,13 @@ bulk cost of k more = base × growth^n × (growth^k − 1) / (growth − 1)
 
 Higher tiers also cost materials. Material costs grow more slowly than coin costs so the production chain stays relevant without becoming a wall.
 
-Demolishing refunds exactly what the last one cost, so building and removing is neutral.
+```
+materials(type, n) = ⌈amount(type) × growth(type) ^ (n ÷ 2)⌉        for each material of its bill
+```
+
+As built in M6 (decision 66): Bakery 10 Wood, General Store 10 Planks, Sawmill 20 Wood, Workshop 25 Planks. The 30th Sawmill costs about 5 times the first one's Wood where its coins are about 27 times.
+
+Demolishing refunds exactly what the last one cost, materials included, so building and removing is neutral. Undoing a demolition needs the coins and the materials back.
 
 ## 3. Output of a building
 
@@ -55,7 +61,7 @@ localMult = (1 + synergies) × (1 + road) × (1 + power) × (1 + beauty) × over
 
 | Term | Value |
 |---|---|
-| Synergies | Sum of the building's neighbour bonuses, each capped. Typical total cap +150%. |
+| Synergies | Sum of the building's neighbour bonuses, each capped. Typical total cap +150%. Each is cap × (1 − e^(−count × each ÷ cap)): about +each for the first, never quite the cap (decision 67). |
 | Road | +25% if a road or lane touches the footprint |
 | Power | +100% × (supply ÷ demand, at most 1) for buildings that use power |
 | Beauty | Up to +50% from decorations nearby, with diminishing returns |
@@ -169,6 +175,17 @@ As built in M6 (decision 65; the numbers are starting values for M8):
 - A tick runs in stages: producers first, then the works whose highest input is tier 1, then tier 2, and so on. Works of one stage that want the same material share what there is in proportion. A shop's stock bonus follows the share it got.
 - Room = the material's own room × (1 + the sum of every building's `storage` share) × the `storage` stat. Surplus sells for value × 50% × the `sale` stat. Both open at Village; a Hamlet keeps everything without limit.
 - A harvest by hand goes into the stockpile; the next tick sells what does not fit.
+
+The first chain (M6), per building at base, before multipliers:
+
+| Building | Rank | Takes a second | Gives a second |
+|---|---|---|---|
+| Lumber Camp | 2 | | 0.5 Wood; +8% a tree within 3 tiles, at most +100% |
+| Sawmill | 2 | 0.5 Wood | 0.25 Planks |
+| Workshop | 3 | 0.5 Planks | 0.2 Goods |
+| General Store (stock) | 2 | 0.1 Goods | its stock bonus |
+
+- The City Ledger opens at Village with the stockpile (question 64, decision 68). A line is amber while the buildings that use its material got less than they wanted. Its hint follows the chain down to the first material that is missing, and names the open type that makes it which the city owns most of, and how many more: the gap ÷ what one would make at the average spot of those the city has.
 
 ## 7. Hands-on bonuses
 

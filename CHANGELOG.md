@@ -164,6 +164,24 @@ Milestone M6, "Management layer" (in progress):
   - The Food plate in the top bar shows how full its room is with a thin line, which turns gold when it is full and selling. Its tip says how much is made and used each second, and what the surplus earns.
   - Warehouses (more room) and a Trading Post (a better price) only need their buildings, which come later in M6.
   - Save format 4. Older saves load as they were: their Food moves into the stockpile. A stored sample save of format 3 proves it.
+- **The first production chain**, with new art (review sheet `docs/art/review/m6-chain.png`).
+  - Two new buildings at Village. The **Lumber Camp** fells Wood: a log cabin with a sawhorse, a stump with an axe and a pile of logs. The **Sawmill** turns Wood into Planks; its saw turns in the open door.
+  - A Lumber Camp fells more among trees. Each tree within 3 tiles adds about 8%, a little less for each one after the first, up to twice as much in a forest. Trees of the forest count, and so do Garden Trees and Pines from the Decor tab, so a camp in an open meadow can have a grove of its own. A felled tree counts at once (a road or a building on it, the bulldozer), and undo plants it back.
+  - From Town the **Workshop** can be built. It turns Planks into Goods, and the General Store sells the Goods: its stock bonus comes with them.
+- **Some buildings cost materials as well as coins.** The Bakery costs 10 Wood, the General Store 10 Planks, the Sawmill 20 Wood and the Workshop 25 Planks.
+  - Each one more costs a little more. The materials grow much more slowly than the coins.
+  - The price on a build-bar card shows them with their icons, in red while the stockpile is short. Trying to build without them says what is missing.
+  - Demolishing gives back exactly what the last one cost, materials included. Undoing a demolition needs them back.
+- **The City Ledger** opens at Village together with the stockpile. Open it with the L key, the Ledger button at the bottom right, or a click on a material in the top bar.
+  - It has one line for each material the city has, makes or uses. A line shows how much is stored and how full its room is, then what is made, used and gained a second.
+  - A line turns amber when the buildings that use the material want more than there is, and it says what to build. It follows the chain down: Planks that are short for want of Wood say "Short of Wood to make it: build 1 more Lumber Camp". The number of buildings it asks for comes from what one of them makes where the city has them.
+  - A material that nothing in the city can make yet says at which rank its building opens.
+  - A line that is fine says whether there is enough, how long the stock will last, or what the surplus sells for.
+  - The button's badge counts the amber lines.
+- The card of a works says what it makes a second, beside the icon of the material. A "Supplied" line shows how well each input is supplied, and a Lumber Camp's card counts its trees.
+- Seven new icons: Wood, Stone, Planks, Bricks, Goods, the Ledger, and the Industry tab, which showed Food's wheat until now. There are two new build-bar miniatures too.
+- Fixed: a chain that made exactly what it used counted as a hair short (a rounding error), so the Ledger would have asked for a building that was not needed.
+- One new question for the owner: 64, when the City Ledger opens. The content bible had it at Borough; the default puts it at Village, with the stockpile.
 
 ### Changed
 

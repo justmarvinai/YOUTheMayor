@@ -81,9 +81,9 @@ Produce and process materials.
 | Name | Size | Rank | Does | Look |
 |---|---|---|---|---|
 | Farm Field ✔ | 3×2 | 1 | Food. Four growth stages, several crops. | Fenced soil rows, scarecrow |
-| Lumber Camp | 3×2 | 2 | Wood. Stronger near trees. | Log piles, saw horse, small hut |
+| Lumber Camp ✔ M6 | 3×2 | 2 | Wood. Stronger near trees. | Log piles, saw horse, small hut |
 | Quarry | 3×3 | 2 | Stone. Stronger on a deposit. | Stepped pit, wooden crane |
-| Sawmill | 3×2 | 2 | Wood → Planks | Open shed, spinning blade, plank stack |
+| Sawmill ✔ M6 | 3×2 | 2 | Wood → Planks | Open shed, spinning blade, plank stack |
 | Fishing Hut | 2×2 | 2 | Food. Needs a coast. | Pier, drying nets, rowing boat |
 | Workshop ✔ | 3×2 | 3 | Planks → Goods | Sawtooth roof, striped chimney |
 | Windmill | 2×2 | 3 | Boosts farms nearby | Turning sails |
@@ -255,9 +255,9 @@ Population targets are placeholders until balancing. The twelve ranks are paced 
 | # | Rank | Population | Also needs | Unlocks (besides buildings) |
 |---|---|---|---|---|
 | 1 | Hamlet | 0 | | Roads, building, bubbles, decorations |
-| 2 | Village | 50 | 1 Market Stall | Materials, breakdowns and minigames, upgrades shop, land plots, first needs |
+| 2 | Village | 50 | 1 Market Stall | Materials and the City Ledger (question 64), breakdowns and minigames, upgrades shop, land plots, first needs |
 | 3 | Town | 250 | 1 Fountain Plaza | Skill tree, power, requests board, first advisor, overlays, **City Watch and trouble** |
-| 4 | Borough | 1,000 | 1 School | Policies, brushes and blueprints, City Ledger, dilemmas, first disasters |
+| 4 | Borough | 1,000 | 1 School | Policies, brushes and blueprints, dilemmas, first disasters |
 | 5 | City | 5,000 | 1 landmark | Landmarks, festivals, new Town Hall look |
 | 6 | Big City | 25,000 | 3 needs at 80% | Trade, weather, photo mode |
 | 7 | Metropolis | 100,000 | 1 Stadium or Airport | Second biome content, tourists |

@@ -35,6 +35,12 @@ export interface Flow {
 
 const NO_FLOW: Flow = { made: ZERO, used: ZERO, sold: ZERO };
 
+/**
+ * A share of what was wanted, at most 1. Rounding in the sums leaves a chain that makes exactly what it uses a hair
+ * short (0.9999999999999999), which the Ledger would show in amber: within a billionth of all of it counts as all.
+ */
+const whole = (share: number): number => (share > 1 - 1e-9 ? 1 : share);
+
 export class Stockpile {
   /** How much of each material the city holds, by index in MATERIALS. */
   readonly amount: Decimal[] = MATERIALS.map(() => ZERO);
@@ -89,7 +95,7 @@ export class Stockpile {
       for (const w of stage) for (const [i, r] of w.takes) need[i] = (need[i] as Decimal).plus(r.times(seconds));
       for (let i = 0; i < M; i++) {
         const n = need[i] as Decimal;
-        share[i] = n.gt(0) ? Math.min(1, (have[i] as Decimal).div(n).toNumber()) : 1;
+        share[i] = n.gt(0) ? whole((have[i] as Decimal).div(n).toNumber()) : 1;
         if (n.gt(0)) this.supplied[i] = share[i] as number;
       }
       for (const w of stage) {

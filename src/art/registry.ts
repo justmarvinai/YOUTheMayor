@@ -9,6 +9,7 @@ import type { Pix } from './pix';
 import { ellShadow, type Sprite, spr } from './sprite';
 import { BLIMP_FRAMES, blimp } from './sprites/blimp';
 import { boatSprites } from './sprites/boats';
+import { chainMinis, lumberCamp, SAW_FRAMES, sawBlade, sawmill } from './sprites/chain';
 import { flagFrame, fountain, townHall } from './sprites/civic';
 import { decorMinis, decorSprites } from './sprites/decor';
 import { fleetSprites } from './sprites/fleet';
@@ -129,6 +130,10 @@ export interface SpriteSet {
   folk: [string, Sprite[]][];
   /** Buses, vans and lorries in their four views. */
   fleet: [string, CarSet][];
+  /** Milestone M6: the first production chain. The blade is the sawmill's moving part. */
+  lumberCamp: Sprite;
+  sawmill: Sprite;
+  sawBlade: Sprite[];
 }
 
 export interface Art {
@@ -292,6 +297,9 @@ function buildSprites(): SpriteSet {
     boats: boatSprites([0, 7, 13, 18].map(look)),
     folk: folkSprites((i) => ({ ...look(i), pants: pants[(i * 2) % 5] as string })),
     fleet: fleetSprites(),
+    lumberCamp: lit(lumberCamp()),
+    sawmill: lit(sawmill()),
+    sawBlade: Array.from({ length: SAW_FRAMES }, (_, k) => sawBlade(k)),
     blimp: (['r', 'l'] as const).flatMap((d) =>
       Array.from({ length: BLIMP_FRAMES }, (_, k): [string, Sprite] => [
         `sky.blimp.${d}.f${k}`,
@@ -305,6 +313,7 @@ function buildSprites(): SpriteSet {
 function newMinis(decor: readonly [string, Sprite][]): [string, Sprite][] {
   const list: [string, Pix][] = [
     ...villageMinis(),
+    ...chainMinis(),
     ...decorMinis(decor),
     ['dirt', wayMini(dirtTrack)],
     ['gravel', wayMini(gravelPath)],
@@ -334,6 +343,9 @@ function indexSprites(S: SpriteSet): { sprites: Map<string, Sprite>; glows: Map<
   });
   add('industry.workshop', S.workshop);
   add('industry.workshop.broken', S.workshopBroken);
+  add('industry.lumber-camp', S.lumberCamp);
+  add('industry.sawmill', S.sawmill);
+  each('industry.sawmill.blade.f', S.sawBlade);
   add('shop.market-stall', S.market);
   add('shop.bank', S.bank);
   add('civic.town-hall', S.hall);

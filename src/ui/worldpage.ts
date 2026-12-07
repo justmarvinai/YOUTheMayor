@@ -387,6 +387,7 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     } else if (key === 'escape') {
       if (!tools.cancel() && !hud?.closePanel() && savePanel.isOpen) savePanel.close();
     } else if (key === 'u') hud?.togglePanel('upgrades');
+    else if (key === 'l') hud?.togglePanel('ledger');
     else if (key === 'r') tools.rotate();
     else if (key === 'b') tools.toggle({ kind: 'bulldoze' });
     else if (key === 'v') tools.toggle({ kind: 'move' });

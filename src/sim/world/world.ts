@@ -25,11 +25,19 @@ export interface WorldListener {
   removing(id: number): void;
   /** The road or path on a tile changed. */
   covered(tx: number, ty: number): void;
+  /**
+   * What grows on the tiles of a rectangle (corners included) changed: a tree was felled or planted back, or a
+   * road or a building cleared it. Told after the tiles changed, and after `placed` when a building cleared them.
+   */
+  grown(x0: number, y0: number, x1: number, y1: number): void;
 }
 
 export class World {
   readonly terrain: Terrain;
-  /** Told of every building placed or removed and every change of cover. Restoring a saved chunk is not told. */
+  /**
+   * Told of every building placed or removed and every change of cover or of what grows on a tile. Restoring a
+   * saved chunk is not told.
+   */
   listener: WorldListener | null = null;
   readonly entities = new EntityTable();
   /** World time in milliseconds. Whoever runs the world advances it. */
@@ -170,6 +178,7 @@ export class World {
     c.nature[k] = code;
     this.edited.add(packXY(c.cx, c.cy));
     this.touch(tx, ty);
+    this.listener?.grown(tx, ty, tx, ty);
   }
 
   /** True if a road or path may be laid here: dry, free ground. */
@@ -184,7 +193,8 @@ export class World {
     const k = mod(ty, CHUNK_TILES) * CHUNK_TILES + mod(tx, CHUNK_TILES);
     if (c.cover[k] === cover) return true;
     c.cover[k] = cover;
-    if (cover !== COVER_NONE) c.nature[k] = NATURE_NONE;
+    const felled = cover !== COVER_NONE && c.nature[k] !== NATURE_NONE;
+    if (felled) c.nature[k] = NATURE_NONE;
     this.edited.add(packXY(c.cx, c.cy));
     // The four neighbours change their auto-tile too, and they may lie in another region.
     this.touch(tx, ty);
@@ -193,6 +203,7 @@ export class World {
     this.touch(tx, ty - 1);
     this.touch(tx, ty + 1);
     this.listener?.covered(tx, ty);
+    if (felled) this.listener?.grown(tx, ty, tx, ty);
     return true;
   }
 
@@ -205,6 +216,7 @@ export class World {
     const k = mod(ty, CHUNK_TILES) * CHUNK_TILES + mod(tx, CHUNK_TILES);
     if (c.cover[k] === cover && c.nature[k] === nature) return;
     const covered = c.cover[k] !== cover;
+    const grown = c.nature[k] !== nature;
     c.cover[k] = cover;
     c.nature[k] = nature;
     this.edited.add(packXY(c.cx, c.cy));
@@ -214,6 +226,7 @@ export class World {
     this.touch(tx, ty - 1);
     this.touch(tx, ty + 1);
     if (covered) this.listener?.covered(tx, ty);
+    if (grown) this.listener?.grown(tx, ty, tx, ty);
   }
 
   // ── entities ──────────────────────────────────────────────────────────────────────────
@@ -258,6 +271,7 @@ export class World {
     cond: number,
   ): number {
     const id = this.entities.add(defIndex, tx, ty, variant, born, cond);
+    let cleared = false;
     for (let j = 0; j < def.fh; j++)
       for (let i = 0; i < def.fw; i++) {
         const c = this.at(tx + i, ty + j);
@@ -267,6 +281,7 @@ export class World {
         if (c.nature[k] !== NATURE_NONE) {
           c.nature[k] = NATURE_NONE;
           this.edited.add(packXY(c.cx, c.cy));
+          cleared = true;
         }
         this.touch(tx + i, ty + j);
       }
@@ -275,6 +290,7 @@ export class World {
     if (list) list.push(id);
     else this.byRegion.set(key, [id]);
     this.listener?.placed(id);
+    if (cleared) this.listener?.grown(tx, ty, tx + def.fw - 1, ty + def.fh - 1);
     return id;
   }
 

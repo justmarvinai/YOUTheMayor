@@ -53,6 +53,18 @@ export function footShadow(cx: number, cy: number, rx: number, ry: number): Pix 
   return p;
 }
 
+/**
+ * The ground shadow of a building made of separate parts (a hut, a pile, a shed): each part's footprint, given as
+ * [x, y, w, h] in footprint pixels, swept toward the bottom-right as `sweepShadow` sweeps a whole footprint, so open
+ * ground between the parts stays in the sun.
+ */
+export function partShadow(fw: number, fh: number, parts: readonly (readonly [number, number, number, number])[], len: number): Pix {
+  const p = new Pix(fw * 16 + len, fh * 16 + Math.ceil(len / 2));
+  for (const [x, y, w, h] of parts) for (let i = 0; i <= len; i++)
+    p.rect(x + i, y + Math.floor(h * 0.45) + (i >> 1), w, Math.ceil(h * 0.55), SHADOW_INK);
+  return p;
+}
+
 /** A sprite small enough to be its own build-bar miniature, standing at the bottom middle of 24×24. */
 export function fitMini(s: Pix): Pix {
   const p = new Pix(24, 24);

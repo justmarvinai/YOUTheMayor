@@ -8,7 +8,7 @@
 // tick is the number of building types.
 import { D, type Decimal, ZERO } from '../core/decimal';
 import { hash2, type Stream } from '../core/rng';
-import { BUILDINGS, type BuildingDef, mainOutput, produces } from '../data/buildings';
+import { BUILDINGS, type BuildingDef, mainOutput, produces, type Synergy } from '../data/buildings';
 import { ROAD_BONUS } from '../data/covers';
 import { ECONOMY } from '../data/economy';
 import { MATERIAL_DEFS, MATERIALS, type MaterialId } from '../data/materials';
@@ -18,6 +18,7 @@ import { PointGrid } from './auras';
 import { Modifiers } from './modifiers';
 import { Scheduler, type Timer } from './scheduler';
 import { MATERIAL_INDEX, Stockpile, type Work } from './stockpile';
+import { NATURE_TREE_FIRST, NATURE_TREE_LAST } from './world/terrain';
 import type { World, WorldListener } from './world/world';
 
 const N = BUILDINGS.length;
@@ -30,6 +31,30 @@ export const BEAUTY_RADIUS = 3;
 const CUSTOMER_REACH = Math.max(0, ...BUILDINGS.map((d) => d.customers?.radius ?? 0));
 /** How far the top-left tile of a shop with customers can lie from its far edge: its widest footprint, less one. */
 const SHOP_SPAN = Math.max(0, ...BUILDINGS.map((d) => (d.customers ? Math.max(d.fw, d.fh) - 1 : 0)));
+/** The types with customers: a change of residents asks only them again. */
+const SHOPS = Uint8Array.from(BUILDINGS, (d) => (d.customers ? 1 : 0));
+/**
+ * For each tag that some synergy counts (docs/GDD.md section 6.5): the types that count it, and the widest radius
+ * they count it in. When something of the tag comes or goes, only those types within that radius are asked again.
+ */
+const TAGS: ReadonlyMap<string, { readonly users: Uint8Array; readonly reach: number }> = new Map(
+  [...new Set(BUILDINGS.flatMap((d) => (d.synergies ?? []).map((s) => s.from)))].map((tag) => {
+    const users = new Uint8Array(N);
+    let reach = 0;
+    BUILDINGS.forEach((d, i) => {
+      for (const s of d.synergies ?? [])
+        if (s.from === tag) {
+          users[i] = 1;
+          reach = Math.max(reach, s.radius);
+        }
+    });
+    return [tag, { users, reach }];
+  }),
+);
+/** What grows by itself and counts as a tag: every tree of the forest is a `tree`. */
+const NATURE_TAGS: Readonly<Record<string, (code: number) => boolean>> = {
+  tree: (code) => code >= NATURE_TREE_FIRST && code <= NATURE_TREE_LAST,
+};
 /** Input within this long counts as being at the game: bubbles appear only then. */
 const ATTENDED_MS = 3 * 60_000;
 /** The City Rank from which the stockpile has room and sells what does not fit (docs/CONTENT.md section 10). */
@@ -58,6 +83,33 @@ export function nextMilestone(n: number): number {
 export const beautyBonus = (points: number): number =>
   points <= 0 ? 0 : ECONOMY.beauty.cap * (1 - Math.exp(-points / ECONOMY.beauty.scale));
 
+/**
+ * The bonus of a synergy with `count` of its things near: about +each for the first, a little less for every one
+ * after, and never quite the cap (docs/GDD.md section 6.5: caps and diminishing returns).
+ */
+export const synergyBonus = (s: Synergy, count: number): number =>
+  count <= 0 ? 0 : s.cap * (1 - Math.exp(-(count * s.each) / s.cap));
+
+/** Amounts of materials: what something costs from the stockpile, or, negative, what it gives back. */
+export type Bill = readonly (readonly [MaterialId, Decimal])[];
+
+/** The same amounts the other way round: what was taken is given back. */
+export const negate = (bill: Bill): Bill => bill.map(([m, a]) => [m, a.neg()] as const);
+
+/** Two bills as one, each material once. */
+export function addBills(a: Bill, b: Bill): Bill {
+  const sum = new Map<MaterialId, Decimal>();
+  for (const [m, v] of [...a, ...b]) sum.set(m, (sum.get(m) ?? ZERO).plus(v));
+  return [...sum].filter(([, v]) => !v.eq(0));
+}
+
+/** One synergy of a building at a spot: how many of its things are near, and the bonus they give. */
+export interface SynergyTerm {
+  readonly from: string;
+  readonly count: number;
+  readonly bonus: number;
+}
+
 /** What a building's own spot gives it. Each is a bonus: 0.25 is +25%. */
 export interface LocalTerms {
   road: number;
@@ -67,7 +119,12 @@ export interface LocalTerms {
   customers: number;
   /** Residents within the shop's reach. */
   residents: number;
+  /** All its synergies together, and each of them. */
+  synergy: number;
+  synergies: readonly SynergyTerm[];
 }
+
+const NO_SYNERGIES: readonly SynergyTerm[] = [];
 
 export interface Bubble {
   readonly key: number;
@@ -124,6 +181,8 @@ export class Economy implements WorldListener {
   readonly beauty = new PointGrid();
   /** Citizens of homes, on the middle tile of each home. */
   readonly residents = new PointGrid();
+  /** For each tag that a synergy counts, one point on the middle tile of every building that carries it. */
+  private readonly tagged = new Map<string, PointGrid>([...TAGS.keys()].map((tag) => [tag, new PointGrid()]));
   population = 0;
   /** World time of the player's last input. */
   lastInput = 0;
@@ -181,6 +240,30 @@ export class Economy implements WorldListener {
       : D(c.growth)
           .pow(n - 1)
           .times(c.base);
+  }
+
+  /**
+   * The materials the next building of a type costs from the stockpile: amount × growth ^ (owned ÷ 2), rounded up
+   * to whole units, so they grow more slowly than its price in coins (docs/ECONOMY.md section 2). Most cost none.
+   */
+  materialPrice(def: number): Bill {
+    return bill(BUILDINGS[def] as BuildingDef, this.count[def] as number);
+  }
+
+  /** What demolishing one gives back of them: exactly what the last one cost. */
+  materialRefund(def: number): Bill {
+    const n = this.count[def] as number;
+    return n > 0 ? bill(BUILDINGS[def] as BuildingDef, n - 1) : [];
+  }
+
+  /** Whether the stockpile holds everything a bill asks for. */
+  hasMaterials(b: Bill): boolean {
+    return b.every(([m, a]) => !a.gt(0) || this.stockpile.get(m).gte(a));
+  }
+
+  /** Take what a bill asks for from the stockpile; what it gives back (negative amounts) is put in. */
+  spend(b: Bill): void {
+    for (const [m, a] of b) this.stockpile.add(m, a.neg());
   }
 
   /** The price of the next land plot, after `bought` plots. */
@@ -283,6 +366,33 @@ export class Economy implements WorldListener {
     return this.stockpile.supplied[MATERIAL_INDEX.get(m) as number] as number;
   }
 
+  /** What the city's works and shops want of a material a second, running at full pace. */
+  demand(m: MaterialId): Decimal {
+    this.refresh();
+    const i = MATERIAL_INDEX.get(m) as number;
+    let sum = ZERO;
+    for (const stage of this.stages)
+      for (const w of stage) for (const [k, r] of w.takes) if (k === i) sum = sum.plus(r);
+    return sum;
+  }
+
+  /** The pace the buildings of a type ran at in the last tick, 0 to 1: below 1 when what they take ran short. */
+  paceOf(def: number): number {
+    return this.stockpile.pace[def] as number;
+  }
+
+  /** What one building makes of its main material a second, as it stands now, at the pace of its type. */
+  outputOf(id: number): Decimal {
+    const e = this.world.entities;
+    if (!e.alive(id)) return ZERO;
+    const d = e.def[id] as number;
+    const out = mainOutput(BUILDINGS[d] as BuildingDef);
+    if (!out) return ZERO;
+    return this.typeFactor(d)
+      .times(this.global)
+      .times(out.perSecond * (this.local[id] as number) * this.paceOf(d));
+  }
+
   /** Room for a material in the stockpile, or null while it has no limit (before the stockpile opens). */
   roomFor(m: MaterialId): Decimal | null {
     this.refresh();
@@ -359,14 +469,41 @@ export class Economy implements WorldListener {
       residents = this.residents.sum(x - c.radius, y - c.radius, x + def.fw - 1 + c.radius, y + def.fh - 1 + c.radius);
       customers = Math.min(c.cap, (residents / c.per) * c.step);
     }
-    return { road, beauty: beautyBonus(beautyPoints), beautyPoints, customers, residents };
+    let synergy = 0;
+    let synergies = NO_SYNERGIES;
+    if (def.synergies) {
+      synergies = def.synergies.map((s) => {
+        const count = this.countTag(
+          s.from,
+          x - s.radius,
+          y - s.radius,
+          x + def.fw - 1 + s.radius,
+          y + def.fh - 1 + s.radius,
+        );
+        const bonus = synergyBonus(s, count);
+        synergy += bonus;
+        return { from: s.from, count, bonus };
+      });
+    }
+    return { road, beauty: beautyBonus(beautyPoints), beautyPoints, customers, residents, synergy, synergies };
   }
 
-  /** A building's local multiplier at a spot: (1 + road) × (1 + Beauty) × (1 + customers). */
+  /** How many things of a tag are in a rectangle of tiles: buildings that carry it, and what grows there by itself. */
+  countTag(tag: string, x0: number, y0: number, x1: number, y1: number): number {
+    let n = this.tagged.get(tag)?.sum(x0, y0, x1, y1) ?? 0;
+    const grows = NATURE_TAGS[tag];
+    if (grows) {
+      const w = this.world;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (grows(w.nature(x, y))) n++;
+    }
+    return n;
+  }
+
+  /** A building's local multiplier at a spot: (1 + synergies) × (1 + road) × (1 + Beauty) × (1 + customers). */
   localAt(def: BuildingDef, x: number, y: number): number {
     if (!produces(def)) return 0;
     const t = this.terms(def, x, y);
-    return (1 + t.road) * (1 + t.beauty) * (1 + t.customers);
+    return (1 + t.synergy) * (1 + t.road) * (1 + t.beauty) * (1 + t.customers);
   }
 
   private localOf(id: number): number {
@@ -388,8 +525,8 @@ export class Economy implements WorldListener {
     this.dirty = true;
   }
 
-  /** Look again at every building with a tile in a rectangle, except one. */
-  private around(x0: number, y0: number, x1: number, y1: number, except: number, shopsOnly: boolean): void {
+  /** Look again at every building with a tile in a rectangle, except one; with `only`, at the types it marks. */
+  private around(x0: number, y0: number, x1: number, y1: number, except: number, only: Uint8Array | null): void {
     const w = this.world;
     const e = w.entities;
     const seen = this.seen;
@@ -399,9 +536,23 @@ export class Economy implements WorldListener {
         const id = w.peekOccupant(x, y);
         if (id < 0 || id === except || seen.has(id)) continue;
         seen.add(id);
-        if (shopsOnly && !(BUILDINGS[e.def[id] as number] as BuildingDef).customers) continue;
+        if (only && !only[e.def[id] as number]) continue;
         this.recompute(id);
       }
+  }
+
+  /**
+   * Things of a tag came or went in a rectangle: look again at the buildings near it that count them. Costs
+   * nothing while the city has none of those.
+   */
+  private tagChanged(tag: string, x0: number, y0: number, x1: number, y1: number, except: number): void {
+    const info = TAGS.get(tag);
+    if (!info) return;
+    let owned = false;
+    for (let d = 0; d < N && !owned; d++) owned = info.users[d] === 1 && (this.count[d] as number) > 0;
+    if (!owned) return;
+    const r = info.reach;
+    this.around(x0 - r, y0 - r, x1 + r, y1 + r, except, info.users);
   }
 
   /**
@@ -454,7 +605,8 @@ export class Economy implements WorldListener {
     const d = e.def[id] as number;
     const def = BUILDINGS[d] as BuildingDef;
     if (def.grow && Number.isNaN(e.planted[id] as number)) e.planted[id] = this.sown(id, def.grow);
-    this.addSources(id, def, 1);
+    // Its own local multiplier is worked out below, once: what it changes around it must not ask it too.
+    this.addSources(id, def, 1, id);
     if (id >= this.local.length) {
       const bigger = new Float64Array(Math.max(id + 1, this.local.length * 2));
       bigger.set(this.local);
@@ -478,6 +630,11 @@ export class Economy implements WorldListener {
     for (const [key, b] of this.bubbles) if (b.entity === id) this.bubbles.delete(key);
   }
 
+  grown(x0: number, y0: number, x1: number, y1: number): void {
+    if (!this.listening) return;
+    for (const tag in NATURE_TAGS) this.tagChanged(tag, x0, y0, x1, y1, -1);
+  }
+
   covered(tx: number, ty: number): void {
     if (!this.listening) return;
     const w = this.world;
@@ -499,13 +656,20 @@ export class Economy implements WorldListener {
       this.population += sign * def.home.citizens;
       this.residents.add(cx, cy, sign * def.home.citizens);
       const r = CUSTOMER_REACH;
-      if (r > 0) this.around(cx - r, cy - r, cx + r, cy + r, except, true);
+      if (r > 0) this.around(cx - r, cy - r, cx + r, cy + r, except, SHOPS);
     }
     if (def.beauty) {
       const [cx, cy] = this.centre(id, def);
       this.beauty.add(cx, cy, sign * def.beauty.points);
       const r = BEAUTY_RADIUS;
-      this.around(cx - r, cy - r, cx + r, cy + r, except, false);
+      this.around(cx - r, cy - r, cx + r, cy + r, except, null);
+    }
+    for (const tag of def.tags ?? []) {
+      const grid = this.tagged.get(tag);
+      if (!grid) continue;
+      const [cx, cy] = this.centre(id, def);
+      grid.add(cx, cy, sign);
+      this.tagChanged(tag, cx, cy, cx, cy, except);
     }
   }
 
@@ -550,6 +714,7 @@ export class Economy implements WorldListener {
     this.sumLocal.fill(0);
     this.beauty.clear();
     this.residents.clear();
+    for (const grid of this.tagged.values()) grid.clear();
     this.population = 0;
     const e = this.world.entities;
     if (this.local.length < e.span) this.local = new Float64Array(Math.max(256, e.span));
@@ -565,6 +730,7 @@ export class Economy implements WorldListener {
         this.residents.add(cx, cy, def.home.citizens);
       }
       if (def.beauty) this.beauty.add(cx, cy, def.beauty.points);
+      for (const tag of def.tags ?? []) this.tagged.get(tag)?.add(cx, cy, 1);
       if (def.grow && Number.isNaN(e.planted[id] as number)) e.planted[id] = this.sown(id, def.grow);
     }
     for (let id = 0; id < e.span; id++) {
@@ -770,6 +936,16 @@ export class Economy implements WorldListener {
 
 /** Coins per second of one building of a type, before any multiplier. */
 export const coinBase = (def: BuildingDef): number => (def.home ? def.home.citizens * def.home.rent : (def.coins ?? 0));
+
+/** The materials a type's building costs when the city owns `owned` of them (the rule of materialPrice). */
+function bill(def: BuildingDef, owned: number): Bill {
+  const m = def.cost?.materials;
+  if (!m) return [];
+  const f = D(def.cost?.growth ?? 1).pow(owned / 2);
+  return Object.entries(m)
+    .filter(([, v]) => v)
+    .map(([k, v]) => [k as MaterialId, f.times(v as number).ceil()] as const);
+}
 
 /** The stage of a crop planted `ageMs` ago. The renderer draws the same stage from the same numbers. */
 export function growthStage(grow: { frames: number; stageSeconds: number }, ageMs: number): number {

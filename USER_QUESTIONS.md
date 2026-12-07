@@ -2,7 +2,7 @@
 
 ## Status
 
-**One question is open: 63**, when the interface gets its game look. Its recommended default is applied until you say otherwise. Milestone M6 (management layer) is in development.
+**Two questions are open: 63**, when the interface gets its game look, **and 64**, when the City Ledger opens. Their recommended defaults are applied until you say otherwise. Milestone M6 (management layer) is in development.
 
 - 2026-12-06: you answered questions 2, 3, 4 and 5 and accepted the recommended default (★) for everything else.
 - 2026-12-06: you accepted the defaults for all six follow-up questions (5a and 53 to 57) and gave permission to start coding milestone M1.
@@ -16,6 +16,7 @@
 - 2026-12-07: you answered question 61 ("as you recommend": the art of M4 stays as it is) and gave permission to start milestone M5.
 - 2026-12-07: milestone M5 is finished, with question 62 about its new art and how busy the city is. M6 waits for your permission.
 - 2026-12-07: you answered question 62 ("all your recommendation": the art and the life of M5 stay as they are), said that everything feels good but the interface is still very bare-bones and does not look like a fun game, and gave permission to start milestone M6. Question 63 answers how the interface was planned and when it gets its look.
+- 2026-12-07: the first production chain and the City Ledger are in the game (review sheet `docs/art/review/m6-chain.png`). Question 64: when the Ledger opens.
 
 Your answers changed the plan in three big ways:
 
@@ -28,6 +29,14 @@ New questions that come up during development are added at the top of this file,
 ---
 
 # Part 0. Questions from development
+
+### 64. When the City Ledger opens
+The content bible opens the City Ledger at Borough (rank 4), together with policies and the first disasters. But the stockpile's room and the first production chain (Lumber Camp, Sawmill) already arrive at Village (rank 2). From then on a building can run short of what it takes, and the Ledger is the screen that says why a line is short and what to build.
+
+- ★ **A.** At Village, with the stockpile. The Ledger is the window onto the materials, which are that rank's one new idea, so it adds no second idea. Its button's badge counts the short lines.
+- **B.** At Borough, as planned. Until then the materials in the top bar (amber when short, with a tip) are all the player has.
+
+**Answer:** none yet; the default (A) is applied, as you asked for new questions. Say so if you would rather have B.
 
 ### 63. When the interface gets its game look
 You said the interface is still very bare-bones and does not look like a fun game. How it was planned: M4 built a first working HUD (the top bar, the rank, the build bar, the building card, the upgrades panel, the banners) from the parts the art bible defines (panels, buttons, slots, progress bars, the Jersey 10 type), and the development panels (Debug, Saves, Stress city) and a temporary title screen sit beside it. Each milestone adds its own panels: materials, the City Ledger and the overlays in M6, the City Watch in M7, and so on. M11 brings the real title screen, settings and save screens. A pass that gives the whole interface its look as a game (an icon for every number, tab and tool, a build bar of big pictures with prices, a top bar that reads at a glance, more motion) was not planned as such: it would have fallen to the polish of M14, which is far too late.

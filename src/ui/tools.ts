@@ -30,7 +30,7 @@ import {
 import type { City } from '../sim/city';
 import { plotOf, plotStart } from '../sim/land';
 import { NATURE_NONE } from '../sim/world/terrain';
-import { price } from './fmt';
+import { fmt, listOf, materialNamed, price } from './fmt';
 
 export type Tool =
   | { kind: 'select' }
@@ -370,19 +370,35 @@ export class Tools {
     this.host.changed();
     if (r === 'none') this.host.say(t('done.undo.none'), 'done');
     else if (r === null) this.host.say(t('done.undo'), 'done');
-    else this.host.say(t(r === 'coins' ? 'done.undo.coins' : 'done.undo.stale'), 'problem');
+    else this.host.say(t(`done.undo.${r}`), 'problem');
   }
 
   /** Keep an action for undo, or say why it could not be done. True if it was done. */
   private record(r: Change | Problem): boolean {
     this.hint();
     if (isProblem(r)) {
-      this.host.say(t(`problem.${r}`), 'problem');
+      this.host.say(this.problemText(r), 'problem');
       return false;
     }
     this.history.push(r);
     this.host.changed();
     return true;
+  }
+
+  /** Why an action could not be done, in words: for missing materials, which and how many it takes. */
+  private problemText(r: Problem): string {
+    const tool = this.tool;
+    if (r === 'materials' && tool.kind === 'build') {
+      const eco = this.city.economy;
+      const short = eco.materialPrice(tool.def).filter(([m, a]) => eco.stockpile.get(m).lt(a));
+      if (short.length)
+        return t('problem.materials.short', {
+          list: listOf(
+            short.map(([m, a]) => t('amount.material', { amount: fmt(a), material: materialNamed(m, fmt(a)) })),
+          ),
+        });
+    }
+    return t(`problem.${r}`);
   }
 
   /** Where a building goes with the pointer at (wx, wy): the pointer is in the middle of its footprint. */

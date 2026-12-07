@@ -2,6 +2,14 @@
 
 One set of sheets per batch of art, for the owner to look at. Sprites are shown enlarged on the grass colour, the way they are judged while drawing. Newest batch first.
 
+## M6: the first production chain, Lumber Camp and Sawmill (2026-12-07)
+
+New art in the style of the art bible, 14 sprites. The Lumber Camp is a log cabin with a red roof and a smoking stovepipe, a sawhorse with a log on it, a stump with an axe and a pile of logs with ringed ends. Its shadow falls only from the cabin and the pile, so the ground between them stays in the sun. The Sawmill is a whitewashed board-and-batten shed under a slate roof, open on its saw bench, with logs at one side and sawn planks at the other. Its circular saw turns in the doorway, 3 frames at 12 a second. First passes had problems: square log ends, a pile that came to a point, a sawbuck that read as a stick figure, and a clearing of bare earth that made the camp a brown blob. Now the logs have round ringed ends, the pile is three, two and one, and the sawhorse has a log across it. There are also seven new icons: five materials, the City Ledger and the Industry tab, which showed the wheat of Food until now. Two build-bar miniatures complete the batch.
+
+| Sheet | Shows |
+|---|---|
+| `m6-chain.png` | The Workshop for scale, the Lumber Camp, the Sawmill and the saw's three frames at 6× on the grass colour, by day and by night. The icons (Food, Ledger, Industry, Wood, Stone, Planks, Bricks, Goods) and the two miniatures at 8×. The saw turning in the game at zoom 6. A village at the edge of a wood (camps among the trees, sawmills, workshops, stores, homes) at zoom 3, 1 and 5 by day, and at zoom 3 and 5 by night. |
+
 ## M6: the interface in a game look (2026-12-07)
 
 Question 63: the HUD dressed as a game's interface, before M6 adds its panels. Fifteen new icons and the new interface pieces, all drawn with Pix at boot like the rest of the art.

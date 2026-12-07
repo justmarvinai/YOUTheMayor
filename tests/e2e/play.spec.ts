@@ -1,7 +1,7 @@
 // The feel of play in a real browser, against the production build: bubbles that a click pops and whose coins fly
 // to the counter, a ripe field harvested by its bubble, the upgrades panel, the celebration of a new rank,
-// decorations (the Decor tab's sub-categories, a chosen look that stays, and Beauty on the card of a home nearby),
-// and a citizen who stops to tell the mayor their name and what they think.
+// the City Ledger, decorations (the Decor tab's sub-categories, a chosen look that stays, and Beauty on the card of
+// a home nearby), and a citizen who stops to tell the mayor their name and what they think.
 import { expect, type Page, test } from '@playwright/test';
 import { BUILDINGS, buildingIndex } from '../../src/data/buildings';
 import { coverCode } from '../../src/data/covers';
@@ -14,6 +14,9 @@ const COTTAGE = buildingIndex('home.cottage');
 const STALL = buildingIndex('shop.market-stall');
 const FARM = buildingIndex('industry.farm-field');
 const HALL = buildingIndex('civic.town-hall');
+const CAMP = buildingIndex('industry.lumber-camp');
+const SAWMILL = buildingIndex('industry.sawmill');
+const WORKSHOP = buildingIndex('industry.workshop');
 
 /** What these tests reach besides the world handle: the effects and the economy's bubbles. */
 interface PlayHandle extends WorldHandle {
@@ -160,6 +163,66 @@ test('the upgrades panel: its button comes with the first offer, U and Escape op
   await page.keyboard.press('u');
   await expect(panel).toBeVisible();
   await expect(page.locator('.saves')).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('the City Ledger: it opens at Village, amber lines say what to build, and they turn green when it is built', async ({
+  page,
+}) => {
+  const { errors } = await openWorld(page, 'day=0.3&bubbles=0');
+  await page.locator('.hud-toggle').click();
+  const button = page.locator('.ledger-btn');
+  const panel = page.locator('.panel.ledger');
+  // A Hamlet has no stockpile and no Ledger: no button, and L does nothing.
+  await expect(button).toBeHidden();
+  await page.keyboard.press('l');
+  await expect(panel).toBeHidden();
+
+  // A Town with one camp for two sawmills: the sawmills get half the Wood they want, the workshop half its Planks.
+  await grant(page, 1e6, 3);
+  await build(page, [
+    [CAMP, 2, 2],
+    [SAWMILL, 6, 2],
+    [SAWMILL, 10, 2],
+    [WORKSHOP, 14, 2],
+  ]);
+  await expect(button.locator('.badge')).toHaveText('2');
+  await page.keyboard.press('l');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('.ledger-line')).toHaveCount(3);
+  await expect(panel.locator('.ledger-line.is-wood.is-short')).toContainText(
+    t('ledger.hint.build', { count: 1, name: t('building.industry.lumber-camp') }),
+  );
+  await expect(panel.locator('.ledger-line.is-planks.is-short')).toContainText(
+    t('ledger.hint.input', { input: t('material.wood'), count: 1, name: t('building.industry.lumber-camp') }),
+  );
+  await expect(panel.locator('.ledger-line.is-goods')).toContainText(t('ledger.note.idle'));
+  await expect(panel.locator('.ledger-line.is-goods')).not.toHaveClass(/is-short/);
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  // The button and a material in the top bar open it too.
+  await button.click();
+  await expect(panel).toBeVisible();
+  await button.click();
+  await expect(panel).toBeHidden();
+  await page.locator('.pill-material.is-wood .pill-open').click();
+  await expect(panel).toBeVisible();
+
+  // A second camp: the open Ledger follows, both lines turn green, and the badge goes.
+  await build(page, [[CAMP, 2, 6]]);
+  await expect(panel.locator('.ledger-line.is-short')).toHaveCount(0);
+  await expect(panel.locator('.ledger-line.is-wood')).toContainText(t('ledger.note.good'));
+  await expect(button.locator('.badge')).toBeHidden();
+
+  // A sawmill costs Wood besides its coins: the price on its card in the build bar says so, in red while short.
+  await page.locator('.buildbar .bar-tabs > .btn', { hasText: t('tab.industry') }).click();
+  const price = page
+    .locator('.slot-wrap', { has: page.getByRole('button', { name: t('building.industry.sawmill'), exact: true }) })
+    .locator('.slot-material');
+  await expect(price).toHaveText(/^\d+$/);
+  const wood = await handle(page, (mm) => mm.city.economy.stockpile.get('wood').toNumber());
+  const cost = Number(await price.textContent());
+  expect(await price.evaluate((e) => e.classList.contains('bad'))).toBe(wood < cost);
   expect(errors).toEqual([]);
 });
 

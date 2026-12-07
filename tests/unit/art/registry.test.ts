@@ -6,6 +6,7 @@ import { FOLK_TALL } from '../../../src/art/sprites/folk';
 import { TS } from '../../../src/core/units';
 import { BUILDINGS, DECOR_GROUPS } from '../../../src/data/buildings';
 import { COVERS } from '../../../src/data/covers';
+import { MATERIAL_DEFS } from '../../../src/data/materials';
 
 const art = buildArt();
 const all = [...art.sprites.entries()];
@@ -18,8 +19,11 @@ describe('the sprite registry', () => {
     // ships, 18 frames of foam) and 6 frames of the blimp; then 19 new townsfolk in 3 frames each (9 in hats, 6
     // children, 4 workers) and 9 bigger vehicles in 4 views each (3 buses, 3 vans, 3 lorries); then the interface's
     // game look (M6): 15 icons, the tall button in 5 ramps up and pressed, 3 ribbons, the medal, the plinth of a
-    // build-bar card, 2 badges and the plate of a number.
-    expect(all.length).toBe(224 + 16 + 3 + 8 + 34 + 16 + 26 + 2 + 48 + 6 + 57 + 36 + 15 + 10 + 3 + 1 + 1 + 2 + 1);
+    // build-bar card, 2 badges and the plate of a number; then the first production chain: the Lumber Camp, the
+    // Sawmill and its blade in 3 frames, their 2 miniatures, and 7 icons (five materials, the Ledger, Industry).
+    expect(all.length).toBe(
+      224 + 16 + 3 + 8 + 34 + 16 + 26 + 2 + 48 + 6 + 57 + 36 + 15 + 10 + 3 + 1 + 1 + 2 + 1 + 2 + 3 + 2 + 7,
+    );
     for (const id of ['icon.road', 'icon.gear', 'ui.tall.gold.pressed', 'ui.ribbon.big', 'ui.medal', 'ui.pill'])
       expect(art.sprites.has(id), id).toBe(true);
     for (const [id] of all) expect(id).toMatch(SPRITE_ID);
@@ -31,6 +35,16 @@ describe('the sprite registry', () => {
     // Every item of the build bar has its miniature.
     for (const id of ['mini.lemonade', 'mini.bakery', 'mini.store', 'mini.well', 'mini.dirt', 'mini.decor.duck-pond'])
       expect(art.sprites.get(id)?.p.w, id).toBe(24);
+    for (const def of BUILDINGS) if (def.mini) expect(art.sprites.get(`mini.${def.mini}`)?.p.h, def.id).toBe(24);
+    // Every material has its icon, and every moving part its frames in a row.
+    for (const m of Object.values(MATERIAL_DEFS)) expect(art.sprites.has(`icon.${m.icon}`), m.id).toBe(true);
+    for (const def of BUILDINGS)
+      for (const a of def.attach ?? []) {
+        const first = a.sprite.replace(/\d+$/, '');
+        const pad = a.sprite.length - first.length;
+        for (let k = 0; k < a.frames; k++)
+          expect(art.sprites.has(`${first}${String(k).padStart(pad, '0')}`), `${def.id} frame ${k}`).toBe(true);
+      }
     expect([...art.glows.keys()]).toEqual(['fx.glow.s', 'fx.glow.m', 'fx.glow.l', 'fx.glow.red']);
     // Every boat and the blimp both ways, the same size each way; the animations in consecutive entries.
     for (const id of [

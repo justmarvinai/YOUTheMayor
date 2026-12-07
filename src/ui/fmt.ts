@@ -1,7 +1,7 @@
 // Numbers and lists as the interface writes them, in the player's language (docs/ECONOMY.md section 13).
 import type { DecimalSource } from '../core/decimal';
 import { formatNumber, type NumberStyle } from '../core/format';
-import { type StringKey, t } from '../data/strings';
+import { hasText, type StringKey, t } from '../data/strings';
 
 const SUFFIXES = t('number.suffixes').split(' ');
 
@@ -28,3 +28,7 @@ export function listOf(items: readonly string[]): string {
 
 /** The text of a key built at run time, such as `building.<id>`. */
 export const named = (key: string): string => t(key as StringKey);
+
+/** A material's name to go with an amount as written: "1 Plank", "2 Planks". Food, Wood and the like stay as they are. */
+export const materialNamed = (m: string, amount: string): string =>
+  amount === '1' && hasText(`material.${m}.one`) ? t(`material.${m}.one` as StringKey) : named(`material.${m}`);

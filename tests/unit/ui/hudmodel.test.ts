@@ -55,9 +55,11 @@ describe('the HUD model', () => {
       name: 'Village',
       citizens: { have: '0', need: '50', done: false },
       needs: [{ text: 'Market Stall: 0 of 1', done: false }],
-      opens: 'Opens Bakery, General Store, Fountain, 9 new decorations, Gravel Path, the stockpile and land plots',
+      opens:
+        'Opens Bakery, General Store, Lumber Camp, Sawmill, Fountain, 9 new decorations, Gravel Path, the stockpile, ' +
+        'the City Ledger and land plots',
       // The plate shows the first three and counts the rest; the whole list is in its tip.
-      opensShort: 'Opens Bakery, General Store, Fountain and 4 more',
+      opensShort: 'Opens Bakery, General Store, Lumber Camp and 7 more',
       progress: 0,
       ready: false,
     });
@@ -175,7 +177,7 @@ describe('the HUD model', () => {
       affordable: true,
       mini: 'house',
     });
-    expect(m.upgrades[1]).toMatchObject({ effect: 'Every Farm Field grows ×2 the Food.', affordable: false });
+    expect(m.upgrades[1]).toMatchObject({ effect: 'Every Farm Field makes ×2 as much.', affordable: false });
     expect(m.upgradesShown).toBe(true);
     expect(m.upgradesReady).toBe(1);
     // Bought, it goes; the next tier waits until there are five cottages. The button stays.

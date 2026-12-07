@@ -26,6 +26,21 @@ export interface StatChange {
   readonly value: number;
 }
 
+/**
+ * A bonus from things of one kind near a building (docs/GDD.md section 6.5): about +`each` for each of them within
+ * `radius` tiles of its footprint, a little less for every one after the first, and never more than +`cap`.
+ */
+export interface Synergy {
+  /**
+   * The tag of what counts: the buildings whose `tags` name it, and for `tree` the trees that grow by themselves
+   * as well (a tree planted from the Decor tab counts the same as one of the forest).
+   */
+  readonly from: string;
+  readonly radius: number;
+  readonly each: number;
+  readonly cap: number;
+}
+
 /** A sprite that is drawn on top of a building at one of its attachment points and plays in a loop. */
 export interface Attachment {
   /** Id of the first frame. The other frames follow it in the sprite registry. */
@@ -77,9 +92,14 @@ export interface BuildingDef {
   /**
    * The price of the next one: base × growth ^ (how many the city owns). A growth of 1 is a flat price
    * (decorations). Without a cost a building is not in the build bar: it comes with the city, by evolution, or
-   * with a later milestone.
+   * with a later milestone. A building of a higher tier also costs `materials` from the stockpile, which grow
+   * more slowly: amount × growth ^ (owned ÷ 2), rounded up to whole units (docs/ECONOMY.md section 2).
    */
-  readonly cost?: { readonly base: number; readonly growth: number };
+  readonly cost?: { readonly base: number; readonly growth: number; readonly materials?: Amounts };
+  /** What kind of thing it is, for the synergies of other buildings: `tree` for a planted tree. */
+  readonly tags?: readonly string[];
+  /** Bonuses it gets from things of a kind near it: a lumber camp from trees. */
+  readonly synergies?: readonly Synergy[];
   /** A home: how many citizens live in it and the rent each pays per second. */
   readonly home?: { readonly citizens: number; readonly rent: number };
   /** Coins per second, before any multiplier. */

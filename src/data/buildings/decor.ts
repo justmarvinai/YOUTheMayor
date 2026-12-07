@@ -17,6 +17,7 @@ export const DECOR: readonly BuildingDef[] = [
     variants: ids('decor.tree.v', 5),
     cost: { base: 20, growth: 1 },
     beauty: { points: 2, radius: 3 },
+    tags: ['tree'],
   },
   {
     id: 'decor.pine',
@@ -30,6 +31,7 @@ export const DECOR: readonly BuildingDef[] = [
     variants: ['decor.pine'],
     cost: { base: 20, growth: 1 },
     beauty: { points: 2, radius: 3 },
+    tags: ['tree'],
   },
   {
     id: 'decor.bush',

@@ -46,6 +46,18 @@ describe('the stockpile', () => {
     ]);
   });
 
+  it('counts a chain that makes exactly what it uses as fully supplied, whatever the rounding', () => {
+    const s = new Stockpile(4);
+    // The camps fell 0.6 Wood a second and the sawmill wants 0.6. A Decimal divides by multiplying with the
+    // inverse, so even an amount divided by itself can come out a hair below 1.
+    const x = D(0.6).times(0.1);
+    expect(x.div(x).toNumber()).toBeLessThan(1);
+    for (let k = 0; k < 10; k++)
+      s.run([[work(0, [], [['wood', 0.6]])], [work(1, [['wood', 0.6]], [['planks', 0.3]])]], 0.1, null, none);
+    expect(s.supplied[at('wood')]).toBe(1);
+    expect(s.pace[1]).toBe(1);
+  });
+
   it('slows a works to the pace its scarcest input allows, and never stops another', () => {
     const s = new Stockpile(4);
     // Stone runs short (1 of the 4 the brickworks wants), Wood does not: the sawmill runs at full pace.

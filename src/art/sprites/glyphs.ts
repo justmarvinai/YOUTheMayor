@@ -146,6 +146,72 @@ export const GLYPH_MAPS = {
     ' MMmmMM ',
     ' MMMMMM ',
     '   MM   '],
+  // the City Ledger: an open book of figures
+  ledger: [
+    '        ',
+    'WWW  WWW',
+    'WVVWWVVW',
+    'WWWWWWWW',
+    'WVVWWVVW',
+    'WWWWWWWW',
+    'xXXWWXXx',
+    ' xxxxxx '],
+  // the Industry tab: a works under a sawtooth roof, with its chimney
+  industry: [
+    '      1 ',
+    '      23',
+    '  M  M23',
+    ' Mm Mm23',
+    'MmmMmm23',
+    '22222223',
+    '2Q22Q223',
+    '33333333'],
+  // materials (Food has the reference's wheat)
+  wood: [
+    '   OO   ',
+    '  OhhO  ',
+    '  OhhH  ',
+    ' OOHHOO ',
+    'OhhOOhhO',
+    'OhhHOhhH',
+    ' HH  HH ',
+    '        '],
+  stone: [
+    '  iii   ',
+    ' iilll  ',
+    'iillllv ',
+    'illllvv ',
+    'lllvv il',
+    ' vvv ilv',
+    '     vv ',
+    '        '],
+  planks: [
+    'TOOOOOO ',
+    'thhhhhhH',
+    ' TOOOOOO',
+    ' thhhhhH',
+    'TOOOOOO ',
+    'thhhhhhH',
+    '        ',
+    '        '],
+  bricks: [
+    '  1111  ',
+    '  2222  ',
+    '  2223  ',
+    '11113111',
+    '22223222',
+    '22233223',
+    '        ',
+    '        '],
+  goods: [
+    ' PPRPPP ',
+    'PPPRPPPP',
+    'pppRpppp',
+    'RRRRRRRR',
+    'pppRpppp',
+    'pppRpppp',
+    'pppRpppp',
+    '        '],
 };
 export type GlyphName = keyof typeof GLYPH_MAPS;
 
@@ -164,6 +230,10 @@ export const GLYPH_PAL: Readonly<Record<string, string>> = {
   X: PAL.teal[4], x: PAL.teal[2],
   J: PAL.grass[4], j: PAL.grass[2],
   Z: PAL.autumn[3], z: PAL.autumn[2],
+  // milestone M6's materials: cut wood, stone, brick
+  O: PAL.wood[5], h: PAL.wood[3],
+  i: PAL.stone[5], l: PAL.stone[3], v: PAL.stone[1],
+  1: PAL.brick[4], 2: PAL.brick[3], 3: PAL.brick[1],
 };
 
 export function glyph(name: GlyphName): Pix {

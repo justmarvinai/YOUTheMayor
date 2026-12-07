@@ -727,9 +727,26 @@ canvas,
 }
 
 /* A material of the stockpile: from Village a line along the bottom of its plate says how full its room is, in
-   gold once it is full and the surplus sells. Whole art pixels: 2 CSS px high. */
+   gold once it is full and the surplus sells. Whole art pixels: 2 CSS px high. Its icon and count open the City
+   Ledger once the city has it; the count is amber while the material is short. */
 .pill-material {
   position: relative;
+}
+
+.pill-open {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+}
+
+.pill-material.opens .pill-open {
+  cursor: pointer;
 }
 
 .pill-fill {
@@ -925,6 +942,20 @@ canvas,
   color: var(--bad);
 }
 
+/* The materials a building costs besides its coins, on the same plate. A material the stockpile lacks is red, even
+   when the coins are there. */
+.slot-material {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+  color: var(--title);
+}
+
+.slot-material.bad {
+  color: var(--bad);
+}
+
 .slot-tip {
   top: auto;
   bottom: 100%;
@@ -1040,7 +1071,8 @@ canvas,
   position: relative;
 }
 
-.upgrades {
+.upgrades,
+.ledger {
   position: absolute;
   right: 0;
   bottom: 100%;
@@ -1052,6 +1084,59 @@ canvas,
   max-height: 60vh;
   margin-bottom: 10px;
   overflow-y: auto;
+}
+
+/* The City Ledger: a line per material in five columns (name, stock, made, used, net), its hint under it. An amber
+   line is short; its hint says what to build. */
+.ledger {
+  width: 640px;
+}
+
+.ledger-grid {
+  display: grid;
+  grid-template-columns: max-content 1fr max-content max-content max-content;
+  align-items: center;
+  gap: 2px 14px;
+}
+
+.ledger-line {
+  display: contents;
+}
+
+.ledger-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ledger-amount {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ledger-fill {
+  display: block;
+  height: 4px;
+  background: var(--trough);
+}
+
+.ledger-fill > i {
+  display: block;
+  height: 4px;
+  background: var(--good);
+}
+
+.ledger-num {
+  text-align: right;
+}
+
+.ledger-hint {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px 30px;
 }
 
 .upgrade {

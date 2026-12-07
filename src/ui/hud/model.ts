@@ -15,7 +15,7 @@ import { COVERS, type CoverDef, coverCode } from '../../data/covers';
 import { ECONOMY } from '../../data/economy';
 import { MATERIAL_DEFS, MATERIALS, type MaterialId } from '../../data/materials';
 import { rankDef } from '../../data/ranks';
-import { t } from '../../data/strings';
+import { hasText, t } from '../../data/strings';
 import { upgradeDef } from '../../data/upgrades';
 import { canBuild, canDemolish, opened } from '../../sim/actions';
 import type { City } from '../../sim/city';
@@ -27,7 +27,7 @@ import {
   milestonesAt,
   nextMilestone,
 } from '../../sim/economy';
-import { fmt, listOf, named, pct, perSecond, price, small } from '../fmt';
+import { fmt, listOf, materialNamed, named, pct, perSecond, price, small } from '../fmt';
 import type { Tool } from '../tools';
 
 /** The build bar's tabs: roads and paths, then one per family of buildings. */
@@ -51,6 +51,8 @@ export interface Slot {
   readonly mini: string | null;
   /** The price of the next one, rounded up. */
   readonly price: string;
+  /** The materials it costs too, each with its icon and whether the stockpile has enough. */
+  readonly materials: readonly MaterialPrice[];
   /** A road or path: the price is per tile. */
   readonly perTile: boolean;
   /** How many the city has (buildings only). */
@@ -60,6 +62,15 @@ export interface Slot {
   readonly about: readonly string[];
   /** A decoration's sub-category of the Decor tab. */
   readonly group: DecorGroup | null;
+}
+
+/** An amount of one material that something costs. */
+export interface MaterialPrice {
+  readonly id: MaterialId;
+  readonly icon: string;
+  readonly amount: string;
+  /** The stockpile does not hold that much. */
+  readonly short: boolean;
 }
 
 export interface Goal {
@@ -115,6 +126,9 @@ export interface HudModel {
   readonly upgradesShown: boolean;
   /** How many on offer the city can pay for now: the button's badge. */
   readonly upgradesReady: number;
+  /** Whether the City Ledger is open in this city yet, and how many of its lines are short: its badge. */
+  readonly ledgerShown: boolean;
+  readonly ledgerShort: number;
 }
 
 /** One material of the stockpile in the top bar. */
@@ -143,6 +157,7 @@ export function hudModel(city: City, tool: Tool, canUndo: boolean, held: Decimal
   const eco = city.economy;
   const tabs = TABS.map((tab) => ({ tab, slots: slotsOf(city, tab) })).filter((g) => g.slots.length > 0);
   const upgrades = offersOf(eco);
+  const materials = materialsOf(eco);
   return {
     title: t('hud.city', { city: city.name, rank: rankName(eco.rank) }),
     city: city.name,
@@ -151,7 +166,7 @@ export function hudModel(city: City, tool: Tool, canUndo: boolean, held: Decimal
     coins: fmt(eco.coins.minus(held).max(0)),
     income: small(eco.income()),
     population: fmt(eco.population),
-    materials: materialsOf(eco),
+    materials,
     goal: goalOf(eco),
     tabs,
     land: opened(city, 'land'),
@@ -160,6 +175,8 @@ export function hudModel(city: City, tool: Tool, canUndo: boolean, held: Decimal
     upgrades,
     upgradesShown: upgrades.length > 0 || eco.upgrades.size > 0,
     upgradesReady: upgrades.filter((u) => u.affordable).length,
+    ledgerShown: opened(city, 'ledger'),
+    ledgerShort: materials.filter((m) => m.short).length,
   };
 }
 
@@ -361,6 +378,7 @@ function coverSlot(city: City, d: CoverDef, i: number): Slot {
     name: COVER_NAMES[i] as string,
     mini: d.mini ?? null,
     price: price(d.price),
+    materials: [],
     perTile: true,
     count: 0,
     affordable: city.economy.coins.gte(d.price),
@@ -374,6 +392,14 @@ function buildingSlot(city: City, d: BuildingDef, i: number): Slot {
   const cost = eco.price(i);
   const count = eco.count[i] as number;
   const about = describe(eco, d, i);
+  const bill = eco.materialPrice(i);
+  const materials = bill.map(([m, a]) => ({
+    id: m,
+    icon: MATERIAL_DEFS[m].icon,
+    amount: price(a),
+    short: eco.stockpile.get(m).lt(a),
+  }));
+  if (bill.length) about.push(t('desc.materials', { list: listOf(bill.map(([m, a]) => amountOf(m, price(a)))) }));
   const next = nextMilestone(count);
   if (d.cost && d.cost.growth > 1) about.push(t('slot.milestone', { count: next }));
   return {
@@ -383,12 +409,23 @@ function buildingSlot(city: City, d: BuildingDef, i: number): Slot {
     name: BUILDING_NAMES[i] as string,
     mini: d.mini ?? null,
     price: price(cost),
+    materials,
     perTile: false,
     count,
-    affordable: eco.canAfford(cost),
+    affordable: eco.canAfford(cost) && eco.hasMaterials(bill),
     about,
     group: d.group ?? null,
   };
+}
+
+/** "20 Wood", "1 Plank". */
+const amountOf = (m: MaterialId, amount: string): string =>
+  t('amount.material', { amount, material: materialNamed(m, amount) });
+
+/** "12 trees", "1 tree": things of a synergy's tag. */
+function thingsOf(tag: string, count: number): string {
+  const key = count === 1 ? `tag.${tag}.one` : `tag.${tag}.count`;
+  return hasText(key) ? t(key, { count: fmt(count) }) : `${fmt(count)} ${tag}`;
 }
 
 /** What a building does, with the city's multipliers as they are now, for one standing on a plain spot. */
@@ -398,9 +435,22 @@ function describe(eco: Economy, d: BuildingDef, i: number): string[] {
   if (d.home) out.push(t('desc.home', { citizens: d.home.citizens, rent: small(factor.times(d.home.rent)) }));
   else if (d.coins) out.push(t('desc.coins', { coins: small(factor.times(d.coins)) }));
   if (d.customers) out.push(t('desc.customers', { cap: pct(d.customers.cap), radius: d.customers.radius }));
-  if (d.stock) out.push(t('desc.stock'));
+  if (d.stock) out.push(t('desc.stock', { material: named(`material.${d.stock.material}`) }));
   const made = mainOutput(d);
-  if (made) out.push(t('desc.food', { amount: small(factor.times(made.perSecond)) }));
+  if (made && d.recipe) {
+    const amounts = (a: Readonly<Partial<Record<MaterialId, number>>> | undefined): string =>
+      listOf(
+        Object.entries(a ?? {})
+          .filter(([, v]) => v)
+          .map(([m, v]) => amountOf(m as MaterialId, small(factor.times(v as number)))),
+      );
+    const amount = small(factor.times(made.perSecond));
+    const material = materialNamed(made.material, amount);
+    if (d.recipe.takes) out.push(t('desc.turns', { takes: amounts(d.recipe.takes), gives: amounts(d.recipe.gives) }));
+    else out.push(t(d.grow ? 'desc.grows' : 'desc.makes', { amount, material }));
+  }
+  for (const syn of d.synergies ?? [])
+    out.push(t('desc.synergy', { cap: pct(syn.cap), things: named(`tag.${syn.from}`), radius: syn.radius }));
   if (d.beauty) out.push(t('desc.beauty', { points: d.beauty.points, radius: BEAUTY_RADIUS }));
   return out;
 }
@@ -422,6 +472,8 @@ export interface CardModel {
   readonly mini: string | null;
   /** What it earns or grows now, as a sentence. */
   readonly headline: string;
+  /** The `icon.*` sprite beside the headline: the coin, or the material it makes. */
+  readonly icon: string;
   /** Where that number comes from: the base, then each multiplier layer. */
   readonly lines: readonly CardLine[];
   /** For a field: how far it has grown. */
@@ -439,7 +491,8 @@ export function cardModel(city: City, id: number): CardModel | null {
   const name = BUILDING_NAMES[d] as string;
   const lines: CardLine[] = [];
   const base = coinBase(def);
-  const grows = mainOutput(def)?.perSecond ?? 0;
+  const out = mainOutput(def);
+  const grows = out?.perSecond ?? 0;
   let headline = def.beauty ? t('card.beauty', { points: def.beauty.points, radius: BEAUTY_RADIUS }) : t('card.idle');
   if (base > 0 || grows > 0) {
     const value = base > 0 ? base : grows;
@@ -451,6 +504,7 @@ export function cardModel(city: City, id: number): CardModel | null {
     });
     lines.push(typeLine(eco, def, d, name));
     lines.push(spotLine(city, def, id));
+    if (base <= 0 && def.recipe?.takes) lines.push(suppliedLine(eco, def, d));
     if (def.stock) {
       const stocked = eco.supplied(def.stock.material);
       lines.push({
@@ -466,16 +520,13 @@ export function cardModel(city: City, id: number): CardModel | null {
       note: rankName(eco.rank),
       factor: eco.globalFactor().toNumber(),
     });
+    const made = small(eco.outputOf(id));
     headline =
       base > 0
         ? t('card.earns', { value: small(eco.incomeOf(id)) })
-        : t('card.makes', {
-            value: small(
-              eco
-                .typeFactor(d)
-                .times(eco.globalFactor())
-                .times(grows * (eco.local[id] as number)),
-            ),
+        : t(def.grow ? 'card.grows' : 'card.makes', {
+            value: made,
+            material: materialNamed(out?.material ?? 'food', made),
           });
   }
   let field: CardModel['field'] = null;
@@ -491,10 +542,25 @@ export function cardModel(city: City, id: number): CardModel | null {
     name,
     mini: def.mini ?? null,
     headline,
+    icon: base <= 0 && out ? MATERIAL_DEFS[out.material].icon : 'coin',
     lines,
     field,
     looks: def.variants.length > 1,
     demolish: canDemolish(city, id) ? t('card.demolish', { coins: fmt(eco.refund(d)) }) : null,
+  };
+}
+
+/** A works that takes materials runs at the pace the scarcest of them allows. */
+function suppliedLine(eco: Economy, def: BuildingDef, d: number): CardLine {
+  const pace = eco.paceOf(d);
+  const notes = Object.keys(def.recipe?.takes ?? {}).map((m) =>
+    t('card.supplied.note', { material: named(`material.${m}`), value: pct(eco.supplied(m as MaterialId)) }),
+  );
+  return {
+    label: t('card.supplied'),
+    value: t('number.times', { value: small(pace) }),
+    note: notes.join(t('list.comma')),
+    factor: pace,
   };
 }
 
@@ -519,10 +585,12 @@ function spotLine(city: City, def: BuildingDef, id: number): CardLine {
   const e = city.world.entities;
   const terms = city.economy.terms(def, e.x[id] as number, e.y[id] as number);
   const notes: string[] = [];
+  for (const syn of terms.synergies)
+    notes.push(t('card.spot.synergy', { things: thingsOf(syn.from, syn.count), value: pct(syn.bonus) }));
   if (terms.road > 0) notes.push(t('card.spot.road', { value: pct(terms.road) }));
   if (terms.beauty > 0) notes.push(t('card.spot.beauty', { value: pct(terms.beauty) }));
   if (def.customers) notes.push(t('card.spot.customers', { value: pct(terms.customers) }));
-  const local = (1 + terms.road) * (1 + terms.beauty) * (1 + terms.customers);
+  const local = (1 + terms.synergy) * (1 + terms.road) * (1 + terms.beauty) * (1 + terms.customers);
   return {
     label: t('card.spot'),
     value: t('number.times', { value: small(local) }),

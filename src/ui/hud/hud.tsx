@@ -1,8 +1,8 @@
 // The HUD (docs/UI_UX.md section 3) in its game look of milestone M6: the city's plate at the top left (the medal
 // of its rank, its name on a ribbon, the next City Rank under them), the numbers on their plates at the top, the
 // build bar with its tabs, tools and picture cards at the bottom, the panel buttons with their badges at the bottom
-// right, the status line, the card of the selected building, the upgrades panel, the banner of a new rank and the
-// "Welcome back" panel. Preact lays out the plain data that ./model.ts works out a few times a second; the frame
+// right, the status line, the card of the selected building, the upgrades panel, the City Ledger, the banner of a
+// new rank and the "Welcome back" panel. Preact lays out the plain data that ./model.ts works out a few times a second; the frame
 // loop only moves the card.
 import { signal } from '@preact/signals';
 import { type ComponentChildren, render } from 'preact';
@@ -13,10 +13,11 @@ import { ECONOMY } from '../../data/economy';
 import { type StringKey, t } from '../../data/strings';
 import type { City } from '../../sim/city';
 import type { AwayEarnings, EconomyEvent } from '../../sim/economy';
-import { fmt, named } from '../fmt';
+import { fmt, materialNamed, named } from '../fmt';
 import { UI_SCALE } from '../theme';
 import { logo } from '../title';
 import type { Tone, Tools } from '../tools';
+import { type LedgerModel, ledgerModel } from './ledger';
 import {
   type CardModel,
   cardModel,
@@ -53,7 +54,7 @@ const TAB_ICONS: Record<Tab, string> = {
   roads: 'road',
   home: 'home',
   shop: 'shop',
-  industry: 'wheat',
+  industry: 'industry',
   civic: 'civic',
   power: 'bolt',
   decor: 'decor',
@@ -80,7 +81,7 @@ export interface HudHost {
 }
 
 /** The panels the HUD opens over the city. */
-export type HudPanel = 'upgrades';
+export type HudPanel = 'upgrades' | 'ledger';
 
 export class Hud {
   /** Lies over the city; only its panels take the pointer. */
@@ -93,6 +94,8 @@ export class Hud {
   /** The sub-category shown on the Decor tab. */
   private readonly group = signal<DecorGroup | 'all'>('all');
   private readonly panel = signal<HudPanel | null>(null);
+  /** What the City Ledger shows, worked out while it is open. */
+  private readonly ledger = signal<LedgerModel | null>(null);
   private readonly banner = signal<RankBanner | null>(null);
   private readonly welcome = signal<WelcomeBack | null>(null);
   private readonly urls = new Map<string, string>();
@@ -137,6 +140,7 @@ export class Hud {
         this.afford.set(s.key, s.affordable);
       }
     this.model.value = m;
+    this.ledger.value = this.panel.value === 'ledger' ? ledgerModel(city.economy) : null;
     const id = tools.selected;
     this.card.value = id >= 0 && tools.holding < 0 ? cardModel(city, id) : null;
     const vh = this.element.clientHeight;
@@ -193,9 +197,10 @@ export class Hud {
 
   /** Tell in the status line what the economy did. */
   news(city: City, e: EconomyEvent): void {
-    if (e.kind === 'harvest')
-      this.say(t('done.harvest', { amount: fmt(e.amount, 'rate'), material: named(`material.${e.material}`) }), 'done');
-    else if (e.kind === 'milestone') {
+    if (e.kind === 'harvest') {
+      const amount = fmt(e.amount, 'rate');
+      this.say(t('done.harvest', { amount, material: materialNamed(e.material, amount) }), 'done');
+    } else if (e.kind === 'milestone') {
       const def = BUILDINGS[e.def] as (typeof BUILDINGS)[number];
       const name = named(`building.${def.id}`);
       this.say(t(def.recipe ? 'news.milestone.makes' : 'news.milestone', { name, count: e.count }), 'done');
@@ -217,8 +222,10 @@ export class Hud {
       return;
     }
     if (panel === 'upgrades' && !this.model.value?.upgradesShown) return;
+    if (panel === 'ledger' && !this.model.value?.ledgerShown) return;
     this.host.opening();
     this.panel.value = panel;
+    if (panel === 'ledger') this.ledger.value = ledgerModel(this.host.city().economy);
   }
 
   /** Show what time away brought, for a while. */
@@ -439,9 +446,17 @@ export class Hud {
           <span class="topbar-count">{m.population}</span>
         </Tip>
         {m.materials.map((x) => (
-          <Tip key={x.id} cls={`pill pill-material is-${x.id}`} tip={x.tip}>
-            <Icon name={x.icon} />
-            <span class={`topbar-count${x.short ? ' bad' : x.full ? ' accent' : ''}`}>{x.amount}</span>
+          <Tip key={x.id} cls={`pill pill-material is-${x.id}${m.ledgerShown ? ' opens' : ''}`} tip={x.tip}>
+            <button
+              type="button"
+              class="pill-open"
+              aria-label={t('panel.ledger')}
+              disabled={!m.ledgerShown}
+              onClick={() => this.togglePanel('ledger')}
+            >
+              <Icon name={x.icon} />
+              <span class={`topbar-count${x.short ? ' accent' : ''}`}>{x.amount}</span>
+            </button>
             {x.fill !== null && (
               <span class="pill-fill">
                 <i class={x.full ? 'is-full' : ''} style={{ width: `${Math.round(x.fill * 100)}%` }} />
@@ -557,6 +572,12 @@ export class Hud {
         <span class={`pill slot-price${s.affordable ? '' : ' bad'}`}>
           <Icon name="coin" />
           {s.price}
+          {s.materials.map((x) => (
+            <span key={x.id} class={`slot-material${x.short ? ' bad' : ''}`}>
+              <Icon name={x.icon} />
+              {x.amount}
+            </span>
+          ))}
         </span>
         <div class="panel tip slot-tip">
           <h3>{s.name}</h3>
@@ -571,23 +592,92 @@ export class Hud {
 
   /** The buttons of the panels, at the bottom right, and the panel that is open. */
   private Panels = ({ m }: { m: HudModel }) => {
-    if (!m.upgradesShown) return null;
+    if (!m.upgradesShown && !m.ledgerShown) return null;
     const Icon = this.Icon;
     const open = this.panel.value;
     const ready = m.upgradesReady > 0;
     return (
       <div class="hud-panels">
         {open === 'upgrades' && <this.Upgrades m={m} />}
-        <button
-          type="button"
-          class={`btn tall panel-btn${ready ? ' gold' : ''}${open === 'upgrades' ? ' is-down' : ''}`}
-          title={t('tool.key', { name: t('panel.upgrades'), key: t('panel.upgrades.key') })}
-          onClick={() => this.togglePanel('upgrades')}
-        >
-          <Icon name="up" />
-          <span>{t('panel.upgrades')}</span>
-          {ready && <mark class="badge">{m.upgradesReady}</mark>}
-        </button>
+        {open === 'ledger' && <this.Ledger />}
+        {m.ledgerShown && (
+          <button
+            type="button"
+            class={`btn tall panel-btn ledger-btn${open === 'ledger' ? ' is-down' : ''}`}
+            title={t('tool.key', { name: t('panel.ledger'), key: t('panel.ledger.key') })}
+            onClick={() => this.togglePanel('ledger')}
+          >
+            <Icon name="ledger" />
+            <span>{t('panel.ledger')}</span>
+            {m.ledgerShort > 0 && <mark class="badge">{m.ledgerShort}</mark>}
+          </button>
+        )}
+        {m.upgradesShown && (
+          <button
+            type="button"
+            class={`btn tall panel-btn upgrades-btn${ready ? ' gold' : ''}${open === 'upgrades' ? ' is-down' : ''}`}
+            title={t('tool.key', { name: t('panel.upgrades'), key: t('panel.upgrades.key') })}
+            onClick={() => this.togglePanel('upgrades')}
+          >
+            <Icon name="up" />
+            <span>{t('panel.upgrades')}</span>
+            {ready && <mark class="badge">{m.upgradesReady}</mark>}
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  /** The City Ledger: each material's flow a second, in green or amber, and for an amber line what to build. */
+  private Ledger = () => {
+    const l = this.ledger.value;
+    const Icon = this.Icon;
+    if (!l) return null;
+    return (
+      <div class="panel ledger">
+        <div class="card-head">
+          <h3 class="head-icon">
+            <Icon name="ledger" />
+            {t('ledger.title')}
+          </h3>
+          <this.Close onClick={() => this.closePanel()} />
+        </div>
+        <div class="dim">{t('ledger.note')}</div>
+        {l.lines.length === 0 ? (
+          <div class="dim">{t('ledger.empty')}</div>
+        ) : (
+          <div class="ledger-grid">
+            <span />
+            <span />
+            <span class="dim ledger-num">{t('ledger.made')}</span>
+            <span class="dim ledger-num">{t('ledger.used')}</span>
+            <span class="dim ledger-num">{t('ledger.net')}</span>
+            {l.lines.map((x) => (
+              <div key={x.id} class={`ledger-line is-${x.id}${x.short ? ' is-short' : ''}`}>
+                <span class="ledger-name">
+                  <Icon name={x.icon} />
+                  <span class="title">{x.name}</span>
+                </span>
+                <span class="ledger-amount">
+                  {x.room ? t('ledger.room', { amount: x.amount, room: x.room }) : x.amount}
+                  {x.fill !== null && (
+                    <span class="ledger-fill">
+                      <i style={{ width: `${Math.round(x.fill * 100)}%` }} />
+                    </span>
+                  )}
+                </span>
+                <span class="ledger-num">{x.made}</span>
+                <span class="ledger-num">{x.used}</span>
+                <span class={`ledger-num ${x.gaining ? 'good' : 'accent'}`}>{x.net}</span>
+                <span class={`ledger-hint ${x.short ? 'accent' : 'dim'}`}>
+                  {x.short && <Icon name="alert" />}
+                  {x.hint}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+        {l.sales && <div class="accent head-icon">{l.sales}</div>}
       </div>
     );
   };
@@ -724,7 +814,7 @@ export class Hud {
           <div class="card-title">
             <h3>{c.name}</h3>
             <div class={`head-icon ${c.lines.length ? 'good' : 'dim'}`}>
-              {c.lines.length > 0 && <Icon name="coin" />}
+              {c.lines.length > 0 && <Icon name={c.icon} />}
               {c.headline}
             </div>
           </div>
