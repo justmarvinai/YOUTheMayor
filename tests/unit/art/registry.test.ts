@@ -1,6 +1,8 @@
 // Rules from the art bible that can be checked by a machine, applied to every sprite in the registry.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildArt, SPRITE_ID } from '../../../src/art/registry';
+import { FLEET_LOOKS, VEHICLE_SIZE } from '../../../src/art/sprites/fleet';
+import { FOLK_TALL } from '../../../src/art/sprites/folk';
 import { TS } from '../../../src/core/units';
 import { BUILDINGS, DECOR_GROUPS } from '../../../src/data/buildings';
 import { COVERS } from '../../../src/data/covers';
@@ -13,8 +15,9 @@ describe('the sprite registry', () => {
     // 224 from the prototype, then the 16 gravel path tiles and the 3 build-bar slots (M3), then the art of M4:
     // 8 looks of four buildings, 34 decorations, 16 dirt track tiles and 26 build-bar miniatures; then the two
     // puffs of a citizen's thought (M5), the boats (16 frames of rowing, 8 sailing boats, 4 fishing boats, 2 cargo
-    // ships, 18 frames of foam) and 6 frames of the blimp.
-    expect(all.length).toBe(224 + 16 + 3 + 8 + 34 + 16 + 26 + 2 + 48 + 6);
+    // ships, 18 frames of foam) and 6 frames of the blimp; then 19 new townsfolk in 3 frames each (9 in hats, 6
+    // children, 4 workers) and 9 bigger vehicles in 4 views each (3 buses, 3 vans, 3 lorries).
+    expect(all.length).toBe(224 + 16 + 3 + 8 + 34 + 16 + 26 + 2 + 48 + 6 + 57 + 36);
     for (const [id] of all) expect(id).toMatch(SPRITE_ID);
     for (const id of ['home.cottage.v0', 'home.glass-tower.v2', 'industry.farm-field.lavender.s3', 'civic.town-hall'])
       expect(art.sprites.has(id), id).toBe(true);
@@ -43,8 +46,37 @@ describe('the sprite registry', () => {
       expect([b?.p.w, b?.p.h, b?.ay], l).toEqual([a?.p.w, a?.p.h, a?.ay]);
     }
     const ids = [...art.sprites.keys()];
-    for (const id of ['sky.blimp.r.f', 'fx.wake.m.l.f', 'vehicle.boat.rowing.v3.l.f'])
+    for (const id of ['sky.blimp.r.f', 'fx.wake.m.l.f', 'vehicle.boat.rowing.v3.l.f', 'people.child.v2.f'])
       expect(ids.indexOf(`${id}1`) - ids.indexOf(`${id}0`), id).toBe(1);
+  });
+
+  it('draws every vehicle at the size the traffic reckons with, and every new figure as tall', () => {
+    for (const [kind, size] of Object.entries(VEHICLE_SIZE)) {
+      const looks = kind === 'car' ? ['red', 'slate'] : FLEET_LOOKS[kind as keyof typeof FLEET_LOOKS];
+      for (const look of looks) {
+        const id = `vehicle.${kind}.${look}`;
+        const [r, l, d, u] = (['r', 'l', 'd', 'u'] as const).map((v) => art.sprites.get(`${id}.${v}`));
+        // From the side its length and height with the outline, standing on the row under its wheels; the other
+        // way the same; from an end as wide as a car, so it keeps to its lane.
+        expect([r?.p.w, r?.p.h, r?.ay], id).toEqual([size.len + 2, size.side + 4, size.side + 2]);
+        expect([l?.p.w, l?.p.h, l?.ay, l?.ax], id).toEqual([r?.p.w, r?.p.h, r?.ay, r?.ax]);
+        for (const e of [d, u]) expect([e?.p.w, e?.p.h, e?.ay], id).toEqual([9, size.end + 3, size.end + 1]);
+      }
+    }
+    // The top row of every figure (its outline) is as far above the anchor as the agents think.
+    const top = (id: string): number => {
+      const s = art.sprites.get(id);
+      if (!s) throw new Error(id);
+      for (let y = 0; y < s.p.h; y++) for (let x = 0; x < s.p.w; x++) if (s.p.get(x, y)) return (s.ay ?? 0) - y;
+      return 0;
+    };
+    expect(top('people.citizen.v00.f0')).toBe(10);
+    for (const [kind, heights] of Object.entries(FOLK_TALL))
+      for (const [i, h] of heights.entries())
+        for (const f of [0, 1, 2]) expect(top(`people.${kind}.v${i}.f${f}`), `${kind} ${i}`).toBe(h);
+    // A child is shorter than a grown-up, a hat taller.
+    expect(Math.max(...FOLK_TALL.child)).toBeLessThan(10);
+    expect(Math.min(...FOLK_TALL.hat)).toBeGreaterThan(10);
   });
 
   it('has a 24×24 miniature for everything the build bar offers, and every decoration is in a sub-category', () => {

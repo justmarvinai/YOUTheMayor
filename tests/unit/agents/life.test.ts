@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { type Agent, CAR, Life, type LifeSink, PERSON } from '../../../src/agents/life';
+import { type Agent, CAR, Life, type LifeSink, PERSON, personKind, VEHICLE_KINDS } from '../../../src/agents/life';
 import { DRIVE, STROLL, WALK } from '../../../src/agents/roadgraph';
+import { VEHICLE_SIZE } from '../../../src/art/sprites/fleet';
 import { TS } from '../../../src/core/units';
 import { buildingIndex } from '../../../src/data/buildings';
 import { coverCode } from '../../../src/data/covers';
@@ -12,6 +13,9 @@ const PATH = coverCode('path.gravel');
 const COTTAGE = buildingIndex('home.cottage');
 const BAKERY = buildingIndex('shop.bakery');
 const STORE = buildingIndex('shop.general-store');
+const FLATS = buildingIndex('home.apartments');
+const WORKSHOP = buildingIndex('industry.workshop');
+const TOWN_HALL = buildingIndex('civic.town-hall');
 /** The screen: 40 × 30 tiles around the origin. */
 const VIEW = { x0: -20 * TS, y0: -12 * TS, x1: 20 * TS, y1: 18 * TS };
 const sprite = (): number => 0;
@@ -37,6 +41,23 @@ function town(): World {
   expect(w.place(BAKERY, 1, 6)).toBeGreaterThanOrEqual(0);
   expect(w.place(STORE, -4, 6)).toBeGreaterThanOrEqual(0);
   return w;
+}
+
+/**
+ * A bigger town: four streets joined at both ends and in the middle, blocks of flats along them, two shops, a
+ * works and the Town Hall. Some 1,300 people live there, enough for twenty vehicles at once.
+ */
+function city(): { w: World; shops: number[]; works: number; hall: number } {
+  const w = ground();
+  for (const y of [-10, -3, 4, 10]) for (let x = -18; x <= 18; x++) expect(w.setCover(x, y, ROAD)).toBe(true);
+  for (const x of [-18, 0, 18]) for (let y = -9; y <= 9; y++) if (y !== -3 && y !== 4) w.setCover(x, y, ROAD);
+  for (const y of [-10, -3, 4, 10])
+    for (const x of [-16, -12, -8, -4, 3, 7, 11, 15]) expect(w.place(FLATS, x, y - 2)).toBeGreaterThanOrEqual(0);
+  const shops = [w.place(BAKERY, -12, -9), w.place(STORE, 6, 5)];
+  const works = w.place(WORKSHOP, -10, 5);
+  const hall = w.place(TOWN_HALL, -6, 5);
+  for (const id of [...shops, works, hall]) expect(id).toBeGreaterThanOrEqual(0);
+  return { w, shops, works, hall };
 }
 
 /** Run for some seconds at 30 frames a second, calling `check` on every frame. */
@@ -139,6 +160,90 @@ describe('traffic', () => {
   });
 });
 
+describe('bigger vehicles', () => {
+  it('bring vans to the shops, lorries to the works and the bus round the town, each to its share', () => {
+    const { w, shops, works, hall } = city();
+    const life = new Life(w, 31, sprite);
+    life.update(1 / 30, VIEW);
+    expect(life.wantedCars).toBe(20);
+    const seen = new Set<string>();
+    const went = { van: 0, truck: 0, bus: 0 };
+    let stops = 0;
+    run(life, 240, () => {
+      const n = { car: 0, van: 0, truck: 0, bus: 0 };
+      life.each((a) => {
+        if (a.kind !== CAR) return;
+        const kind = VEHICLE_KINDS[a.vk] as keyof typeof n;
+        n[kind]++;
+        seen.add(kind);
+        expect(life.graph.passable(a.tx, a.ty, DRIVE)).toBe(true);
+        // The bus stops by the homes now and then.
+        if (kind === 'bus' && a.pause > 0) stops++;
+        if (!a.entering) return;
+        if (kind === 'van') {
+          expect(shops).toContain(a.target);
+          went.van++;
+        }
+        if (kind === 'truck') {
+          expect(a.target).toBe(works);
+          went.truck++;
+        }
+        if (kind === 'bus') {
+          expect(a.target).toBe(hall);
+          went.bus++;
+        }
+      });
+      // A share of the twenty each: three vans, two lorries, one bus.
+      expect(n.van).toBeLessThanOrEqual(3);
+      expect(n.truck).toBeLessThanOrEqual(2);
+      expect(n.bus).toBeLessThanOrEqual(1);
+      expect(n.car + n.van + n.truck + n.bus).toBeLessThanOrEqual(20);
+    });
+    expect([...seen].sort()).toEqual(['bus', 'car', 'truck', 'van']);
+    expect(went.van).toBeGreaterThan(0);
+    expect(went.truck).toBeGreaterThan(0);
+    expect(went.bus).toBeGreaterThan(0);
+    expect(stops).toBeGreaterThan(0);
+  });
+
+  it('keep the room their length needs from the one in front', () => {
+    const { w } = city();
+    const life = new Life(w, 32, sprite);
+    let close = 0;
+    let pairs = 0;
+    let long = 0;
+    run(life, 120, () => {
+      const all: { x: number; y: number; hx: number; len: number }[] = [];
+      life.each((a) => {
+        if (a.kind === CAR && !a.entering && Math.abs(a.hy) < 0.1)
+          all.push({ x: a.x, y: a.y, hx: a.hx, len: VEHICLE_SIZE[VEHICLE_KINDS[a.vk] as 'car'].len });
+      });
+      for (const a of all)
+        for (const b of all) {
+          if (a === b || Math.abs(a.y - b.y) > 0.5 || a.hx * b.hx < 0.9) continue;
+          if (Math.abs(a.x - b.x) > 40) continue;
+          pairs++;
+          if (a.len > TS || b.len > TS) long++;
+          // Overlapping, bumper to bumper.
+          if (Math.abs(a.x - b.x) < (a.len + b.len) / 2) close++;
+        }
+    });
+    expect(pairs).toBeGreaterThan(50);
+    expect(long).toBeGreaterThan(0);
+    expect(close / pairs).toBeLessThan(0.03);
+  });
+
+  it('leave a village alone: no vans, lorries or buses where only a few cars are wanted', () => {
+    const w = town();
+    const life = new Life(w, 21, sprite);
+    run(life, 120, () => {
+      life.each((a) => {
+        if (a.kind === CAR) expect(VEHICLE_KINDS[a.vk]).toBe('car');
+      });
+    });
+  });
+});
+
 describe('citizens', () => {
   it('come out as the population calls for, stay on the ways and go into buildings', () => {
     const w = town();
@@ -224,6 +329,37 @@ describe('citizens', () => {
   });
 });
 
+describe('townsfolk', () => {
+  it('are now and then children or in hats, and in overalls on the way to a works', () => {
+    const { w, works } = city();
+    const life = new Life(w, 33, sprite);
+    const kinds = new Map<number, string>();
+    let workers = 0;
+    run(life, 120, () => {
+      life.each((a) => {
+        if (a.kind !== PERSON) return;
+        const kind = personKind(a.look);
+        kinds.set(a.seed, kind);
+        if (kind === 'worker') {
+          // Only someone who set out for the works.
+          expect(a.target).toBe(works);
+          workers++;
+        }
+      });
+    });
+    const n = { citizen: 0, hat: 0, child: 0, worker: 0 };
+    for (const k of kinds.values()) n[k as keyof typeof n]++;
+    const all = kinds.size;
+    expect(all).toBeGreaterThan(200);
+    expect(n.child / all).toBeGreaterThan(0.06);
+    expect(n.child / all).toBeLessThan(0.2);
+    expect(n.hat / all).toBeGreaterThan(0.12);
+    expect(n.hat / all).toBeLessThan(0.32);
+    expect(n.worker).toBeGreaterThan(0);
+    expect(workers).toBeGreaterThan(0);
+  });
+});
+
 describe('talking to a citizen', () => {
   it('finds the person drawn at a point, the one in front where they overlap, and no car', () => {
     const w = town();
@@ -236,10 +372,14 @@ describe('talking to a citizen', () => {
     for (const a of people) {
       const x = Math.round(a.x);
       const y = Math.round(a.y);
-      // Anywhere on the figure: the one found stands there too, and in front of this one or as far forward.
+      // Anywhere on the figure, up to the top of its head or hat: the one found stands there too, and in front of
+      // this one or as far forward.
+      const tall = life.tallOf(a);
+      expect(tall).toBeGreaterThanOrEqual(8);
+      expect(tall).toBeLessThanOrEqual(12);
       for (const [dx, dy] of [
         [0, -5],
-        [-3, -10],
+        [-3, -tall],
         [3, 0],
       ] as const) {
         const hit = life.personAt(x + dx, y + dy);

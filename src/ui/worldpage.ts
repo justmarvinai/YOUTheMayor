@@ -707,7 +707,7 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
         const k = ratio();
         const x = Math.round(held.x);
         const y = Math.round(held.y);
-        const [sx, head] = worldToScreen(camera, cv.width, cv.height, x + 0.5, y - 10);
+        const [sx, head] = worldToScreen(camera, cv.width, cv.height, x + 0.5, y - (people?.tallOf(held) ?? 10));
         const feet = worldToScreen(camera, cv.width, cv.height, x, y + 1)[1];
         const vh = cv.height / k;
         const band = hud?.free ?? { top: 0, bottom: vh };

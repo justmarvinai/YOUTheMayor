@@ -8,6 +8,7 @@ import { Pix } from '../art/pix';
 import type { Art } from '../art/registry';
 import { SHADOW_INK } from '../art/sprite';
 import { blimpShadow } from '../art/sprites/blimp';
+import { VEHICLE_SIZE } from '../art/sprites/fleet';
 
 /** Interface art is drawn by the browser, not by the world renderer. */
 const SKIP = /^ui\./;
@@ -40,13 +41,15 @@ export function worldAtlasInputs(art: Art): AtlasInput[] {
   // The blimp's shadow, anchored at its middle: it falls far below the blimp, which flies high.
   const blimp = blimpShadow();
   inputs.push({ id: 'sky.blimp#shadow', p: blimp, ax: blimp.w >> 1, ay: blimp.h >> 1, mask: true });
-  // And a flat box under every person and car: 5×2 under the feet, under a car its length less a pixel at each
-  // end, 4 deep, from 2 above the wheels.
+  // And a flat box under every person and vehicle: 5×2 under the feet; under a vehicle seen from the side as long
+  // as it is and a pixel on towards the bottom right, 4 deep, from 2 above the wheels; under one seen from an end
+  // as wide as it is, a pixel to the right.
   const box = (id: string, w: number, h: number, ax: number, ay: number): void => {
     inputs.push({ id, p: new Pix(w, h).rect(0, 0, w, h, SHADOW_INK), ax, ay, mask: true });
   };
   box('people#shadow', 5, 2, 2, 1);
-  box('vehicle.car.side#shadow', 13, 4, 5, 2);
+  for (const [kind, size] of Object.entries(VEHICLE_SIZE))
+    box(`vehicle.${kind}.side#shadow`, size.len, 4, (size.len - 3) >> 1, 2);
   box('vehicle.car.end#shadow', 7, 4, 2, 2);
   for (const [id, g] of art.glows) {
     const r = (g.w - 1) / 2;

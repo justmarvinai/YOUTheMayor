@@ -3,10 +3,13 @@
 // population living there and to the roads, walk or drive along the road graph, go into buildings and are gone.
 // Nothing depends on them and nothing of them is saved. Their randomness is a stream of their own, so the
 // simulation's streams never see it.
+
+import { FLEET_LOOKS, VEHICLE_SIZE, type VehicleKind } from '../art/sprites/fleet';
+import { CHILD_LOOKS, FOLK_TALL } from '../art/sprites/folk';
 import { cell } from '../core/grid';
 import { hash2, mulberry32 } from '../core/rng';
 import { CHUNK_TILES, REGION_TILES, TS } from '../core/units';
-import { BUILDINGS, type BuildingDef } from '../data/buildings';
+import { BUILDINGS, type BuildingDef, type Family } from '../data/buildings';
 import type { World } from '../sim/world/world';
 import { back, crossing, type Door, DRIVE, DX, DY, type Mode, RoadGraph, STROLL, WALK } from './roadgraph';
 
@@ -71,8 +74,10 @@ const STEP_FPS = 7;
 const WANDER = { [WALK]: [6, 24], [STROLL]: [6, 24], [DRIVE]: [20, 60] } as const;
 /** The chance, per tile, that someone who wanders stops for a moment. */
 const PAUSE_CHANCE = 0.04;
-/** A car keeps this far behind the one in front, centre to centre, in art pixels. */
-const CAR_GAP = 18;
+/** A vehicle keeps this much room between itself and the one in front, in art pixels. */
+const CAR_ROOM = 5;
+/** Tiles ahead a vehicle looks for the one in front: as far as the longest two need between them. */
+const CAR_REACH = 2;
 /** Seconds a car waits for a busy junction before it goes anyway. */
 const PATIENCE = 2.5;
 /**
@@ -81,13 +86,83 @@ const PATIENCE = 2.5;
  */
 const STUCK = 6;
 const SQUEEZE = 1;
-/** How far a car drives on past the edge of a building it goes into or comes out of: far enough to be out of sight. */
-const DEEP = 8;
-/** The citizen looks of the art: people.citizen.v00 to v19, three frames each. */
+/** The citizen looks of the art: people.citizen.v00 to v19, three frames each; they reach 10 rows above their feet. */
 const LOOKS = 20;
+const CITIZEN_TALL = 10;
+/**
+ * After them the looks of the new townsfolk: adults in hats, children and workers. A share of the people who come
+ * out are children, and a share in hats; someone on the way to a works is dressed for it.
+ */
+const HAT0 = LOOKS;
+const CHILD0 = HAT0 + FOLK_TALL.hat.length;
+const WORKER0 = CHILD0 + CHILD_LOOKS;
+const CHILD_SHARE = 0.12;
+const HAT_SHARE = 0.22;
+/** The family of buildings whose people go to work in overalls. */
+const WORKS: Family = 'industry';
 const CAR_COLOURS = ['red', 'blue', 'mustard', 'teal', 'white', 'purple', 'slate'] as const;
-/** The car views by direction: north (from behind), east, south (from the front), west. */
+/** The vehicle views by direction: north (from behind), east, south (from the front), west. */
 const CAR_VIEWS = ['u', 'r', 'd', 'l'] as const;
+
+/** A kind of vehicle on the roads. Its sprites are `vehicle.<kind>.<look>.<view>`, its size is the art's. */
+interface Vehicle {
+  readonly kind: VehicleKind;
+  readonly looks: readonly string[];
+  /** Its speed as a share of a car's. */
+  readonly pace: number;
+  /**
+   * How often it is chosen where it may come; and the most there may be of it, as a share of the vehicles wanted,
+   * rounded down. The car is chosen whenever no other is.
+   */
+  readonly weight: number;
+  readonly share: number;
+  /**
+   * The family of buildings it belongs to. Where no road leads in from out of sight it pulls out of one of them,
+   * and at the end of its trip it goes into one; it only comes where one of them has its door on a road. Without
+   * one it is a car: it pulls out of a home and goes into any building.
+   */
+  readonly family?: Family;
+  /** It stops now and then where the door of a home is on its road, as a bus at its stops. */
+  readonly stops?: boolean;
+}
+
+const VEHICLES: readonly Vehicle[] = [
+  { kind: 'car', looks: CAR_COLOURS, pace: 1, weight: 1, share: 1 },
+  // A van delivers to the shops and a lorry to the works.
+  { kind: 'van', looks: FLEET_LOOKS.van, pace: 1, weight: 0.15, share: 0.15, family: 'shop' },
+  { kind: 'truck', looks: FLEET_LOOKS.truck, pace: 0.8, weight: 0.12, share: 0.1, family: 'industry' },
+  // The bus sets out from the Town Hall on a round of the town, stopping by the homes, and comes back to it.
+  { kind: 'bus', looks: FLEET_LOOKS.bus, pace: 0.85, weight: 0.12, share: 1 / 12, family: 'civic', stops: true },
+];
+/** The kind of each vehicle by its `vk`: for tests and for the debug panel. */
+export const VEHICLE_KINDS: readonly VehicleKind[] = VEHICLES.map((v) => v.kind);
+
+/** Which of the townsfolk a person's look is. */
+export function personKind(look: number): 'citizen' | 'hat' | 'child' | 'worker' {
+  return look < HAT0 ? 'citizen' : look < CHILD0 ? 'hat' : look < WORKER0 ? 'child' : 'worker';
+}
+
+/** The chance that a bus stops by a home it passes, and for how long it stands, in seconds. */
+const STOP_CHANCE = 0.35;
+const STOP_SECONDS = [1.5, 3] as const;
+const sizeOf = (a: Readonly<Agent>) => VEHICLE_SIZE[(VEHICLES[a.vk] as Vehicle).kind];
+/**
+ * How far a vehicle drives on past the edge of a building it goes into or comes out of: far enough to be out of
+ * sight, a car 8 pixels.
+ */
+const deep = (a: Agent): number => Math.ceil(sizeOf(a).len / 2) + 1;
+
+/** How many ways lead off a tile, from its links. */
+function arms(links: number): number {
+  return (links & 1) + ((links >> 1) & 1) + ((links >> 2) & 1) + ((links >> 3) & 1);
+}
+
+/** A person's look from one number in [0, 1): a child, an adult in a hat, or one of the citizens. */
+function personLook(u: number): number {
+  if (u < CHILD_SHARE) return CHILD0 + Math.floor((u / CHILD_SHARE) * CHILD_LOOKS);
+  if (u < CHILD_SHARE + HAT_SHARE) return HAT0 + Math.floor(((u - CHILD_SHARE) / HAT_SHARE) * FOLK_TALL.hat.length);
+  return Math.floor(((u - CHILD_SHARE - HAT_SHARE) / (1 - CHILD_SHARE - HAT_SHARE)) * LOOKS);
+}
 
 export const PERSON = 0;
 export const CAR = 1;
@@ -116,6 +191,8 @@ export class Agent {
   hy = 0;
   /** +1 keeps to the right of the way, -1 to the left. Cars always keep right. */
   side = 1;
+  /** Which of VEHICLES it is, for a vehicle. */
+  vk = 0;
   /** The speed it likes, and (cars) the speed it has. */
   speed = WALK_SPEED;
   v = 0;
@@ -157,8 +234,10 @@ interface Entrance {
   id: number;
   d: number;
   o: number;
+  family: Family;
 }
 
+/** A building agents come out of, at its door: a home by how many live there, any other as one. */
 interface Home extends Entrance {
   citizens: number;
   mode: Mode;
@@ -179,12 +258,18 @@ export class Life {
   private count = 0;
   private nPeople = 0;
   private nCars = 0;
+  /** Vehicles about of each kind of VEHICLES. */
+  private readonly nByKind: number[] = VEHICLES.map(() => 0);
   private clock = 0;
-  /** Atlas entries: [look][frame] for people, [colour][direction] for cars, their shadows and the headlight. */
+  /**
+   * Atlas entries: [look][frame] for people, with how far each look reaches above the feet; [kind][look][direction]
+   * for vehicles; their shadows, by kind from the side; and the headlight.
+   */
   private readonly looks: number[][];
-  private readonly carLooks: number[][];
+  private readonly tall: number[];
+  private readonly carLooks: number[][][];
   private readonly personShadow: number;
-  private readonly sideShadow: number;
+  private readonly sideShadows: number[];
   private readonly endShadow: number;
   private readonly headlight: number;
 
@@ -196,8 +281,8 @@ export class Life {
   private readonly strollDoors = new Map<number, Entrance>();
   private readonly driveDoors = new Map<number, Entrance>();
   private readonly homes: Home[] = [];
-  /** Homes whose door is on a road, so a car can pull out of it. */
-  private readonly garages: Home[] = [];
+  /** Buildings whose door is on a road, by family, so that a vehicle can pull out of one: a car out of a home. */
+  private readonly garages = new Map<Family, Home[]>();
   private pop = 0;
   /** Tiles people walk on and tiles cars drive on, inside the area, as keys. */
   private readonly ways: number[] = [];
@@ -224,12 +309,24 @@ export class Life {
     this.world = world;
     this.graph = new RoadGraph(world);
     this.rng = mulberry32(Math.floor(hash2(seed, 5, 77) * 4294967296));
-    this.looks = Array.from({ length: LOOKS }, (_, i) =>
-      [0, 1, 2].map((f) => sprite(`people.citizen.v${String(i).padStart(2, '0')}.f${f}`)),
+    const frames = (id: string): number[] => [0, 1, 2].map((f) => sprite(`${id}.f${f}`));
+    this.looks = [
+      ...Array.from({ length: LOOKS }, (_, i) => frames(`people.citizen.v${String(i).padStart(2, '0')}`)),
+      ...FOLK_TALL.hat.map((_, i) => frames(`people.hat.v${i}`)),
+      ...FOLK_TALL.child.map((_, i) => frames(`people.child.v${i}`)),
+      ...FOLK_TALL.worker.map((_, i) => frames(`people.worker.v${i}`)),
+    ];
+    this.tall = [
+      ...this.looks.slice(0, LOOKS).map(() => CITIZEN_TALL),
+      ...FOLK_TALL.hat,
+      ...FOLK_TALL.child,
+      ...FOLK_TALL.worker,
+    ];
+    this.carLooks = VEHICLES.map((k) =>
+      k.looks.map((c) => CAR_VIEWS.map((v) => sprite(`vehicle.${k.kind}.${c}.${v}`))),
     );
-    this.carLooks = CAR_COLOURS.map((c) => CAR_VIEWS.map((v) => sprite(`vehicle.car.${c}.${v}`)));
     this.personShadow = sprite('people#shadow');
-    this.sideShadow = sprite('vehicle.car.side#shadow');
+    this.sideShadows = VEHICLES.map((k) => sprite(`vehicle.${k.kind}.side#shadow`));
     this.endShadow = sprite('vehicle.car.end#shadow');
     this.headlight = sprite('fx.glow.s');
   }
@@ -286,11 +383,14 @@ export class Life {
       this.spawnAtHome(PERSON);
     const cars = this.wantedCars;
     if (this.nCars < cars * 0.5 && this.drives.length)
-      for (let k = this.nCars; k < cars * 0.5; k++) if (!this.spawnOnWay(CAR, false)) break;
+      for (let k = this.nCars; k < cars * 0.5; k++) if (!this.spawnOnWay(CAR, false, this.vehicleKind())) break;
     this.carDue = this.nCars < cars ? this.carDue + (dt * cars * (0.5 + this.rng())) / TRIP_SECONDS : 0;
-    for (let k = 0; this.carDue >= 1 && k < SPAWNS_PER_FRAME; k++, this.carDue--)
-      // Cars drive in from out of sight where the roads lead there, and otherwise pull out of a home.
-      if (!this.spawnOnWay(CAR, true) && this.garages.length) this.spawnAtHome(CAR);
+    for (let k = 0; this.carDue >= 1 && k < SPAWNS_PER_FRAME; k++, this.carDue--) {
+      // Vehicles drive in from out of sight where the roads lead there, and otherwise pull out of a building of
+      // theirs: a car out of a home.
+      const vk = this.vehicleKind();
+      if (!this.spawnOnWay(CAR, true, vk)) this.spawnAtHome(CAR, vk);
+    }
   }
 
   draw(sink: LifeSink): void {
@@ -307,18 +407,24 @@ export class Life {
       }
       const dir = Math.abs(a.hx) >= Math.abs(a.hy) ? (a.hx >= 0 ? 1 : 3) : a.hy >= 0 ? 2 : 0;
       const sideways = dir === 1 || dir === 3;
-      // The line is the middle of the car seen from above: its wheels are a little below it from the side, and
-      // from the front or back the sprite (anchored at its bottom) is centred on it.
-      const y = Math.round(a.y) + (sideways ? 2 : 5);
-      // Its top row (the sprite stands 9 or 11 rows above the anchor) reaching over a building's edge.
-      const sort = y - (sideways ? 8 : 10) < a.gate ? Math.min(y + 2, a.gate - 1) : y + 2;
-      sink.shadow(x, y, sideways ? this.sideShadow : this.endShadow);
-      sink.object(x, y, sort, (this.carLooks[a.look] as number[])[dir] as number);
-      // No headlights from inside a building.
+      const size = sizeOf(a);
+      // The line is the middle of the vehicle seen from above: its wheels are a little below it from the side,
+      // and from the front or back the sprite (anchored at its bottom) is centred on it.
+      const y = Math.round(a.y) + (sideways ? 2 : Math.ceil(size.end / 2));
+      // Its top row reaching over a building's edge: a car stands 8 rows over its anchor from the side, 10 from an end.
+      const top = sideways ? size.side + 2 : size.end + 1;
+      const sort = y - top < a.gate ? Math.min(y + 2, a.gate - 1) : y + 2;
+      sink.shadow(x, y, sideways ? (this.sideShadows[a.vk] as number) : this.endShadow);
+      sink.object(x, y, sort, ((this.carLooks[a.vk] as number[][])[a.look] as number[])[dir] as number);
+      // No headlights from inside a building. From the side they shine a little ahead of the nose; ahead of the
+      // front, on the road; and from behind, over the roof.
       const bx = a.tx * TS;
       const by = a.ty * TS;
-      if (a.x >= bx && a.x <= bx + TS && a.y >= by && a.y <= by + TS)
-        sink.glow(x + (DX[dir] as number) * 8, y - 3 + (DY[dir] as number) * 7, this.headlight, 0.6);
+      if (a.x >= bx && a.x <= bx + TS && a.y >= by && a.y <= by + TS) {
+        const gx = sideways ? x + (DX[dir] as number) * (size.len / 2 + 1.5) : x;
+        const gy = sideways ? y - 3 : dir === 2 ? y + 4 : y - top;
+        sink.glow(gx, gy, this.headlight, 0.6);
+      }
     }
   }
 
@@ -339,14 +445,20 @@ export class Life {
       if (a.kind !== PERSON) continue;
       const x = Math.round(a.x);
       const y = Math.round(a.y);
-      // The figure with its outline: seven pixels wide around x, from eleven rows above the feet to the feet.
-      if (wx < x - 3 - slop || wx >= x + 4 + slop || wy < y - 10 - slop || wy >= y + 1 + slop) continue;
+      // The figure with its outline: seven pixels wide around x, from its top down to the feet.
+      const top = y - (this.tall[a.look] as number);
+      if (wx < x - 3 - slop || wx >= x + 4 + slop || wy < top - slop || wy >= y + 1 + slop) continue;
       if (y > front) {
         best = a;
         front = y;
       }
     }
     return best;
+  }
+
+  /** How many rows a person's figure reaches above the point they stand on: a child less, a hat more. */
+  tallOf(a: Readonly<Agent>): number {
+    return a.kind === PERSON ? (this.tall[a.look] as number) : 0;
   }
 
   /** Stop a person to talk to them, or let them go on with null. They stand until let go, or until out of sight. */
@@ -429,21 +541,31 @@ export class Life {
     return a.v * dt;
   }
 
-  /** Whether another car is close in front of this one in its lane. */
+  /**
+   * Whether another vehicle is close in front of this one in its lane: nearer, centre to centre, than half the
+   * length of each and some room. It looks in the tiles ahead, and one to each side for a bend.
+   */
   private carAhead(a: Agent): boolean {
-    for (let j = -1; j <= 1; j++)
-      for (let i = -1; i <= 1; i++)
-        for (let b: Agent | null | undefined = this.buckets.get(this.key(a.tx + i, a.ty + j)); b; b = b.next) {
+    const along = Math.abs(a.hx) >= Math.abs(a.hy);
+    const fx = along ? (a.hx >= 0 ? 1 : -1) : 0;
+    const fy = along ? 0 : a.hy >= 0 ? 1 : -1;
+    const half = sizeOf(a).len / 2 + CAR_ROOM;
+    for (let k = -1; k <= CAR_REACH; k++)
+      for (let s = -1; s <= 1; s++) {
+        const key = this.key(a.tx + fx * k + fy * s, a.ty + fy * k + fx * s);
+        for (let b: Agent | null | undefined = this.buckets.get(key); b; b = b.next) {
           if (b === a || !b.alive) continue;
+          const gap = half + sizeOf(b).len / 2;
           const dx = b.x - a.x;
           const dy = b.y - a.y;
           const ahead = dx * a.hx + dy * a.hy;
-          if (ahead <= 0 || ahead >= CAR_GAP || Math.abs(dx * a.hy - dy * a.hx) >= 3) continue;
-          // Two cars that each have the other in front, crossing in a junction: one of them goes first.
+          if (ahead <= 0 || ahead >= gap || Math.abs(dx * a.hy - dy * a.hx) >= 3) continue;
+          // Two that each have the other in front, crossing in a junction: one of them goes first.
           const behind = -(dx * b.hx + dy * b.hy);
-          if (behind > 0 && behind < CAR_GAP && Math.abs(dx * b.hy - dy * b.hx) < 3 && a.seed < b.seed) continue;
+          if (behind > 0 && behind < gap && Math.abs(dx * b.hy - dy * b.hx) < 3 && a.seed < b.seed) continue;
           return true;
         }
+      }
     return false;
   }
 
@@ -452,11 +574,8 @@ export class Life {
     if (a.waited >= PATIENCE) return false;
     const nx = a.tx + (DX[a.dout] as number);
     const ny = a.ty + (DY[a.dout] as number);
-    const links = this.graph.links(nx, ny, DRIVE);
     // Fewer than three arms is no junction.
-    let arms = 0;
-    for (let d = 0; d < 4; d++) if (links & (1 << d)) arms++;
-    if (arms < 3) return false;
+    if (arms(this.graph.links(nx, ny, DRIVE)) < 3) return false;
     for (let b: Agent | null | undefined = this.buckets.get(this.key(nx, ny)); b; b = b.next)
       if (b !== a && b.alive && b.hx * a.hx + b.hy * a.hy < 0.7) return true;
     return false;
@@ -499,7 +618,8 @@ export class Life {
     if (d < 0) {
       if (a.wander <= 0) {
         if (this.findDoor(a, false)) return this.next(a, oin);
-        // No door in reach: wander a while before looking again.
+        // No door in reach. Out of sight a vehicle drives on out of town; the rest wander before looking again.
+        if (a.kind === CAR && !this.inSight(a.tx, a.ty)) return false;
         this.wanderFor(a);
       }
       a.wander--;
@@ -515,6 +635,12 @@ export class Life {
       }
       if (a.kind === PERSON && a.wander > 0 && this.rng() < PAUSE_CHANCE) a.pause = 1 + this.rng() * 2.5;
     }
+    // A bus stops by a home's door now and then, where the road runs on and not in a junction.
+    const stop = a.kind === CAR && (VEHICLES[a.vk] as Vehicle).stops && arms(links) < 3;
+    if (stop && this.driveDoors.get(this.key(a.tx, a.ty))?.family === 'home' && this.rng() < STOP_CHANCE) {
+      a.pause = STOP_SECONDS[0] + this.rng() * (STOP_SECONDS[1] - STOP_SECONDS[0]);
+      a.v = 0;
+    }
     a.dout = d;
     const out = a.side * g.edge(a.tx, a.ty, a.tx + (DX[d] as number), a.ty + (DY[d] as number), a.mode);
     this.lay(a, oin, out);
@@ -529,8 +655,8 @@ export class Life {
     if (a.kind === CAR) {
       // A car drives on into it, out of sight.
       const k = (a.n - 1) * 2;
-      a.pts[k] = (a.pts[k] as number) + (DX[d] as number) * DEEP;
-      a.pts[k + 1] = (a.pts[k + 1] as number) + (DY[d] as number) * DEEP;
+      a.pts[k] = (a.pts[k] as number) + (DX[d] as number) * deep(a);
+      a.pts[k + 1] = (a.pts[k + 1] as number) + (DY[d] as number) * deep(a);
       a.gate = this.sortLine(id);
     }
     return true;
@@ -579,11 +705,14 @@ export class Life {
    */
   private findDoor(a: Agent, first: boolean): boolean {
     if (!this.walkDoors.size && !this.strollDoors.size) return false;
+    // A van goes to a shop, a lorry to a works, the bus back to the Town Hall.
+    const family = a.kind === CAR ? (VEHICLES[a.vk] as Vehicle).family : undefined;
     let hit: Entrance | undefined;
     const steps = this.graph.route(a.tx, a.ty, a.mode, ROUTE_LIMIT, (x, y) => {
       if (x === a.tx && y === a.ty) return false;
       const v = this.doorAt(x, y, a.mode);
-      if (!v || (first && (v.id === a.home || this.rng() > 0.4))) return false;
+      if (!v || (family && v.family !== family)) return false;
+      if (first && (v.id === a.home || this.rng() > 0.4)) return false;
       hit = v;
       return true;
     });
@@ -607,7 +736,8 @@ export class Life {
 
   // ── coming and going ────────────────────────────────────────────────────────────────────
 
-  private take(kind: number): Agent | undefined {
+  /** An agent from the pool, set up as a person or as a vehicle of kind `vk`; undefined over the budget. */
+  private take(kind: number, vk = 0): Agent | undefined {
     if (kind === PERSON ? this.nPeople >= this.budget.people : this.nCars >= this.budget.cars) return undefined;
     let a = this.agents[this.count];
     if (!a) {
@@ -616,16 +746,24 @@ export class Life {
     }
     this.count++;
     if (kind === PERSON) this.nPeople++;
-    else this.nCars++;
+    else {
+      this.nCars++;
+      this.nByKind[vk] = (this.nByKind[vk] as number) + 1;
+    }
     const r = this.rng;
+    const vehicle = VEHICLES[vk] as Vehicle;
     a.kind = kind;
     a.alive = true;
+    a.vk = kind === CAR ? vk : 0;
     a.side = kind === CAR || r() < 0.5 ? 1 : -1;
-    a.speed = kind === CAR ? DRIVE_SPEED + (r() * 2 - 1) * DRIVE_SPREAD : WALK_SPEED + (r() * 2 - 1) * WALK_SPREAD;
+    a.speed =
+      kind === CAR
+        ? (DRIVE_SPEED + (r() * 2 - 1) * DRIVE_SPREAD) * vehicle.pace
+        : WALK_SPEED + (r() * 2 - 1) * WALK_SPREAD;
     a.v = a.speed;
     a.blocked = 0;
     a.waited = 0;
-    a.look = Math.floor(r() * (kind === CAR ? CAR_COLOURS.length : LOOKS));
+    a.look = kind === CAR ? Math.floor(r() * vehicle.looks.length) : personLook(r());
     a.phase = r() * 2;
     a.seed = Math.floor(r() * 4294967296);
     a.asked = 0;
@@ -647,15 +785,22 @@ export class Life {
     a.alive = false;
     if (a === this.holding) this.holding = null;
     if (a.kind === PERSON) this.nPeople--;
-    else this.nCars--;
+    else {
+      this.nCars--;
+      this.nByKind[a.vk] = (this.nByKind[a.vk] as number) - 1;
+    }
     this.agents[i] = this.agents[last] as Agent;
     this.agents[last] = a;
     this.count--;
   }
 
-  /** Someone comes out of the door of a home (a car out of one on a road), chosen by how many live there. */
-  private spawnAtHome(kind: number): void {
-    const list = kind === CAR ? this.garages : this.homes;
+  /**
+   * Someone comes out of the door of a home, chosen by how many live there; a vehicle of kind `vk` out of a
+   * building of its family whose door is on a road, a car out of a home.
+   */
+  private spawnAtHome(kind: number, vk = 0): void {
+    const list = kind === CAR ? this.garages.get((VEHICLES[vk] as Vehicle).family ?? 'home') : this.homes;
+    if (!list?.length) return;
     let total = 0;
     for (const h of list) total += h.citizens;
     let pick = this.rng() * total;
@@ -668,7 +813,7 @@ export class Life {
       }
     }
     if (home.tx < this.ax0 || home.tx > this.ax1 || home.ty < this.ay0 || home.ty > this.ay1) return;
-    const a = this.take(kind);
+    const a = this.take(kind, vk);
     if (!a) return;
     a.mode = kind === CAR ? DRIVE : home.mode;
     a.home = home.id;
@@ -677,6 +822,9 @@ export class Life {
     a.din = back(home.d);
     // Most people go somewhere; the others, and most cars, wander first.
     if (this.rng() < (kind === CAR ? 0.25 : 0.7)) this.findDoor(a, true);
+    // Someone on the way to a works goes in overalls; the door hides the change.
+    if (kind === PERSON && a.target >= 0 && this.familyOf(a.target) === WORKS)
+      a.look = WORKER0 + (a.seed % FOLK_TALL.worker.length);
     // Out of the door: the right of the way out is the left of the way in.
     if (!this.next(a, -home.o)) {
       this.release(this.count - 1);
@@ -684,8 +832,8 @@ export class Life {
     }
     if (kind === CAR) {
       // A car comes out from inside, where the building hides it.
-      a.pts[0] = (a.pts[0] as number) - (DX[a.din] as number) * DEEP;
-      a.pts[1] = (a.pts[1] as number) - (DY[a.din] as number) * DEEP;
+      a.pts[0] = (a.pts[0] as number) - (DX[a.din] as number) * deep(a);
+      a.pts[1] = (a.pts[1] as number) - (DY[a.din] as number) * deep(a);
       a.gate = this.sortLine(home.id);
       a.v = 0;
     }
@@ -697,7 +845,7 @@ export class Life {
    * Someone already on their way: on a random way tile (a road for a car), out of sight if possible, or only out
    * of sight with `hidden`. False if no agent could be placed.
    */
-  private spawnOnWay(kind: number, hidden: boolean): boolean {
+  private spawnOnWay(kind: number, hidden: boolean, vk = 0): boolean {
     const tiles = kind === CAR ? this.drives : this.ways;
     const mode = kind === CAR ? DRIVE : WALK;
     const n = tiles.length;
@@ -713,9 +861,9 @@ export class Life {
     const [tx, ty] = this.unkey(key);
     const links = this.graph.links(tx, ty, mode);
     if (!links) return true;
-    // Not onto another car.
-    if (kind === CAR && this.buckets.has(key)) return true;
-    const a = this.take(kind);
+    // Not onto another vehicle.
+    if (kind === CAR && !this.roomFor(tx, ty, vk)) return true;
+    const a = this.take(kind, vk);
     if (!a) return false;
     a.mode = mode;
     a.tx = tx;
@@ -748,6 +896,50 @@ export class Life {
     return true;
   }
 
+  /**
+   * Which kind of vehicle comes: by weight among those not too many already, and with somewhere to go; a car
+   * when none of the others may come (and then without drawing a number, so a village's cars are as they were).
+   */
+  private vehicleKind(): number {
+    const wanted = this.wantedCars;
+    let total = 0;
+    for (let i = 1; i < VEHICLES.length; i++) if (this.mayCome(i, wanted)) total += (VEHICLES[i] as Vehicle).weight;
+    if (total === 0) return 0;
+    let pick = this.rng() * (total + (VEHICLES[0] as Vehicle).weight);
+    for (let i = 1; i < VEHICLES.length; i++) {
+      if (!this.mayCome(i, wanted)) continue;
+      pick -= (VEHICLES[i] as Vehicle).weight;
+      if (pick < 0) return i;
+    }
+    return 0;
+  }
+
+  private mayCome(i: number, wanted: number): boolean {
+    const k = VEHICLES[i] as Vehicle;
+    if ((this.nByKind[i] as number) >= Math.floor(k.share * wanted)) return false;
+    return !k.family || this.garages.has(k.family);
+  }
+
+  /** Whether a vehicle of kind `vk` can come onto a tile: no other on it, and none near it if either is long. */
+  private roomFor(tx: number, ty: number, vk: number): boolean {
+    const long = VEHICLE_SIZE[(VEHICLES[vk] as Vehicle).kind].len > TS;
+    for (let j = -1; j <= 1; j++)
+      for (let i = -1; i <= 1; i++)
+        for (let b: Agent | null | undefined = this.buckets.get(this.key(tx + i, ty + j)); b; b = b.next) {
+          if (!b.alive) continue;
+          if ((i === 0 && j === 0) || long || sizeOf(b).len > TS) return false;
+        }
+    return true;
+  }
+
+  private inSight(tx: number, ty: number): boolean {
+    return tx >= this.vx0 && tx <= this.vx1 && ty >= this.vy0 && ty <= this.vy1;
+  }
+
+  private familyOf(id: number): Family {
+    return (BUILDINGS[this.world.entities.def[id] as number] as BuildingDef).family;
+  }
+
   // ── the census ──────────────────────────────────────────────────────────────────────────
 
   /** Look again at what is around the camera when the camera has left the area of the last look, or it changed. */
@@ -773,7 +965,7 @@ export class Life {
     this.strollDoors.clear();
     this.driveDoors.clear();
     this.homes.length = 0;
-    this.garages.length = 0;
+    this.garages.clear();
     this.pop = 0;
     this.strollers = 0;
     // A building whose top-left tile lies a little outside can still reach in.
@@ -787,17 +979,21 @@ export class Life {
       }
       const k = this.key(d.tx, d.ty);
       if (k < 0) continue;
-      const entrance = { id, d: d.d, o: d.o };
+      const entrance = { id, d: d.d, o: d.o, family: def.family };
       const doors = mode === WALK ? this.walkDoors : this.strollDoors;
       if (!doors.has(k)) doors.set(k, entrance);
       const road = mode === WALK && g.passable(d.tx, d.ty, DRIVE);
       if (road && !this.driveDoors.has(k)) this.driveDoors.set(k, entrance);
+      const home: Home = { ...entrance, citizens: def.home?.citizens ?? 1, mode, tx: d.tx, ty: d.ty };
       if (def.home) {
-        const home = { ...entrance, citizens: def.home.citizens, mode, tx: d.tx, ty: d.ty };
         this.homes.push(home);
-        if (road) this.garages.push(home);
         if (mode === STROLL) this.strollers++;
         this.pop += def.home.citizens;
+      }
+      if (road) {
+        const list = this.garages.get(def.family);
+        if (list) list.push(home);
+        else this.garages.set(def.family, [home]);
       }
     }
     this.listWays(true);

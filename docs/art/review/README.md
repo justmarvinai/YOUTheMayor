@@ -2,6 +2,14 @@
 
 One set of sheets per batch of art, for the owner to look at. Sprites are shown enlarged on the grass colour, the way they are judged while drawing. Newest batch first.
 
+## M5: more townsfolk, and the bus, the van and the lorry (2026-12-07)
+
+New art in the style of the prototype's citizens and car, 93 sprites. People: nine adults in hats (a straw sun hat with a coloured band, a flat cap, a knitted bobble hat), six children and four workers in overalls, three frames each. A first pass put the children's bunches out at eye level, where they read as the brim of a hat; they now hang at the chin. A farm hand in brown overalls ran together with the darkest skin and now wears slate. Vehicles: three buses, three vans and three lorries, each from both sides (the side view flipped), from the front and from behind; from an end every one is as wide as a car, so it keeps to its lane, and a long one shows more roof.
+
+| Sheet | Shows |
+|---|---|
+| `m5-folk-fleet.png` | The new people at 6× and the vehicles at 5× on the grass colour, by day and by night, after four of the prototype's citizens and its red car for scale; a town of flats, shops, two works and the Town Hall at zoom 3 and at zoom 1, by day and by night; the van, the lorry and the bus at zoom 5 from the side and from an end, by day and by night with their headlights; a child with bunches, a flat cap and a worker in a hard hat at zoom 6, by day and by night; the bus turning in at the Town Hall's door and going in, hidden by the building. |
+
 ## M5: boats on the water and the blimp (2026-12-07)
 
 New art in the style of the art bible, 54 sprites, each drawn both ways round and lit from the top left either way (the light does not flip with the picture). The boats are seen from the side and anchored at the middle of their waterline, with a soft shadow on the water; the foam behind them has no outline, as it is water and not a thing. The blimp is shaded as stacked teardrops, the art bible's recipe for round things. A first blimp of 42 pixels looked smaller than the cargo ship at zoom 1; it is now 52.

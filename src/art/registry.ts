@@ -11,6 +11,8 @@ import { BLIMP_FRAMES, blimp } from './sprites/blimp';
 import { boatSprites } from './sprites/boats';
 import { flagFrame, fountain, townHall } from './sprites/civic';
 import { decorMinis, decorSprites } from './sprites/decor';
+import { fleetSprites } from './sprites/fleet';
+import { folkSprites } from './sprites/folk';
 import { type Glow, glowSprite, waveFrames } from './sprites/fx';
 import { apartment, cottage, HOUSE_VARIANTS, tower, townhouse } from './sprites/homes';
 import { bubble, ICON_MAPS, type IconName, icon } from './sprites/icons';
@@ -96,6 +98,10 @@ export interface SpriteSet {
   /** Milestone M5: the boats and their foam by id, and the blimp's frames by id, both ways. */
   boats: [string, Sprite][];
   blimp: [string, Sprite][];
+  /** Adults in hats, children and workers, three walk frames each. */
+  folk: [string, Sprite[]][];
+  /** Buses, vans and lorries in their four views. */
+  fleet: [string, CarSet][];
 }
 
 export interface Art {
@@ -247,6 +253,8 @@ function buildSprites(): SpriteSet {
     well: [PAL.red, PAL.slate].map((roof) => lit(well({ roof }))),
     decor,
     boats: boatSprites([0, 7, 13, 18].map(look)),
+    folk: folkSprites((i) => ({ ...look(i), pants: pants[(i * 2) % 5] as string })),
+    fleet: fleetSprites(),
     blimp: (['r', 'l'] as const).flatMap((d) =>
       Array.from({ length: BLIMP_FRAMES }, (_, k): [string, Sprite] => [
         `sky.blimp.${d}.f${k}`,
@@ -329,6 +337,8 @@ function indexSprites(S: SpriteSet): { sprites: Map<string, Sprite>; glows: Map<
   for (const [k, g] of Object.entries(S.glow)) glows.set(`fx.glow.${k}`, g);
   for (const [id, s] of S.boats) add(id, s);
   for (const [id, s] of S.blimp) add(id, s);
+  for (const [id, frames] of S.folk) each(`${id}.f`, frames);
+  for (const [id, set] of S.fleet) for (const dir of ['r', 'l', 'd', 'u'] as const) add(`${id}.${dir}`, set[dir]);
 
   add('ui.panel', S.ui.panel);
   add('ui.panel.gold', S.ui.panelGold);
