@@ -353,6 +353,29 @@ describe('citizens', () => {
   });
 });
 
+describe('a place seen for the first time', () => {
+  it('has its people and cars about at once, on screen as well as beyond its edge', () => {
+    const { w } = city();
+    const life = new Life(w, 9, sprite);
+    // The western part of the town on screen; a strip of the rest lies in the area just beyond the edge.
+    const view = { x0: -20 * TS, y0: -12 * TS, x1: 2 * TS, y1: 12 * TS };
+    life.update(1 / 30, view);
+    const inView = (a: Readonly<Agent>): boolean => a.x >= view.x0 && a.x < view.x1 && a.y >= view.y0 && a.y < view.y1;
+    for (const kind of [PERSON, CAR]) {
+      let all = 0;
+      let seen = 0;
+      life.each((a) => {
+        if (a.kind !== kind) return;
+        all++;
+        if (inView(a)) seen++;
+      });
+      expect(all).toBeGreaterThan(kind === PERSON ? 30 : 6);
+      // Most of the ways around are on screen, and so are most of those about.
+      expect(seen / all).toBeGreaterThan(0.6);
+    }
+  });
+});
+
 describe('townsfolk', () => {
   it('are now and then children or in hats, and in overalls on the way to a works', () => {
     const { w, works } = city();

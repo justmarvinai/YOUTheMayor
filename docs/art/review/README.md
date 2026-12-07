@@ -2,6 +2,14 @@
 
 One set of sheets per batch of art, for the owner to look at. Sprites are shown enlarged on the grass colour, the way they are judged while drawing. Newest batch first.
 
+## M5: the city left alone, the milestone's check (2026-12-07)
+
+Not new art, but all of M5's together in the running game: a town of 1,500 buildings left alone for two minutes at a time, with the clock running and the automatic performance setting on.
+
+| Sheet | Shows |
+|---|---|
+| `m5-life.png` | Parts of the screen at their real size, at the start, after a minute and near the end of each run: zoom 3 by day, zoom 3 at night, zoom 1 and zoom 1/4, each with what a look at everyone about once a second found (how many were out, how many came and went of each kind, the longest anyone stood still, the boats, the blimp, the detail level, errors). |
+
 ## M5: more townsfolk, and the bus, the van and the lorry (2026-12-07)
 
 New art in the style of the prototype's citizens and car, 93 sprites. People: nine adults in hats (a straw sun hat with a coloured band, a flat cap, a knitted bobble hat), six children and four workers in overalls, three frames each. A first pass put the children's bunches out at eye level, where they read as the brim of a hat; they now hang at the chin. A farm hand in brown overalls ran together with the darkest skin and now wears slate. Vehicles: three buses, three vans and three lorries, each from both sides (the side view flipped), from the front and from behind; from an end every one is as wide as a car, so it keeps to its lane, and a long one shows more roof.

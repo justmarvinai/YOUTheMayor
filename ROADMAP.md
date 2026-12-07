@@ -6,10 +6,10 @@ Version **0.0.1 is the first full release.** Everything before it is a developme
 
 | | |
 |---|---|
-| **Current milestone** | M5 Life: in development (allowed 2026-12-07). |
-| **Status** | M4 is finished and the owner kept its art as it is (question 61). In M5 the road graph, citizens, traffic, particles, animated buildings, clicking a citizen, boats with the blimp, the new townsfolk with the bus, van and lorry (and all their art) and the automatic performance setting are done; the check of the whole milestone is next. |
-| **Open with the owner** | Nothing. |
-| **Next action** | Build M5 item by item, in the order of the list below. When M5 is finished, stop and ask before M6. |
+| **Current milestone** | M5 Life: finished (2026-12-07). M6 waits for the owner's permission. |
+| **Status** | M5 is finished. The city lives: citizens on the pavements (children, adults in hats, workers in overalls), cars, vans, lorries and buses in the traffic, chimney smoke and building dust, animated buildings, a name and a thought when a citizen is clicked, boats on every water and the blimp; the amount of what moves follows the computer. Left alone for two minutes at zoom 3, 1 and 1/4 it stayed busy and nothing got stuck (review sheet `docs/art/review/m5-life.png`). |
+| **Open with the owner** | 1. Watch the city for a couple of minutes at zoom 3, 1 and 1/4, by day and at night: is it pleasant to watch? 2. Question 62, the new art of M5 and how busy the city is (its default is applied). 3. Permission to start M6. |
+| **Next action** | Wait for the owner. Until M6 is allowed, only documents, answers and fixes the owner asks for. |
 
 Permission is given milestone by milestone. M6 does not start until the owner says so.
 
@@ -150,6 +150,8 @@ Checked on 2026-12-07 with scripted players on the real simulation: 4.5 to 8 min
 - Art: citizen extras (hats, children, workers) ✔, bus, van, truck ✔ (in traffic, 2026-12-07); boats and blimp ✔ (drawn with the item above)
 
 Acceptance: leave the game alone for two minutes and it is pleasant to watch at zoom 1, 3 and 1/4.
+
+Checked on 2026-12-07 in the built game, in a town of 1,500 buildings with the clock running and the automatic performance setting on: two minutes each at zoom 3 by day and at night, at zoom 1 and at zoom 1/4. People and vehicles of every kind came and went the whole time, nobody stood still for more than about three seconds, boats sailed and the blimp crossed in every run, the detail stayed at 100%, and there were no errors. Of the people the formula of decision 57 asks for, about half are out at a time at zoom 3 and three quarters at zoom 1, because many trips leave the area around the screen; the first view shows the same, so the streets do not fill up after a city opens. The check found one fault, now fixed: a place seen for the first time had put its people beyond the edge of the screen. Whether it is pleasant to watch is for the owner to judge (`docs/art/review/m5-life.png`).
 
 ## M6. Management layer
 

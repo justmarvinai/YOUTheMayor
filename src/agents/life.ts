@@ -859,7 +859,9 @@ export class Life {
     if (!n) return false;
     let key = -1;
     let out = false;
-    for (let tries = 0; tries < 8 && !out; tries++) {
+    // Out of sight where it must be, as long as one of a few tiles tried is; anywhere in the area for a place seen
+    // for the first time, so that what is on screen has its people already about.
+    for (let tries = 0; tries < (hidden ? 8 : 1) && !out; tries++) {
       key = tiles[Math.floor(this.rng() * n)] as number;
       const [x, y] = this.unkey(key);
       out = x < this.vx0 || x > this.vx1 || y < this.vy0 || y > this.vy1;

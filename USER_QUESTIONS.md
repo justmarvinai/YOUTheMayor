@@ -2,7 +2,7 @@
 
 ## Status
 
-**No question is open.** Milestone M5 (life) is in development.
+**One question is open: 62**, the new art of M5 and how busy the city is. Its recommended default is applied until you say otherwise. Milestone M5 (life) is finished; M6 waits for your permission.
 
 - 2026-12-06: you answered questions 2, 3, 4 and 5 and accepted the recommended default (★) for everything else.
 - 2026-12-06: you accepted the defaults for all six follow-up questions (5a and 53 to 57) and gave permission to start coding milestone M1.
@@ -14,6 +14,7 @@
 - 2026-12-07: the new art of M4 is in the game (question 61): four buildings, 34 decorations, the Dirt Track, and a miniature for every item of the build bar.
 - 2026-12-07: milestone M4 is finished. To bring the first rank to about ten minutes, every income was halved (decision 56). M5 waits for your permission.
 - 2026-12-07: you answered question 61 ("as you recommend": the art of M4 stays as it is) and gave permission to start milestone M5.
+- 2026-12-07: milestone M5 is finished, with question 62 about its new art and how busy the city is. M6 waits for your permission.
 
 Your answers changed the plan in three big ways:
 
@@ -26,6 +27,22 @@ New questions that come up during development are added at the top of this file,
 ---
 
 # Part 0. Questions from development
+
+### 62. The new art of M5, and how busy the city is
+Milestone M5 brings the city to life, with new art drawn in the style of the art bible next to your reference citizens and car (which are unchanged). Five sheets in `docs/art/review/`:
+
+- `m5-particles.png`: chimney smoke (a small puff from homes and the bakery, a thick plume from the workshop that bends to the right), the dust of a building put up, and the dark smoke and sparks a damaged building will have from M7.
+- `m5-thought.png`: the bubble with a citizen's name and thought, by day, at night and at zoom 1, and its trail of two puffs.
+- `m5-boats-blimp.png`: rowing boats, sailing boats in four colours, fishing boats, a cargo ship, their foam, and the blimp, by day and at night.
+- `m5-folk-fleet.png`: children, adults in three kinds of hat, workers in overalls; buses, delivery vans and lorries from every side, by day and at night with their headlights.
+- `m5-life.png`: all of it in a town of 1,500 buildings left alone for two minutes at zoom 3 by day and at night, at zoom 1 and at zoom 1/4.
+
+Choices worth a look: about one person in eight is a child and one in five wears a hat; vans, lorries and buses are a small share of the traffic (so a village has only cars); a dense town shows about half of the people its formula asks for at zoom 3, because many trips leave the area around the screen.
+
+- ★ **A.** Keep it all.
+- **B.** Change a figure, a vehicle, a boat or the blimp (say which and what you see).
+- **C.** Busier or calmer streets: more or fewer people or vehicles out at a time.
+- **D.** Change the smoke: more, less, or a different colour.
 
 ### 61. The new art of M4: four buildings, the first decorations, the Dirt Track
 Milestone M4 brings the first content drawn new for this game, in the style of the art bible and with its helpers; your reference art is unchanged. Three sheets in `docs/art/review/`:
