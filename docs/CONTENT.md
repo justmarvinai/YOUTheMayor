@@ -82,19 +82,19 @@ Produce and process materials.
 |---|---|---|---|---|
 | Farm Field ✔ | 3×2 | 1 | Food. Four growth stages, several crops. | Fenced soil rows, scarecrow |
 | Lumber Camp ✔ M6 | 3×2 | 2 | Wood. Stronger near trees. | Log piles, saw horse, small hut |
-| Quarry | 3×3 | 2 | Stone. Stronger on a deposit. | Stepped pit, wooden crane |
+| Quarry ✔ M6 | 3×3 | 2 | Stone. Stronger on a deposit. | Stepped pit, wooden crane |
 | Sawmill ✔ M6 | 3×2 | 2 | Wood → Planks. Faster near Lumber Camps. | Open shed, spinning blade, plank stack |
-| Fishing Hut | 2×2 | 2 | Food. Needs a coast. | Pier, drying nets, rowing boat |
+| Fishing Hut ✔ M6 | 2×2 | 2 | Food. Needs a coast. | Pier, drying nets, rowing boat |
 | Workshop ✔ | 3×2 | 3 | Planks → Goods. Faster near Sawmills. | Sawtooth roof, striped chimney |
-| Windmill | 2×2 | 3 | Boosts farms nearby | Turning sails |
+| Windmill ✔ M6 | 2×2 | 3 | Boosts farms nearby | Turning sails |
 | Orchard | 3×3 | 3 | Food and Beauty | Rows of fruit trees, ladder, baskets |
 | Dairy Ranch | 4×3 | 3 | Food | Red barn, paddock with cows |
-| Brickworks | 3×2 | 3 | Stone → Bricks | Twin kiln chimneys, brick stacks |
+| Brickworks ✔ M6 | 3×2 | 3 | Stone → Bricks | Twin kiln chimneys, brick stacks |
 | Mine | 3×3 | 4 | Ore. Stronger on a deposit. | Headframe wheel, minecart track |
 | Steel Mill | 4×3 | 4 | Ore → Steel | Furnace that glows at night |
 | Greenhouse | 3×2 | 4 | Food in any biome | Glass roof, plants visible inside |
-| Warehouse | 3×2 | 4 | Raises storage | Curved metal roof, loading dock |
-| Trading Post | 2×2 | 4 | Sells surplus at a better price | Scales sign, crates, awning |
+| Warehouse ✔ M6 | 3×2 | 4 | Raises storage | Curved metal roof, loading dock |
+| Trading Post ✔ M6 | 2×2 | 4 | Sells surplus at a better price | Scales sign, crates, awning |
 | Glassworks | 3×2 | 5 | Stone → Glass | Round furnace, blue glass panes |
 | Factory | 4×3 | 5 | Planks + Steel → Goods | Long sawtooth roof, three stacks |
 | Soda Works | 3×2 | 5 | Food → Goods | Copper tanks, bottle sign |
@@ -117,14 +117,14 @@ Fulfil a need for homes within a radius **and protect that radius against the ma
 | Town Hall ✔ | 4×3 | 1 | The city centre. Changes look at ranks 5 and 9. | Clock tower, flag |
 | Well ✔ M4 | 1×1 | 1 | Water (small radius). Protects against burst pipes and drought. | Stone ring, little roof, bucket |
 | Fountain Plaza ✔ | 2×2 | 2 | Leisure | Animated fountain |
-| Park | 2×2 | 2 | Leisure and Beauty | Pond, bench, flower beds |
-| Playground | 2×2 | 2 | Leisure | Swing set, slide, sandpit |
-| School | 3×2 | 3 | Education | Bell tower, yard |
-| Clinic | 2×2 | 3 | Health. Protects against flu waves. | Green cross sign |
-| Bus Stop | 1×1 | 3 | Transit (small radius). Protects against traffic jams. | Shelter and sign |
+| Park ✔ M6 | 2×2 | 2 | Leisure and Beauty | Pond, bench, flower beds |
+| Playground ✔ M6 | 2×2 | 2 | Leisure | Swing set, slide, sandpit |
+| School ✔ M6 | 3×2 | 3 | Education | Bell tower, yard |
+| Clinic ✔ M6 | 2×2 | 3 | Health. Protects against flu waves. | Green cross sign |
+| Bus Stop ✔ M6 | 1×1 | 3 | Transit (small radius). Protects against traffic jams. | Shelter and sign |
 | Tax Office | 2×2 | 3 | Collects bubbles in a radius | Coin sign, tidy columns |
 | Bandstand | 2×2 | 3 | Culture | Octagonal roof, bunting |
-| Water Tower | 2×2 | 4 | Water (large radius) | Tank on legs |
+| Water Tower ✔ M6 | 2×2 | 4 | Water (large radius) | Tank on legs |
 | Fire Station | 3×2 | 3 | Safety. Protects against fires and sends fire crews. | Red doors, hose tower |
 | Police Station | 3×2 | 4 | Safety. Protects against crime waves. | Blue lamp, notice board |
 | Library | 3×2 | 4 | Education | Columns, open-book sign |
@@ -155,10 +155,10 @@ Fulfil a need for homes within a radius **and protect that radius against the ma
 
 | Name | Size | Rank | Look |
 |---|---|---|---|
-| Hamster Wheel Station | 2×2 | 3 | A giant wheel with a very determined hamster |
+| Hamster Wheel Station ✔ M6 | 2×2 | 3 | A giant wheel with a very determined hamster |
 | Wind Turbine ✔ | 2×2 | 3 | Three-blade rotor |
-| Water Wheel | 2×2 | 3 | Wheel in the water, mill house (needs a shore) |
-| Solar Farm | 3×2 | 4 | Blue panel rows |
+| Water Wheel ✔ M6 | 2×2 | 3 | Wheel in the water, mill house (needs a shore) |
+| Solar Farm ✔ M6 | 3×2 | 4 | Blue panel rows |
 | Coal Plant | 4×3 | 4 | Tall striped stacks, coal heap |
 | Gas Plant | 3×3 | 5 | Spherical tanks, pipes |
 | Battery Bank | 2×2 | 5 | White cabinets, green lights |

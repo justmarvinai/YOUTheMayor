@@ -45,6 +45,11 @@ Fifteen buildings join Village, Town and Borough, and Borough, the fourth rank, 
 - **The shore.** The Fishing Hut and the Water Wheel stand only with water beside one of their sides: a lake, a river or the sea. Their pictures bring their own bit of water, so they look right on any side of it, and the plate beside the ghost says why they cannot go elsewhere.
 - **Materials in prices:** the School and the Trading Post cost Planks, the Clinic and the Brickworks Stone, the Water Tower and the Solar Farm Bricks, the Warehouse Planks and Bricks.
 - **Cards.** A building's card now says what it does for its neighbours (the Windmill's fields, the Quarry's Brickworks, the Warehouse's room) and, for a School, Clinic or Bus Stop at Town, from which rank homes will want it.
+- **The look** (up close on the review sheets `m6-works.png`, `m6-services.png` and `m6-plants.png`; together in the game on `m6-buildings.png`):
+  - The works: the Quarry is a stepped grey pit with a wooden crane, the Fishing Hut a red board hut with a jetty and a rowing boat, the Windmill a whitewashed tower with turning sails, the Brickworks two bottle kilns that smoke, the Warehouse a brick shed under a curved iron roof, and the Trading Post a half-timbered shop with a sign of scales.
+  - The services: the Park has a duck pond, the Playground's swing swings, the School is a red schoolhouse with a bell, the Clinic is white with a green cross, the Bus Stop has a glass shelter and a blue sign with a white bus, and the Water Tower is a wooden tank on steel legs with a red light.
+  - The power plants: the Hamster Wheel Station is a hamster running in a giant red wheel, the Water Wheel a paddle wheel by its mill house, and the Solar Farm rows of panels with a sheep.
+  - The Bus Stop's first sign, a red ring with a blue bar, was too close to a real transport company's emblem, so it was redrawn.
 - **Not yet.** The other buildings of ranks 3 and 4 in the content list (Orchard, Dairy Ranch, Mine, Steel Mill, Greenhouse, Tax Office, Bandstand, Library, Coal Plant) come with the content waves of M10, as the roadmap has them; the Fire and Police Stations come with trouble in M7.
 
 - ★ **A.** As built and shown on the review sheet `docs/art/review/m6-buildings.png`.

@@ -253,6 +253,7 @@ Milestone M6, "Management layer" (in progress):
 - **A card says what a building does for its neighbours.** A Windmill's card says how much more the fields near it grow, a Quarry's that it helps the Brickworks, a Warehouse's how much room it adds. A School at Town says that homes will want Education from Borough on.
 - **Placing a School shows whom it reaches.** When a building that brings a need is placed, the need's icon rises over the homes around it that have it now, and the status line says how many ("10 homes nearby have Education now.").
 - Three new need icons: an open book for Education, a green cross on a white sign for Health (never a red one) and a bus for Transit.
+- **The art of the fifteen**, drawn in code like the rest (review sheets `docs/art/review/m6-works.png`, `m6-services.png` and `m6-plants.png` up close, and `m6-buildings.png` all together in the game). The Windmill's sails, the hamster's wheel and the Water Wheel turn, the Playground's swing swings, and the Fishing Hut and the Brickworks smoke. At night the windows light up, and so do the Clinic's cross, the kilns' mouths and the Water Tower's red light. The Bus Stop's sign is a blue plate with a white bus: the first version was too close to a real transport company's emblem.
 - A new tool for the art loop: `tools/scene.js` stands chosen buildings in the world by a road, and the ones that need the shore by a lake.
 - One new question for the owner: 69, the buildings of ranks 2 to 4, Borough's needs and the shore. The default is applied.
 

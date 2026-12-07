@@ -2,6 +2,47 @@
 
 One set of sheets per batch of art, for the owner to look at. Sprites are shown enlarged on the grass colour, the way they are judged while drawing. Newest batch first.
 
+## M6: ranks 2 to 4, fifteen buildings (2026-12-07)
+
+New art in the style of the art bible: 53 sprites for fifteen buildings, with their animation frames and build-bar miniatures.
+
+- **The works.** The Quarry is a pit in grey terraces, with a wooden crane lifting out a block. The Fishing Hut is a red board hut on its own cove, with a jetty and a rowing boat. The Windmill is a whitewashed tower whose sails turn in eight frames. The Brickworks is two bottle kilns that glow and smoke. The Warehouse is a brick shed under a curved iron roof. The Trading Post is a half-timbered shop with an awning and a sign of scales.
+- **The services.** A Park with a pond and ducks, a Playground whose swing swings, and a red schoolhouse with a bell. A white Clinic with a green cross (never a red one), a glass Bus Stop shelter, and a Water Tower on steel legs with a red light on top.
+- **The power plants.** A hamster running in a giant red wheel, a Water Wheel turning beside its mill house, and rows of solar panels with a sheep.
+
+The Fishing Hut and the Water Wheel bring their own bit of water inside their footprint, so they look right on any side of a lake. The Bus Stop's sign was first a red ring with a blue bar, too close to a real transport company's emblem. It is now a blue plate with a white bus.
+
+| Sheet | Shows |
+|---|---|
+| `m6-buildings.png` | All fifteen in the running game. The Bus Stop's new sign at 8×. The build bar at Borough (Industry, Civic, Power) at twice the pixel density. Each rank's new buildings by a road at zoom 3, by day and by night, with the two that need the shore by a lake. All fifteen at zoom 1. |
+| `m6-works.png` | The Quarry, Fishing Hut, Windmill, Brickworks, Warehouse and Trading Post at 6× by day and by night. The Windmill's eight frames of sails and its miniatures at 8×. The six in the town at zoom 1, 3 and 5 by day and by night, and the Fishing Hut by the sea. |
+| `m6-services.png` | The Park, Playground, School, Clinic, Bus Stop and Water Tower at 6× by day and by night. The swing's four frames and the miniatures. The six in the town at zoom 1/2, 1, 3 and 5 by day and by night. The Bus Stop here still has its first sign. |
+| `m6-plants.png` | The Hamster Wheel Station, the Water Wheel and the Solar Farm at 6× by day and by night. The six frames of both wheels, and the miniatures on a build-bar slot and on grass. Beside the Wind Turbine and by a lake at zoom 1, 3 and 5, by day and by night. |
+
+## M6: the overlays (2026-12-07)
+
+From Town, five buttons turn on an overlay: Needs, Synergy, Beauty, Power, Productivity. Under an overlay the city is veiled and grey, and what the overlay is about lights up in colour; a colour that means something is missing is light grey with darker stripes. Two new icons, Synergy's linked rings and Productivity's rising bars. No other sprite was drawn or changed.
+
+| Sheet | Shows |
+|---|---|
+| `m6-overlays.png` | The overlay buttons' icons at 8×. Every overlay at zoom 2 by day: Needs on Water and on Leisure, Synergy with a Sawmill selected and with one in hand, Beauty, Power, Productivity, and Needs at zoom 1. Needs on Water and Power by night. Needs on Water and Productivity up close at zoom 5, by day and by night. The stress city of 100,000 buildings at 1/16: no overlay, Needs on Water, Productivity, and Needs on Water by night. |
+
+## M6: synergies, and the plate beside the ghost (2026-12-07)
+
+While a building is placed or moved, a plate beside its ghost says what it would do at that exact spot: a green tick for each bonus the spot gives, a dim arrow for each it could get and does not. No sprite was added or changed.
+
+| Sheet | Shows |
+|---|---|
+| `m6-preview.png` | The plate for each kind of building at zoom 3 by day: a Bakery beside two fields and away from them, a Cottage by the Well and one moved off the road, a Well among cottages, a Flower Bed, a Farm Field beside a Bakery, and a spot off the city's land. In the game at zoom 3, by day and by night, the Bakery's ghost with its plate. At zoom 1 and 5 the plate keeps its size and goes to the side with room. |
+
+## M6: happiness, and homes that evolve (2026-12-07)
+
+New art: miniatures for the three tiers above the Cottage, three faces (happy, content, unhappy) and an arrow bubble over a home that can evolve. No existing sprite was changed.
+
+| Sheet | Shows |
+|---|---|
+| `m6-happiness.png` | The miniatures (Cottage, Townhouse, Apartments, Glass Tower), the faces and the bubbles at 8×. A village at zoom 3 by day and by night with an arrow over each home that can evolve, and the same at zoom 1 and 5. The happiness plate and its tip. A home's card by the Well, far from it, and after it evolved. The Townhouse popping in with "+8" and the news. |
+
 ## M6: the citizens' needs (2026-12-07)
 
 Two new icons in the style of the others, for the row of needs on a home's card: a drop of water and a purple balloon for Leisure. First passes: a drop of seven rows looked small beside the wheat and the bolt, so the drop is eight rows tall; a balloon on a brown stick read as a lollipop and a kite as a flag, and a pale string under a one-pixel knot made it a balloon. In the game a need that is not met was first shown grey and darkened, which turned the balloon into a bomb; now it keeps its colour and fades, and its red badge says the rest. No other sprite was drawn or changed.
