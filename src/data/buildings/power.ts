@@ -30,7 +30,7 @@ export const POWER: readonly BuildingDef[] = [
     fh: 2,
     variants: ['power.hamster-wheel'],
     // The wheel turns round its axle (the `hub` point), with the hamster running at the bottom of it.
-    attach: [{ sprite: 'power.hamster-wheel.wheel.f0', frames: 6, fps: 10, point: 'hub', dx: -11, dy: -11 }],
+    attach: [{ sprite: 'power.hamster-wheel.wheel.f0', frames: 6, fps: 10, point: 'hub', dx: -12, dy: -16 }],
     cost: { base: 350, growth: 1.12 },
     power: { supply: 6 },
   },
@@ -44,7 +44,7 @@ export const POWER: readonly BuildingDef[] = [
     fh: 2,
     site: 'shore',
     variants: ['power.water-wheel'],
-    attach: [{ sprite: 'power.water-wheel.wheel.f0', frames: 6, fps: 6, point: 'hub', dx: -10, dy: -10 }],
+    attach: [{ sprite: 'power.water-wheel.wheel.f0', frames: 6, fps: 6, point: 'hub', dx: -11, dy: -13 }],
     cost: { base: 500, growth: 1.12, materials: { planks: 10 } },
     power: { supply: 12 },
   },
