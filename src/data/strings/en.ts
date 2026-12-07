@@ -124,6 +124,8 @@ export const en = {
   'unlock.needs': "the citizens' needs",
   'unlock.overlays': 'the map overlays',
   'unlock.new-needs': 'three new needs: Education, Health and Transit',
+  // The plate before the rank names it in short; its tip and the rank's banner say which.
+  'unlock.new-needs.short': 'three new needs',
 
   // Needs (docs/GDD.md section 6.6), by id.
   'need.water': 'Water',

@@ -327,6 +327,11 @@ export const rankName = (rank: number): string => named(`rank.${rankDef(rank)?.i
 
 /** What a City Rank opens: the buildings and roads of that rank, then the rest by name. */
 function opensAt(rank: number): string[] {
+  return [...builtAt(rank), ...(rankDef(rank)?.opens ?? []).map((k) => named(`unlock.${k}`))];
+}
+
+/** The buildings and roads a City Rank opens, by name, with its decorations counted. */
+function builtAt(rank: number): string[] {
   const fresh = BUILDINGS.filter((d) => d.rank === rank && d.cost);
   // Decorations come by the dozen: they are counted, not named.
   const decor = fresh.filter((d) => d.family === 'decor').length;
@@ -334,8 +339,19 @@ function opensAt(rank: number): string[] {
     ...fresh.filter((d) => d.family !== 'decor').map((d) => named(`building.${d.id}`)),
     ...(decor ? [decor === 1 ? t('hud.rank.decor.one') : t('hud.rank.decor', { count: decor })] : []),
     ...COVERS.filter((d) => d.rank === rank).map((d) => named(`cover.${d.id}`)),
-    ...(rankDef(rank)?.opens ?? []).map((k) => named(`unlock.${k}`)),
   ];
+}
+
+/**
+ * What a City Rank opens, for the plate's short line: what is new besides buildings first, by its short name where
+ * it has one, since that is what a mayor gets ready for (Borough's needs), then the buildings.
+ */
+function opensFirst(rank: number): string[] {
+  const ideas = (rankDef(rank)?.opens ?? []).map((k) => {
+    const short = `unlock.${k}.short`;
+    return hasText(short) ? t(short) : named(`unlock.${k}`);
+  });
+  return [...ideas, ...builtAt(rank)];
 }
 
 /** The banner of a new City Rank. */
@@ -415,7 +431,7 @@ function goalOf(eco: Economy): Goal | null {
   const parts = [Math.min(1, next.population / Math.max(1, def.population))];
   for (const n of next.needs) parts.push(Math.min(1, n.have / n.count));
   const opens = opensAt(next.rank);
-  const shown = opens.slice(0, OPENS_SHOWN);
+  const shown = opensFirst(next.rank).slice(0, OPENS_SHOWN);
   return {
     name: named(`rank.${def.id}`),
     citizens: {

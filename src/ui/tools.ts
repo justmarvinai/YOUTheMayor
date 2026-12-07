@@ -611,10 +611,13 @@ export class Tools {
   private ghost(o: Overlay, defIndex: number, variant: number, tx: number, ty: number, moving: number): void {
     const city = this.city;
     const def = BUILDINGS[defIndex] as BuildingDef;
-    const ok = placeProblem(city, def, tx, ty, moving) === null;
+    const problem = placeProblem(city, def, tx, ty, moving);
+    const ok = problem === null;
+    // Each tile says whether it is free; a building that needs the water is wrong on every tile away from it.
+    const site = problem === 'shore';
     for (let j = 0; j < def.fh; j++)
       for (let i = 0; i < def.fw; i++)
-        o.fillTiles(tx + i, ty + j, 1, 1, buildProblem(city, tx + i, ty + j, moving) ? BAD : GOOD, 0.42);
+        o.fillTiles(tx + i, ty + j, 1, 1, site || buildProblem(city, tx + i, ty + j, moving) ? BAD : GOOD, 0.42);
     o.building(defIndex, variant, tx, ty, ok ? 0.8 : 0.4);
     o.brackets(tx * TS - 1, ty * TS - 1, (tx + def.fw) * TS + 1, (ty + def.fh) * TS + 1, ok ? GOOD_EDGE : BAD_EDGE);
   }

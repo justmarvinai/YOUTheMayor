@@ -58,8 +58,9 @@ describe('the HUD model', () => {
       opens:
         'Opens Bakery, General Store, Lumber Camp, Quarry, Sawmill, Fishing Hut, Fountain, Park, Playground, ' +
         "9 new decorations, Gravel Path, the stockpile, the City Ledger, land plots and the citizens' needs",
-      // The plate shows the first three and counts the rest; the whole list is in its tip.
-      opensShort: 'Opens Bakery, General Store, Lumber Camp and 12 more',
+      // The plate shows the first three, what is new besides buildings first, and counts the rest; the whole list
+      // is in its tip.
+      opensShort: 'Opens the stockpile, the City Ledger, land plots and 12 more',
       progress: 0,
       ready: false,
     });
@@ -206,6 +207,11 @@ describe('the HUD model', () => {
       'New: Warehouse, Trading Post, Water Tower, Solar Farm and three new needs: Education, Health and Transit.',
     );
     expect(rankBanner(city, 5).opens).toBe('');
+    // At Town the plate says first that Borough brings new needs, so the mayor can get ready for them.
+    city.economy.setRank(3);
+    expect(hudModel(city, SELECT, false).goal?.opensShort).toBe(
+      'Opens three new needs, Warehouse, Trading Post and 2 more',
+    );
   });
 
   it('finds every name it builds at run time in the string table', () => {
