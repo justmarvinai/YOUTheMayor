@@ -96,6 +96,7 @@ Two things to know about the art code:
 | `node tools/shot.js <page> <out.png> [width] [height] [selector]` | Screenshot of a contact sheet or of the game. The header of the file lists the options (only some ids, night, zoom). The world view takes `zoom`, `x`, `y`, `day`, `t`, `lod`, `stress`, `sky=0`, `hud=0` in the query. |
 | `npm run export:png` | Write every sprite as a PNG with a manifest into `art-out/` |
 | `npm run review:world` | Review sheets of the world view into `shots/review/` (far zoom by day and night, close zoom by day, dusk and night) |
+| `node tools/scene.js <out.png> <building ids> [zoom] [day] [width] [height]` | Chosen buildings in the world view, every look of each, in a row by a road; a building that needs the shore gets a second picture by the water |
 | `node tools/lod-sheet.js <out.png> [scale] [same]` | The far-zoom versions of chosen sprites at every level |
 | `node tools/terrain-map.js <out.png> [seed] [step] [tiles across]` | A map of the generated land |
 | `npm run hashes:update` | Accept changed sprite pixels on purpose (rewrites the stored hashes) |
