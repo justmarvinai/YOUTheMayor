@@ -4,6 +4,8 @@
 // waits behind the title screen; the time it spent unplayed is paid as idle income when play begins.
 // One city is shown at a time. A renderer belongs to one world, so another city gets a canvas and a renderer of
 // its own.
+import { Blimp } from '../agents/blimp';
+import { Boats } from '../agents/boats';
 import { type Agent, Life } from '../agents/life';
 import { STROLL } from '../agents/roadgraph';
 import { citizenName, thought } from '../agents/thoughts';
@@ -63,6 +65,9 @@ export interface TestHandle {
   readonly juice: Juice;
   /** The citizens and traffic of the city on screen, or null with ?life=0. */
   readonly life: Life | null;
+  /** The boats on the water and the blimp, or null with ?life=0. */
+  readonly boats: Boats | null;
+  readonly blimp: Blimp | null;
   /** Resolves when nothing is being loaded, built or painted any more. */
   settled(): Promise<void>;
   /**
@@ -124,6 +129,8 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
   let renderer: Renderer | undefined;
   let canvas: HTMLCanvasElement | undefined;
   let life: Life | null = null;
+  let boats: Boats | null = null;
+  let blimp: Blimp | null = null;
   const lively = q.get('life') !== '0';
 
   const sizeTo = (c: HTMLCanvasElement, w: number, h: number): void => {
@@ -248,6 +255,8 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     renderer = r;
     canvas = c;
     life = lively ? new Life(next.world, next.seed, (id) => r.entry(id)) : null;
+    boats = lively ? new Boats(next.world, next.seed, (id) => r.entry(id)) : null;
+    blimp = lively ? new Blimp(next.seed, (id) => r.entry(id)) : null;
     // A city opens where it was left; a new one at the Town Hall.
     const view = next.view;
     if (view && !(first && placed)) {
@@ -666,17 +675,28 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     if (hover) tools.point(...toWorld(hover[0], hover[1]));
     const view = viewOf(camera, cv.width, cv.height);
     tools.draw(r.overlay, view, state.time);
-    // People and cars live at close zoom only; far out the traffic is dots.
+    // People and cars live at close zoom only; far out the traffic is dots. Boats and the blimp are seen at every zoom.
     const people = life && view.step <= LIFE_STEP ? life : null;
     const lifeAt = performance.now();
-    people?.update(state.animate ? dt : 0, view);
+    const moving = state.animate ? dt : 0;
+    people?.update(moving, view);
+    boats?.update(moving, view);
+    blimp?.update(moving, view);
     lifeMs.push(performance.now() - lifeAt);
     if (lifeMs.length > 240) lifeMs.shift();
+    const far = view.step > LIFE_STEP;
     r.render({
       camera,
       day: state.day,
       time: state.time,
-      live: people ? (sink) => people.draw(sink) : undefined,
+      live:
+        people || boats
+          ? (sink) => {
+              people?.draw(sink);
+              boats?.draw(sink, far);
+            }
+          : undefined,
+      aloft: blimp ? (sink) => blimp?.draw(sink) : undefined,
       particles: lively,
     });
     // The citizen the mayor talks to: the thought stays by them while they are about.
@@ -780,6 +800,12 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
       juice: juice as Juice,
       get life() {
         return life;
+      },
+      get boats() {
+        return boats;
+      },
+      get blimp() {
+        return blimp;
       },
       settled,
       timings: () => ({ frame: [...frameMs], cpu: [...cpuMs], life: [...lifeMs] }),

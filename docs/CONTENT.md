@@ -412,8 +412,8 @@ Recurring characters give requests a voice: Granny Maple (wants benches everywhe
 ## 17. Citizens, vehicles and wildlife (cosmetic)
 
 - **People:** the 20 colour combinations from the prototype ✔, plus hats, children (shorter), workers in overalls, joggers, and Dindelflute himself strolling near the Town Hall in his top hat.
-- **Vehicles:** cars in 7 colours ✔, bus, delivery van, truck, taxi, fire engine and repair van (they drive to trouble), tractor near farms, rowing boats, fishing boats, cargo ship, plane, train (stretch).
-- **Sky and animals:** gulls ✔, cloud shadows ✔, blimp, hot-air balloons, pigeons on plazas, ducks on ponds, cows in paddocks.
+- **Vehicles:** cars in 7 colours ✔, bus, delivery van, truck, taxi, fire engine and repair van (they drive to trouble), tractor near farms, rowing boats ✔, sailing boats ✔, fishing boats ✔, cargo ship ✔, plane, train (stretch).
+- **Sky and animals:** gulls ✔, cloud shadows ✔, blimp ✔ (clickable from M9), hot-air balloons, pigeons on plazas, ducks on ponds, cows in paddocks.
 
 ## 18. Biomes
 

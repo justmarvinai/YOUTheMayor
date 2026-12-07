@@ -175,11 +175,11 @@ Animation is done in the vertex shader. An animated sprite's frames are neighbou
 1. Ground: one picture per chunk from the cache.
 2. Roads and water sparkle (flat, never overlapping, no sorting).
 3. Ground shadows: every shadow shape marks the stencil buffer, then one fill darkens the marked texels by 27% (less at night). Overlapping shadows count once, as the art bible requires.
-4. Standing objects with the depth test: trees, lamps, buildings, their moving parts, and the live layer (citizens and cars).
+4. Standing objects with the depth test: trees, lamps, buildings, their moving parts, and the live layer (citizens, cars and boats).
 5. Particles: see-through boxes over everything that stands (smoke, dust, sparks; M5).
-6. Cloud shadows at 8.5%, gulls and their shadows.
+6. Cloud shadows at 8.5%, the shadow of what flies high (the blimp), gulls and their shadows, then the high layer itself over everything.
 7. Day and night grade as a full-screen multiply.
-8. Night: lit windows through the same depth test, at night opacity; then stepped additive glows (headlights among them).
+8. Night: lit windows through the same depth test, at night opacity, and the high layer's lights; then stepped additive glows (headlights, boat lights and the blimp's beacon among them).
 
 Details that the prototype also hides at zoom 1 (lamps, sparkle, the shadows of trees) carry a flag and are skipped below zoom 2. Moving agents, particles, weather and overlays join this list in the milestones that bring them (M3 to M5).
 
@@ -267,7 +267,9 @@ How it is built (M5):
 - `agents/roadgraph.ts` reads the ground: which tiles people and cars may use and how they join, the line across a tile from one edge to another (lanes, pavements, turns), the door of a building, and a short search for a route. It keeps no copy of the world.
 - `agents/life.ts` holds the people and cars in a pool. A census of the area around the camera (homes, doors, way tiles) is taken again only when the camera leaves the area or a region there changes its revision; between censuses a frame touches only the agents. Cars are sorted into buckets by tile each frame for the checks between cars. The randomness is a stream of its own, so the simulation never sees it, and nothing is saved.
 - `agents/thoughts.ts` chooses a clicked citizen's name and thought from the city as it is: hints at what the area is short of, the errand, or the day. `ui/thought.ts` is the bubble, placed by the frame loop over the citizen, whom `Life.hold` keeps standing meanwhile.
-- `render/live.ts` is the live layer: instance lists filled anew each frame, drawn in the same shadow, object and glow passes as the regions, with positions relative to a region corner near the view so they fit the 16-bit instance format anywhere in an endless world.
+- `render/live.ts` is the live layer: instance lists filled anew each frame, drawn in the same shadow, object and glow passes as the regions, with positions relative to a region corner near the view so they fit the 16-bit instance format anywhere in an endless world. It is filled at every zoom: far out (beyond 1/2) only its objects are drawn, after the region pictures and without the depth test, and lit at night. A second one, the high layer (`FrameInput.aloft`), holds what flies over everything and is drawn with the sky.
+- `agents/boats.ts` puts boats on the water around the camera at every zoom, as many as the water there calls for (decision 60). The water is counted per chunk once and cached, since it never changes; a boat looks only at the tile ahead of its bow, once for every tile it moves into.
+- `agents/blimp.ts` is the blimp: one object with a timer, which crosses the screen now and then and is drawn into the high layer.
 
 ## 6. Content as data
 

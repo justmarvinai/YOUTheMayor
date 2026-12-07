@@ -55,8 +55,13 @@ export interface FrameInput {
   day: number;
   /** Animation clock in seconds. */
   time: number;
-  /** Puts this frame's moving things (citizens, cars) into the sink. Close zoom only. */
+  /**
+   * Puts this frame's moving things on the ground and the water (citizens, cars, boats) into the sink. Far out
+   * (zoom below 1) only their sprites are drawn, in the order given, over the pictures of the regions.
+   */
   live?: (sink: LiveSink) => void;
+  /** Puts what flies high over everything (the blimp) into the sink: drawn with the sky, its shadow faint. */
+  aloft?: (sink: LiveSink) => void;
   /** Smoke and dust; off for the pixel tests, which compare the picture with a drawing that has none. */
   particles?: boolean;
 }
@@ -116,6 +121,8 @@ const SORT_MARGIN = 64;
 /** Main-thread time per frame for building region lists and far-zoom pictures, in milliseconds. */
 const BUILD_BUDGET_MS = 4;
 const NO_DOTS = new Uint8Array(0);
+/** Strength of the shadow of what flies high (the blimp): fainter than a ground shadow, stronger than a cloud's. */
+const HIGH_SHADOW = 0.16;
 const NO_EMITTERS: readonly number[] = [];
 const DOT_PALETTE = new Float32Array(
   [PAL.red[3], PAL.blue[4], PAL.mustard[4], PAL.teal[4], PAL.white[3], PAL.purple[4], PAL.slate[5], '#fff3c4'].flatMap(
@@ -191,6 +198,10 @@ export class Renderer {
   private readonly liveObjects: Batch;
   private readonly liveShadows: Batch;
   private readonly liveGlows: Batch;
+  private readonly high = new LiveLayer();
+  private readonly highObjects: Batch;
+  private readonly highShadows: Batch;
+  private readonly highGlows: Batch;
   /** Smoke, dust and sparks on screen: worked out each frame from the emitters of the regions. */
   readonly particles = new Particles();
   private readonly particleBoxes: RectBatch;
@@ -250,6 +261,9 @@ export class Renderer {
     this.liveObjects = new Batch(gl);
     this.liveShadows = new Batch(gl);
     this.liveGlows = new Batch(gl);
+    this.highObjects = new Batch(gl);
+    this.highShadows = new Batch(gl);
+    this.highGlows = new Batch(gl);
     this.fills = new RectBatch(gl);
     this.particleBoxes = new RectBatch(gl);
     this.lines = new RectBatch(gl);
@@ -324,10 +338,16 @@ export class Renderer {
     const visible = s.far ? this.prepareFar(view) : this.prepareLive(view);
     const live = this.live;
     live.begin(view);
-    if (!s.far && input.live) input.live(live);
+    if (input.live) input.live(live);
     this.liveObjects.set(live.objects, true);
     this.liveShadows.set(live.shadows, true);
     this.liveGlows.set(live.glows, true);
+    const high = this.high;
+    high.begin(view);
+    if (input.aloft) input.aloft(high);
+    this.highObjects.set(high.objects, true);
+    this.highShadows.set(high.shadows, true);
+    this.highGlows.set(high.glows, true);
 
     this.target.resize(view.width, view.height);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.target.fbo);
@@ -581,12 +601,15 @@ export class Renderer {
       gl.depthMask(false);
       this.sprite.use().i('u_mode', 2).f4('u_color', 1, 1, 1, night);
       this.drawRegions(view, visible, 'objects');
+      this.drawMoving(view, this.liveObjects);
       gl.disable(gl.DEPTH_TEST);
       gl.depthMask(true);
+      this.drawMoving(view, this.highObjects, this.high);
       gl.blendFunc(gl.ONE, gl.ONE);
       this.sprite.i('u_mode', 3);
       this.drawRegions(view, visible, 'glows');
       this.drawMoving(view, this.liveGlows);
+      this.drawMoving(view, this.highGlows, this.high);
       gl.disable(gl.BLEND);
     }
     this.drawOverlay(view);
@@ -618,13 +641,13 @@ export class Renderer {
     this.stats.instances += this.particleBoxes.count;
   }
 
-  /** One list of the live layer, with the sprite program as it is set up for the pass. */
-  private drawMoving(view: View, batch: Batch): void {
+  /** One list of a moving layer, with the sprite program as it is set up for the pass. */
+  private drawMoving(view: View, batch: Batch, layer: LiveLayer = this.live): void {
     if (!batch.count) return;
     const gl = this.gl;
     const sp = this.sprite;
-    sp.i2('u_offset', (this.live.x - view.originX) / view.step, (this.live.y - view.originY) / view.step);
-    sp.i('u_sortBase', this.live.y - view.originY + SORT_MARGIN);
+    sp.i2('u_offset', (layer.x - view.originX) / view.step, (layer.y - view.originY) / view.step);
+    sp.i('u_sortBase', layer.y - view.originY + SORT_MARGIN);
     gl.bindVertexArray(batch.vao);
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, batch.count);
     gl.bindVertexArray(null);
@@ -829,6 +852,10 @@ export class Renderer {
       }
     this.drawTiles(cache.day.texture, cache.day.size, n, view, 1, INK[0], INK[1], INK[2], 0.27 * (1 - night * 0.45));
 
+    // Boats: nothing stands on the water to sort them against, so they are drawn as they come.
+    this.sprite.use().i('u_mode', 0).f4('u_color', 1, 1, 1, 1);
+    this.drawMoving(view, this.liveObjects);
+
     // Traffic: by day small coloured dots, by night headlights.
     const dots = this.dot.use();
     dots.i('u_shift', level).f2('u_view', view.width, view.height).f('u_time', input.time);
@@ -853,6 +880,14 @@ export class Renderer {
       gl.blendFunc(gl.ONE, gl.ONE);
       this.dot.use().i('u_lights', 1).f('u_alpha', night);
       this.drawDots(view, visible);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      this.sprite.use().i('u_mode', 2).f4('u_color', 1, 1, 1, night);
+      this.drawMoving(view, this.liveObjects);
+      this.drawMoving(view, this.highObjects, this.high);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      this.sprite.i('u_mode', 3);
+      this.drawMoving(view, this.liveGlows);
+      this.drawMoving(view, this.highGlows, this.high);
       gl.disable(gl.BLEND);
     }
     this.drawOverlay(view);
@@ -1095,16 +1130,18 @@ export class Renderer {
   }
 
   private drawSky(view: View, time: number, night: number, gulls: boolean): void {
-    if (!this.sky || night >= 0.9) return;
     const gl = this.gl;
     const s = this.stats;
     const sp = this.sprite.use();
-    fillClouds(this.cloudList, this.sprites, time);
-    this.clouds.set(this.cloudList, true);
-    if (gulls) {
-      fillGulls(this.gullShadowList, this.gullList, this.sprites, time);
-      this.gullShadows.set(this.gullShadowList, true);
-      this.gulls.set(this.gullList, true);
+    const birds = this.sky && night < 0.9;
+    if (birds) {
+      fillClouds(this.cloudList, this.sprites, time);
+      this.clouds.set(this.cloudList, true);
+      if (gulls) {
+        fillGulls(this.gullShadowList, this.gullList, this.sprites, time);
+        this.gullShadows.set(this.gullShadowList, true);
+        this.gulls.set(this.gullList, true);
+      }
     }
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -1121,13 +1158,18 @@ export class Renderer {
           s.instances += batch.count;
         }
     };
-    pass(this.clouds, 1, 150, 84);
-    if (gulls) {
+    if (birds) pass(this.clouds, 1, 150, 84);
+    // What flies high casts a faint shadow on whatever is below, gulls included; it flies over the gulls.
+    sp.i('u_mode', 1).f4('u_color', INK[0], INK[1], INK[2], HIGH_SHADOW * (1 - night * 0.6));
+    this.drawMoving(view, this.highShadows, this.high);
+    if (birds && gulls) {
       pass(this.gullShadows, 1, 40, 40);
       pass(this.gulls, 0, 40, 40);
     }
     gl.bindVertexArray(null);
     gl.disable(gl.BLEND);
+    sp.i('u_mode', 0).f4('u_color', 1, 1, 1, 1);
+    this.drawMoving(view, this.highObjects, this.high);
   }
 
   /** The colour of one scene texel of the last frame, read back from the GPU. For tests. */

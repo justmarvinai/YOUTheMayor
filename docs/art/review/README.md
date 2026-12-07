@@ -2,6 +2,14 @@
 
 One set of sheets per batch of art, for the owner to look at. Sprites are shown enlarged on the grass colour, the way they are judged while drawing. Newest batch first.
 
+## M5: boats on the water and the blimp (2026-12-07)
+
+New art in the style of the art bible, 54 sprites, each drawn both ways round and lit from the top left either way (the light does not flip with the picture). The boats are seen from the side and anchored at the middle of their waterline, with a soft shadow on the water; the foam behind them has no outline, as it is water and not a thing. The blimp is shaded as stacked teardrops, the art bible's recipe for round things. A first blimp of 42 pixels looked smaller than the cargo ship at zoom 1; it is now 52.
+
+| Sheet | Shows |
+|---|---|
+| `m5-boats-blimp.png` | Every boat and the blimp at 5× on the water colour, by day and by night (fishing boats, cargo ship and blimp lit); the foam at 4× in its three sizes and three frames; the bay by the town at zoom 3 with a rowing boat and the blimp's shadow on the water; a lake at zoom 3 by day and by night; the coast at zoom 1 by day and by night; the coast at 1/4 and its middle enlarged 3×; the blimp at zoom 5 by day, and by night the other way round with its beacon on. |
+
 ## M5: a citizen's thought (2026-12-07)
 
 The bubble is a standard panel; the two puffs of its trail are new interface art, 7×7 and 4×4, shaded as little balls in the panel's frame colours and lit from the top left. A first version with the panel's dark fill inside read as holes in the street; the frame colours read as part of the bubble.

@@ -476,3 +476,87 @@ test('far zoom: a town of 3,000 reaches a complete picture with a handful of dra
   expect(colours.size).toBeGreaterThan(80);
   expect(errors).toEqual([]);
 });
+
+/** What the boats test reaches: the boats and the blimp, and the ground under them. */
+interface WaterHandle extends WorldHandle {
+  world: WorldHandle['world'] & { terr(tx: number, ty: number): number };
+  boats: { boatCount: number; wanted: number; each(fn: (b: { x: number; y: number; kind: number }) => void): void };
+  blimp: { up: boolean; due: number; x: number; y: number; face: number; slope: number };
+}
+
+test('boats come out on the water at every zoom, and the blimp crosses over everything with its shadow', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 900, height: 600 });
+  // Still, so that the blimp is the only thing that changes the picture.
+  const { errors } = await openWorld(page, 'life=1&x=-19&y=15&zoom=3&day=0.3&t=0&sky=0&hud=0');
+  const water = (): Promise<{ count: number; wanted: number; dry: number }> =>
+    page.evaluate(() => {
+      const mm = (window as unknown as { mm: WaterHandle }).mm;
+      let dry = 0;
+      mm.boats.each((b) => {
+        if (mm.world.terr(Math.floor(b.x / 16), Math.floor(b.y / 16)) !== 0) dry++;
+      });
+      return { count: mm.boats.boatCount, wanted: mm.boats.wanted, dry };
+    });
+  // The bay by the town: a boat or two.
+  await page.waitForFunction(() => (window as unknown as { mm: WaterHandle }).mm.boats.boatCount >= 1);
+  const bay = await water();
+  expect(bay.wanted).toBeLessThanOrEqual(3);
+  expect(bay.dry).toBe(0);
+
+  // The picture of the last frame: how many texels are much brighter, and how many a little darker, than before.
+  const changed = (): Promise<{ brighter: number; darker: number }> =>
+    page.evaluate(async () => {
+      const mm = (window as unknown as { mm: WaterHandle & { before?: Uint8Array } }).mm;
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const { pixels } = mm.renderer.readScene();
+      const before = mm.before ?? pixels;
+      mm.before = pixels;
+      let brighter = 0;
+      let darker = 0;
+      for (let o = 0; o < pixels.length; o += 4) {
+        const d =
+          (pixels[o] as number) +
+          (pixels[o + 1] as number) +
+          (pixels[o + 2] as number) -
+          (before[o] as number) -
+          (before[o + 1] as number) -
+          (before[o + 2] as number);
+        if (d > 120) brighter++;
+        else if (d < -15 && d > -120) darker++;
+      }
+      return { brighter, darker };
+    });
+  expect(await changed()).toEqual({ brighter: 0, darker: 0 });
+  // The blimp, called now and put over the middle of the bay: its white envelope, and its shadow on the water.
+  await page.evaluate(() => {
+    (window as unknown as { mm: WaterHandle }).mm.blimp.due = 0;
+  });
+  await page.waitForFunction(() => (window as unknown as { mm: WaterHandle }).mm.blimp.up);
+  await page.evaluate(() => {
+    const mm = (window as unknown as { mm: WaterHandle }).mm;
+    mm.blimp.x = mm.camera.x;
+    mm.blimp.y = mm.camera.y - 40;
+  });
+  // The scene is in art pixels: the envelope is some 500 of them, its shadow some 420; nothing else changed.
+  const blimp = await changed();
+  expect(blimp.brighter).toBeGreaterThan(300);
+  expect(blimp.darker).toBeGreaterThan(250);
+
+  // Far out over the sea there are many more, and still none on land. With play stopped only the first half come
+  // out, those that water seen for the first time has at once.
+  await page.evaluate(() => {
+    const mm = (window as unknown as { mm: WaterHandle }).mm;
+    mm.camera.x = 300 * 16;
+    mm.camera.y = -30 * 16;
+    mm.camera.zoom = 0.25;
+  });
+  await page.waitForFunction(() => {
+    const mm = (window as unknown as { mm: WaterHandle }).mm;
+    return mm.boats.wanted > 20 && mm.boats.boatCount >= mm.boats.wanted / 2;
+  });
+  const sea = await water();
+  expect(sea.dry).toBe(0);
+  expect(errors).toEqual([]);
+});

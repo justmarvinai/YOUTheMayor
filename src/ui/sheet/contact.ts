@@ -72,6 +72,8 @@ const NIGHT_TINT = '#5a66b8';
 
 export interface PaintOptions {
   night?: boolean;
+  /** What the sprites stand on: grass (the default), or water for boats. */
+  ground?: 'grass' | 'water';
   /** Needed for night glows. */
   SPR?: SpriteSet;
 }
@@ -83,12 +85,13 @@ export function paintSheet(layout: SheetLayout, scale: number, opts: PaintOption
   c.height = layout.h * scale;
   const g = c.getContext('2d') as CanvasRenderingContext2D;
   g.imageSmoothingEnabled = false;
-  g.fillStyle = PAL.grass[3];
+  const ground = opts.ground === 'water' ? PAL.water : PAL.grass;
+  g.fillStyle = ground[opts.ground === 'water' ? 2 : 3] as string;
   g.fillRect(0, 0, c.width, c.height);
   for (let j = 0; j < layout.h; j += 4)
     for (let i = ((j / 4) & 1) * 4; i < layout.w; i += 8)
       if (hash2(i, j, 3) < 0.2) {
-        g.fillStyle = PAL.grass[4];
+        g.fillStyle = ground[opts.ground === 'water' ? 3 : 4] as string;
         g.fillRect(i * scale, j * scale, scale * 2, scale);
       }
   for (const { y } of layout.titles) {

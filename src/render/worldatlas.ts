@@ -7,6 +7,7 @@ import type { AtlasInput } from '../art/atlas';
 import { Pix } from '../art/pix';
 import type { Art } from '../art/registry';
 import { SHADOW_INK } from '../art/sprite';
+import { blimpShadow } from '../art/sprites/blimp';
 
 /** Interface art is drawn by the browser, not by the world renderer. */
 const SKIP = /^ui\./;
@@ -36,6 +37,9 @@ export function worldAtlasInputs(art: Art): AtlasInput[] {
   }
   // The reference draws a three-pixel line under every gull as its shadow on the ground.
   inputs.push({ id: 'sky.gull#shadow', p: new Pix(3, 1).rect(0, 0, 3, 1, SHADOW_INK), ax: 0, ay: 0, mask: true });
+  // The blimp's shadow, anchored at its middle: it falls far below the blimp, which flies high.
+  const blimp = blimpShadow();
+  inputs.push({ id: 'sky.blimp#shadow', p: blimp, ax: blimp.w >> 1, ay: blimp.h >> 1, mask: true });
   // And a flat box under every person and car: 5×2 under the feet, under a car its length less a pixel at each
   // end, 4 deep, from 2 above the wheels.
   const box = (id: string, w: number, h: number, ax: number, ay: number): void => {

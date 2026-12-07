@@ -7,6 +7,7 @@
     tools/sheet.html?ids=home.*,shop.bank#6     only ids matching these patterns (* is a wildcard)
     tools/sheet.html?ids=home.*&night=1#6       by night: graded, with lit windows and glows
     tools/sheet.html?width=1500#8               sheet width in screen pixels (default 1500)
+    tools/sheet.html?ids=vehicle.boat.*&ground=water#8   on water instead of grass
 -->
 <html lang="en">
   <head>
@@ -42,7 +43,8 @@
       if (!items.length) throw new Error(`No sprite id matches: ${patterns.join(', ')}`);
 
       const layout = layoutSheet([{ items }], Math.floor(width / scale));
-      document.body.append(paintSheet(layout, scale, { night: query.get('night') === '1', SPR: art.SPR }));
+      const ground = query.get('ground') === 'water' ? 'water' : 'grass';
+      document.body.append(paintSheet(layout, scale, { night: query.get('night') === '1', SPR: art.SPR, ground }));
 
       // For tools/export-png.js, and for poking at sprites from the browser console.
       window.mmArt = art;

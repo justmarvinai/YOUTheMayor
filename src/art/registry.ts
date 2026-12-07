@@ -7,6 +7,8 @@ import { lit } from './night';
 import { LEAF2, MINT, PAL, type Ramp } from './palette';
 import type { Pix } from './pix';
 import { ellShadow, type Sprite, spr } from './sprite';
+import { BLIMP_FRAMES, blimp } from './sprites/blimp';
+import { boatSprites } from './sprites/boats';
 import { flagFrame, fountain, townHall } from './sprites/civic';
 import { decorMinis, decorSprites } from './sprites/decor';
 import { type Glow, glowSprite, waveFrames } from './sprites/fx';
@@ -91,6 +93,9 @@ export interface SpriteSet {
   well: Sprite[];
   /** Decorations by id, in the order of the sheet. */
   decor: [string, Sprite][];
+  /** Milestone M5: the boats and their foam by id, and the blimp's frames by id, both ways. */
+  boats: [string, Sprite][];
+  blimp: [string, Sprite][];
 }
 
 export interface Art {
@@ -145,6 +150,11 @@ function buildSprites(): SpriteSet {
   ];
   const pants = [PAL.blue[1], PAL.inkSoft, PAL.wood[1], PAL.metal[1], PAL.slate[2]];
   const people: Sprite[][] = [];
+  const look = (i: number) => ({
+    skin: skins[i % 4] as string,
+    hair: hairs[(i * 3 + 1) % 7] as string,
+    shirt: shirts[i % 10] as string,
+  });
   for (let i = 0; i < 20; i++)
     people.push(
       citizen(
@@ -236,6 +246,13 @@ function buildSprites(): SpriteSet {
     ].map((v) => lit(generalStore(v))),
     well: [PAL.red, PAL.slate].map((roof) => lit(well({ roof }))),
     decor,
+    boats: boatSprites([0, 7, 13, 18].map(look)),
+    blimp: (['r', 'l'] as const).flatMap((d) =>
+      Array.from({ length: BLIMP_FRAMES }, (_, k): [string, Sprite] => [
+        `sky.blimp.${d}.f${k}`,
+        lit(blimp(d === 'r' ? 1 : -1, k)),
+      ]),
+    ),
   };
 }
 
@@ -310,6 +327,8 @@ function indexSprites(S: SpriteSet): { sprites: Map<string, Sprite>; glows: Map<
   each('sky.cloud-shadow.v', S.cloud);
   each('sky.gull.f', S.bird);
   for (const [k, g] of Object.entries(S.glow)) glows.set(`fx.glow.${k}`, g);
+  for (const [id, s] of S.boats) add(id, s);
+  for (const [id, s] of S.blimp) add(id, s);
 
   add('ui.panel', S.ui.panel);
   add('ui.panel.gold', S.ui.panelGold);
