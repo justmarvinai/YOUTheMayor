@@ -2,6 +2,14 @@
 
 One set of sheets per batch of art, for the owner to look at. Sprites are shown enlarged on the grass colour, the way they are judged while drawing. Newest batch first.
 
+## M6: the acceptance check (2026-12-07)
+
+The roadmap's check for M6, in the running game: every amber line in the City Ledger tells the player what to build, and placing a school visibly changes the homes around it. No sprite was added or changed.
+
+| Sheet | Shows |
+|---|---|
+| `m6-check.png` | A Borough where every chain and the power are short: the whole Ledger with its five amber lines, and the screen with the Ledger beside the overlay buttons. A School from the Civic tab among fifteen cottages with the Needs overlay on Education: before, the ghost with its plate, the click with the books rising and the status line, after, the legend's counts before and after, and the card of a home it reached. Screens at 1280 × 1000 and twice the pixel density, zoom 2, by day. |
+
 ## M6: ranks 2 to 4, fifteen buildings (2026-12-07)
 
 New art in the style of the art bible: 53 sprites for fifteen buildings, with their animation frames and build-bar miniatures.

@@ -145,7 +145,7 @@ After M5 (2026-12-07):
 - The owner kept the art and the life of M5 as they are (question 62), said that the interface still looks bare-bones and not like a fun game, and gave permission to start milestone M6 (management layer). `AGENTS.md` now says "IN DEVELOPMENT, milestone M6".
 - Question 63: the interface gets its look as a game first in M6, before M6 adds its panels (the recommended default, applied).
 
-Milestone M6, "Management layer" (in progress):
+Milestone M6, "Management layer" (2026-12-07):
 
 - **The interface looks like a game now** (question 63). Everything is still drawn in code at boot, like the city.
   - The city has a plate at the top left: a gold medal with its City Rank, its name in gold letters on a red ribbon, and under them the goal of the next rank with a progress bar, ticks for what is done and a short "Opens ... and 3 more" (the whole list is in its tip).
@@ -257,6 +257,11 @@ Milestone M6, "Management layer" (in progress):
 - **The art of the fifteen**, drawn in code like the rest (review sheets `docs/art/review/m6-works.png`, `m6-services.png` and `m6-plants.png` up close, and `m6-buildings.png` all together in the game). The Windmill's sails, the hamster's wheel and the Water Wheel turn, the Playground's swing swings, and the Fishing Hut and the Brickworks smoke. At night the windows light up, and so do the Clinic's cross, the kilns' mouths and the Water Tower's red light. The Bus Stop's sign is a blue plate with a white bus: the first version was too close to a real transport company's emblem.
 - A new tool for the art loop: `tools/scene.js` stands chosen buildings in the world by a road, and the ones that need the shore by a lake.
 - One new question for the owner: 69, the buildings of ranks 2 to 4, Borough's needs and the shore. The default is applied.
+- **The milestone's check**, in the running game (review sheet `docs/art/review/m6-check.png`):
+  - **Every amber line in the Ledger says what to build.** In a Borough where every chain and the power are short, the five amber lines read "Build 1 Wind Turbine.", "Build 1 Lumber Camp.", "Build 1 Quarry." and, for Planks and Goods, "Short of Wood to make it: build 1 Lumber Camp."
+  - **Placing a School visibly changes the homes around it.** Placed from the build bar among fifteen cottages, with the Needs overlay on Education: the plate beside the ghost says "Education for 9 homes here", the click raises a book over each of the nine homes in its reach, the status line says "9 homes nearby have Education now.", the overlay turns those nine green (0 → 9 with, 15 → 6 without), and their cards tick Education.
+  - The check found two faults, both fixed: the open Ledger covered two of the overlay buttons, and the rising books were too small to see beside the houses.
+- M6 is finished. M7 waits for the owner's permission; `AGENTS.md` now says "WAITING FOR THE OWNER".
 
 ### Changed
 
