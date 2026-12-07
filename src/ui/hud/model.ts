@@ -29,6 +29,7 @@ import {
 } from '../../sim/economy';
 import { fmt, listOf, materialNamed, named, pct, perSecond, price, small } from '../fmt';
 import type { Tool } from '../tools';
+import { powerHint } from './ledger';
 
 /** The build bar's tabs: roads and paths, then one per family of buildings. */
 export type Tab = 'roads' | Family;
@@ -113,6 +114,8 @@ export interface HudModel {
   readonly population: string;
   /** The materials of the stockpile that the city has, makes or uses, in their order. */
   readonly materials: readonly MaterialModel[];
+  /** The city's power, from Town; null before the grid opens. */
+  readonly power: PowerModel | null;
   readonly goal: Goal | null;
   readonly tabs: readonly { readonly tab: Tab; readonly slots: readonly Slot[] }[];
   /** Whether the Land tool is open yet. */
@@ -129,6 +132,16 @@ export interface HudModel {
   /** Whether the City Ledger is open in this city yet, and how many of its lines are short: its badge. */
   readonly ledgerShown: boolean;
   readonly ledgerShort: number;
+}
+
+/** The city's power in the top bar: what the plants supply against what the buildings that use power want. */
+export interface PowerModel {
+  readonly supply: string;
+  readonly demand: string;
+  /** The supply covers less than the demand. */
+  readonly short: boolean;
+  readonly brownout: boolean;
+  readonly tip: string;
 }
 
 /** One material of the stockpile in the top bar. */
@@ -158,6 +171,7 @@ export function hudModel(city: City, tool: Tool, canUndo: boolean, held: Decimal
   const tabs = TABS.map((tab) => ({ tab, slots: slotsOf(city, tab) })).filter((g) => g.slots.length > 0);
   const upgrades = offersOf(eco);
   const materials = materialsOf(eco);
+  const power = opened(city, 'power') ? powerOf(eco) : null;
   return {
     title: t('hud.city', { city: city.name, rank: rankName(eco.rank) }),
     city: city.name,
@@ -167,6 +181,7 @@ export function hudModel(city: City, tool: Tool, canUndo: boolean, held: Decimal
     income: small(eco.income()),
     population: fmt(eco.population),
     materials,
+    power,
     goal: goalOf(eco),
     tabs,
     land: opened(city, 'land'),
@@ -176,8 +191,19 @@ export function hudModel(city: City, tool: Tool, canUndo: boolean, held: Decimal
     upgradesShown: upgrades.length > 0 || eco.upgrades.size > 0,
     upgradesReady: upgrades.filter((u) => u.affordable).length,
     ledgerShown: opened(city, 'ledger'),
-    ledgerShort: materials.filter((m) => m.short).length,
+    ledgerShort: materials.filter((m) => m.short).length + (power?.short ? 1 : 0),
   };
+}
+
+function powerOf(eco: Economy): PowerModel {
+  const p = eco.power();
+  const short = p.demand > 0 && p.share < 1;
+  const tip = [t('hud.power', { supply: fmt(p.supply), demand: fmt(p.demand) })];
+  if (p.supply <= 0) tip.push(t('hud.power.none'));
+  else if (p.demand > 0) tip.push(t('hud.power.bonus', { value: pct(p.share) }));
+  if (p.brownout > 0) tip.push(t('hud.power.brownout'));
+  if (short) tip.push(powerHint(eco));
+  return { supply: fmt(p.supply), demand: fmt(p.demand), short, brownout: p.brownout > 0, tip: tip.join(' ') };
 }
 
 /** The materials the city has, makes or uses, with their room and what flows through them (docs/UI_UX.md). */
@@ -400,6 +426,8 @@ function buildingSlot(city: City, d: BuildingDef, i: number): Slot {
     short: eco.stockpile.get(m).lt(a),
   }));
   if (bill.length) about.push(t('desc.materials', { list: listOf(bill.map(([m, a]) => amountOf(m, price(a)))) }));
+  if (d.power?.supply) about.push(t('desc.power.supply', { supply: fmt(eco.typeFactor(i).times(d.power.supply)) }));
+  else if (d.power?.use && opened(city, 'power')) about.push(t('desc.power.use', { use: d.power.use }));
   const next = nextMilestone(count);
   if (d.cost && d.cost.growth > 1) about.push(t('slot.milestone', { count: next }));
   return {
@@ -504,6 +532,7 @@ export function cardModel(city: City, id: number): CardModel | null {
     });
     lines.push(typeLine(eco, def, d, name));
     lines.push(spotLine(city, def, id));
+    if (def.power?.use && opened(city, 'power')) lines.push(powerLine(eco, d));
     if (base <= 0 && def.recipe?.takes) lines.push(suppliedLine(eco, def, d));
     if (def.stock) {
       const stocked = eco.supplied(def.stock.material);
@@ -528,6 +557,19 @@ export function cardModel(city: City, id: number): CardModel | null {
             value: made,
             material: materialNamed(out?.material ?? 'food', made),
           });
+  } else if (def.power?.supply) {
+    // A power plant: what it supplies, and how the city's grid stands.
+    const p = eco.power();
+    lines.push({ label: t('card.base'), value: fmt(def.power.supply), note: '', factor: def.power.supply });
+    lines.push(typeLine(eco, def, d, name));
+    // The grid as the top bar shows it, supplied over wanted, and how much of it is covered.
+    lines.push({
+      label: t('card.grid'),
+      value: t('hud.power.count', { supply: fmt(p.supply), demand: fmt(p.demand) }),
+      note: t('ledger.power.amount', { share: pct(p.share) }),
+      factor: 1,
+    });
+    headline = t('card.supplies', { value: fmt(eco.typeFactor(d).times(def.power.supply)) });
   }
   let field: CardModel['field'] = null;
   if (def.grow) {
@@ -542,11 +584,23 @@ export function cardModel(city: City, id: number): CardModel | null {
     name,
     mini: def.mini ?? null,
     headline,
-    icon: base <= 0 && out ? MATERIAL_DEFS[out.material].icon : 'coin',
+    icon: def.power?.supply ? 'bolt' : base <= 0 && out ? MATERIAL_DEFS[out.material].icon : 'coin',
     lines,
     field,
     looks: def.variants.length > 1,
     demolish: canDemolish(city, id) ? t('card.demolish', { coins: fmt(eco.refund(d)) }) : null,
+  };
+}
+
+/** A building that uses power makes as much more as the supply covers of the city's demand. */
+function powerLine(eco: Economy, d: number): CardLine {
+  const p = eco.power();
+  const factor = eco.powerFactor(d);
+  return {
+    label: t('card.power'),
+    value: t('number.times', { value: small(factor) }),
+    note: p.supply > 0 ? t('card.power.note', { value: pct(p.share) }) : t('card.power.none'),
+    factor,
   };
 }
 

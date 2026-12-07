@@ -746,6 +746,7 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
           : undefined,
       aloft: blimp ? (sink) => blimp?.draw(sink) : undefined,
       particles: lively,
+      brownout: city?.economy.power().brownout ?? 0,
     });
     // The citizen the mayor talks to: the thought stays by them while they are about.
     if (bubble.open) {

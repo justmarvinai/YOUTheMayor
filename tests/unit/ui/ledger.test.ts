@@ -47,7 +47,7 @@ const line = (city: City, id: MaterialId) => ledgerModel(city.economy).lines.fin
 describe('the City Ledger', () => {
   it('shows only the materials the city has, makes or uses', () => {
     const city = field(3);
-    expect(ledgerModel(city.economy)).toEqual({ lines: [], sales: '', short: 0 });
+    expect(ledgerModel(city.economy)).toEqual({ lines: [], sales: '', short: 0, power: null });
     row(city, [CAMP]);
     city.advance(1000);
     expect(ledgerModel(city.economy).lines.map((l) => l.id)).toEqual(['wood']);
@@ -78,8 +78,8 @@ describe('the City Ledger', () => {
     // The Goods have nowhere to go yet.
     expect(line(city, 'goods')?.hint).toBe(t('ledger.note.idle'));
     expect(line(city, 'goods')?.gaining).toBe(true);
-    // The badge on the Ledger's button counts the same lines.
-    expect(hudModel(city, SELECT, false)).toMatchObject({ ledgerShown: true, ledgerShort: 2 });
+    // The badge on the Ledger's button counts the same lines, and the power, which no plant supplies yet.
+    expect(hudModel(city, SELECT, false)).toMatchObject({ ledgerShown: true, ledgerShort: 3 });
     // A third sawmill wants half again as much Wood: now it takes two more camps, in the plural.
     eco.stockpile.set('wood', D(23));
     ok(place(city, SAWMILL, 22, 10, 0));

@@ -1,7 +1,8 @@
 // The feel of play in a real browser, against the production build: bubbles that a click pops and whose coins fly
 // to the counter, a ripe field harvested by its bubble, the upgrades panel, the celebration of a new rank,
-// the City Ledger, decorations (the Decor tab's sub-categories, a chosen look that stays, and Beauty on the card of
-// a home nearby), and a citizen who stops to tell the mayor their name and what they think.
+// the City Ledger, power (its plate, a Wind Turbine from the Power tab, its card and its Ledger line), decorations
+// (the Decor tab's sub-categories, a chosen look that stays, and Beauty on the card of a home nearby), and a citizen
+// who stops to tell the mayor their name and what they think.
 import { expect, type Page, test } from '@playwright/test';
 import { BUILDINGS, buildingIndex } from '../../src/data/buildings';
 import { coverCode } from '../../src/data/covers';
@@ -17,6 +18,7 @@ const HALL = buildingIndex('civic.town-hall');
 const CAMP = buildingIndex('industry.lumber-camp');
 const SAWMILL = buildingIndex('industry.sawmill');
 const WORKSHOP = buildingIndex('industry.workshop');
+const BAKERY = buildingIndex('shop.bakery');
 
 /** What these tests reach besides the world handle: the effects and the economy's bubbles. */
 interface PlayHandle extends WorldHandle {
@@ -179,6 +181,7 @@ test('the City Ledger: it opens at Village, amber lines say what to build, and t
   await expect(panel).toBeHidden();
 
   // A Town with one camp for two sawmills: the sawmills get half the Wood they want, the workshop half its Planks.
+  // No power plant yet either: the badge counts the Wood, the Planks and the power.
   await grant(page, 1e6, 3);
   await build(page, [
     [CAMP, 2, 2],
@@ -186,10 +189,13 @@ test('the City Ledger: it opens at Village, amber lines say what to build, and t
     [SAWMILL, 10, 2],
     [WORKSHOP, 14, 2],
   ]);
-  await expect(button.locator('.badge')).toHaveText('2');
+  await expect(button.locator('.badge')).toHaveText('3');
   await page.keyboard.press('l');
   await expect(panel).toBeVisible();
-  await expect(panel.locator('.ledger-line')).toHaveCount(3);
+  await expect(panel.locator('.ledger-line')).toHaveCount(4);
+  await expect(panel.locator('.ledger-line.is-power.is-short')).toContainText(
+    t('ledger.hint.first', { count: 1, name: t('building.power.wind-turbine') }),
+  );
   await expect(panel.locator('.ledger-line.is-wood.is-short')).toContainText(
     t('ledger.hint.build', { count: 1, name: t('building.industry.lumber-camp') }),
   );
@@ -208,11 +214,12 @@ test('the City Ledger: it opens at Village, amber lines say what to build, and t
   await page.locator('.pill-material.is-wood .pill-open').click();
   await expect(panel).toBeVisible();
 
-  // A second camp: the open Ledger follows, both lines turn green, and the badge goes.
+  // A second camp: the open Ledger follows, both lines turn green, and only the power is left on the badge.
   await build(page, [[CAMP, 2, 6]]);
-  await expect(panel.locator('.ledger-line.is-short')).toHaveCount(0);
+  await expect(panel.locator('.ledger-line.is-short')).toHaveCount(1);
+  await expect(panel.locator('.ledger-line.is-power')).toHaveClass(/is-short/);
   await expect(panel.locator('.ledger-line.is-wood')).toContainText(t('ledger.note.good'));
-  await expect(button.locator('.badge')).toBeHidden();
+  await expect(button.locator('.badge')).toHaveText('1');
 
   // A sawmill costs Wood besides its coins: the price on its card in the build bar says so, in red while short.
   await page.locator('.buildbar .bar-tabs > .btn', { hasText: t('tab.industry') }).click();
@@ -223,6 +230,63 @@ test('the City Ledger: it opens at Village, amber lines say what to build, and t
   const wood = await handle(page, (mm) => mm.city.economy.stockpile.get('wood').toNumber());
   const cost = Number(await price.textContent());
   expect(await price.evaluate((e) => e.classList.contains('bad'))).toBe(wood < cost);
+  expect(errors).toEqual([]);
+});
+
+test('power: the plate comes with Town, a Wind Turbine from the Power tab covers the demand, and the cards say so', async ({
+  page,
+}) => {
+  const { errors } = await openWorld(page, 'day=0.3&t=0&x=12&y=4&bubbles=0');
+  await page.locator('.hud-toggle').click();
+  const at = (tx: number, ty: number): [number, number] => [640 + (tx + 0.5 - 12) * 32, 450 + (ty + 0.5 - 4) * 32];
+  const plate = page.locator('.pill-power');
+  const count = plate.locator('.topbar-count');
+  const card = page.locator('.card');
+  // A Village has no grid yet.
+  await grant(page, 1e6, 2);
+  await expect(page.locator('.ledger-btn')).toBeVisible();
+  await expect(plate).toBeHidden();
+  await grant(page, 0, 3);
+  await expect(count).toHaveText('0/0');
+
+  // Two bakeries and a sawmill want 4, and nothing supplies any.
+  await build(page, [
+    [BAKERY, 2, 2],
+    [BAKERY, 5, 2],
+    [SAWMILL, 8, 2],
+  ]);
+  await expect(count).toHaveText('0/4');
+  await expect(count).toHaveClass(/accent/);
+  await page.mouse.click(...at(2, 2));
+  await expect(card).toContainText(t('card.power'));
+  await expect(card).toContainText(t('card.power.none'));
+  await page.keyboard.press('Escape');
+
+  // A Wind Turbine from the Power tab, on the city's own land below the bakeries: the pointer is in the middle of
+  // its footprint, which is two tiles square.
+  expect(await handle(page, (mm) => [mm.city.land.owns(2, 6), mm.city.land.owns(3, 7)])).toEqual([true, true]);
+  await page.locator('.buildbar .bar-tabs > .btn', { hasText: t('tab.power') }).click();
+  await page
+    .locator('.buildbar')
+    .getByRole('button', { name: t('building.power.wind-turbine'), exact: true })
+    .click();
+  await page.mouse.click(...at(2.5, 6.5));
+  await expect(count).toHaveText('10/4');
+  await expect(count).not.toHaveClass(/accent|bad/);
+  await page.keyboard.press('Escape');
+
+  // Its card says what it supplies; a bakery's says power doubles what it earns.
+  await page.mouse.click(...at(2, 6));
+  await expect(card.locator('.card-title .head-icon')).toHaveText(t('card.supplies', { value: '10' }));
+  await page.keyboard.press('Escape');
+  await page.mouse.click(...at(2, 2));
+  await expect(card).toContainText(t('card.power.note', { value: '100' }));
+  await page.keyboard.press('Escape');
+
+  // The plate opens the Ledger, where the power has the first line.
+  await plate.locator('.pill-open').click();
+  await expect(page.locator('.panel.ledger .ledger-line').first()).toHaveClass(/is-power/);
+  await expect(page.locator('.panel.ledger .ledger-line.is-power')).toContainText(t('ledger.power.good'));
   expect(errors).toEqual([]);
 });
 

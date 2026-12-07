@@ -119,6 +119,12 @@ export interface BuildingDef {
   readonly recipe?: { readonly takes?: Amounts; readonly gives: Amounts };
   /** Room it adds to the stockpile, as a share of every material's own room (a warehouse). */
   readonly storage?: number;
+  /**
+   * Power (docs/GDD.md section 6.10): what a power plant supplies, or what a building that uses power wants. One
+   * number for the whole city: a building that uses power makes up to twice as much, as much more as the supply
+   * covers of the demand. A plant's supply grows with its type's multipliers; what a building wants does not.
+   */
+  readonly power?: { readonly supply?: number; readonly use?: number };
   /** What the city gets while it owns at least one, from the one modifier system (a trading post's better price). */
   readonly owned?: readonly StatChange[];
   /**

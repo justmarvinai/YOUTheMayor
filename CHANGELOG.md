@@ -182,6 +182,14 @@ Milestone M6, "Management layer" (in progress):
 - Seven new icons: Wood, Stone, Planks, Bricks, Goods, the Ledger, and the Industry tab, which showed Food's wheat until now. There are two new build-bar miniatures too.
 - Fixed: a chain that made exactly what it used counted as a hair short (a rounding error), so the Ledger would have asked for a building that was not needed.
 - One new question for the owner: 64, when the City Ledger opens. The content bible had it at Borough; the default puts it at Village, with the stockpile.
+- **Power** arrives at Town (review sheet `docs/art/review/m6-power.png`).
+  - The **Wind Turbine** can be built from the Power tab for 600 coins. Each one supplies 10 power.
+  - The Bakery and the General Store use 1 power, the Sawmill 2, the Workshop 3 and the Bank 4. While the supply covers what they want, they make twice as much; with 70% covered, 70% more. A works that makes more also takes more of what it uses.
+  - A new plate in the top bar shows power supplied/wanted: white while covered, amber while short, red in a brownout. Its tip says how much more the buildings that use power make, and while it is short, how many turbines to build. A click on it opens the City Ledger, where the power has the first line.
+  - With less than half covered it is a **brownout**. The city is told once when it starts and once when it is over. By night the windows of the buildings that use power flicker, each on its own clock; far out, the whole city's lights dip now and then. The buildings still make more than with no power at all, and the brownout ends by itself once there is enough.
+  - A city with no power plant has no brownout: power is a bonus to grow into, so reaching Town never brings trouble before there was a chance to build a turbine. Homes will also lose a little happiness in a brownout once happiness arrives, later in M6.
+  - The build bar says what a building supplies or uses, and its card has a Power line ("×2, 100% of what it wants"). A turbine's card says what it supplies and how the grid stands.
+- The Ledger's hints say "Build 1 Wind Turbine" (or Lumber Camp, and so on) while the city has none, and "1 more" once it has some.
 
 ### Changed
 

@@ -17,7 +17,7 @@ import { UPGRADES, type UpgradeDef, upgradeDef } from '../data/upgrades';
 import { PointGrid } from './auras';
 import { Modifiers } from './modifiers';
 import { Scheduler, type Timer } from './scheduler';
-import { MATERIAL_INDEX, Stockpile, type Work } from './stockpile';
+import { MATERIAL_INDEX, Stockpile, type Work, whole } from './stockpile';
 import { NATURE_TREE_FIRST, NATURE_TREE_LAST } from './world/terrain';
 import type { World, WorldListener } from './world/world';
 
@@ -140,7 +140,19 @@ export type EconomyEvent =
   | { readonly kind: 'harvest'; readonly entity: number; readonly material: MaterialId; readonly amount: Decimal }
   | { readonly kind: 'milestone'; readonly def: number; readonly count: number; readonly entity: number }
   | { readonly kind: 'upgrade'; readonly upgrade: string }
-  | { readonly kind: 'rank'; readonly rank: number };
+  | { readonly kind: 'rank'; readonly rank: number }
+  | { readonly kind: 'brownout'; readonly on: boolean };
+
+/** The city's power (docs/GDD.md section 6.10): one number for the whole city, worked out per type. */
+export interface PowerState {
+  /** What the power plants supply, and what the buildings that use power want. */
+  readonly supply: number;
+  readonly demand: number;
+  /** The share of the demand that the supply covers, 0 to 1: 0 without a power plant, 1 when nothing wants any. */
+  readonly share: number;
+  /** How deep a brownout is, 0 to 1: 0 while the supply covers at least half of the demand, 1 at none. */
+  readonly brownout: number;
+}
 
 /** How far a city is from its next rank. */
 export interface RankGoal {
@@ -205,6 +217,12 @@ export class Economy implements WorldListener {
   private stages: Work[][] = [];
   /** Room for each material, or null before the stockpile opens; and what a unit of each sells for. */
   private room: Decimal[] | null = null;
+  /** Power supplied and wanted, and the share of the demand covered: 0 without a power plant. */
+  private powerSupply = 0;
+  private powerDemand = 0;
+  private gridShare = 0;
+  /** Whether the last tick had a brownout, for the news when it starts or ends. */
+  private dark = false;
   private unitPrice: Decimal[] = MATERIALS.map(() => ZERO);
   private seenRank = 0;
   private nextBubble = 1;
@@ -297,6 +315,19 @@ export class Economy implements WorldListener {
     }
     if (!this.dirty) return;
     this.dirty = false;
+    // Power first: what the plants supply decides how much more every building that uses power makes.
+    let supply = 0;
+    let want = 0;
+    for (let d = 0; d < N; d++) {
+      const n = this.count[d] as number;
+      const p = (BUILDINGS[d] as BuildingDef).power;
+      if (!n || !p) continue;
+      if (p.supply) supply += (this.typeMult[d] as Decimal).toNumber() * p.supply * n;
+      if (p.use) want += p.use * n;
+    }
+    this.powerSupply = supply;
+    this.powerDemand = want;
+    this.gridShare = supply > 0 ? (want > 0 ? whole(Math.min(1, supply / want)) : 1) : 0;
     let coins = ZERO;
     let storage = 0;
     const stages: Work[][] = [];
@@ -309,7 +340,9 @@ export class Economy implements WorldListener {
       if (!n) continue;
       const def = BUILDINGS[d] as BuildingDef;
       storage += (def.storage ?? 0) * n;
-      const m = (this.typeMult[d] as Decimal).times(this.global).times(this.sumLocal[d] as number);
+      const m = (this.typeMult[d] as Decimal)
+        .times(this.global)
+        .times((this.sumLocal[d] as number) * (def.power?.use ? 1 + this.gridShare : 1));
       const base = coinBase(def);
       const r = base > 0 ? m.times(base) : ZERO;
       // A shop's stock bonus is as much again as its base, while the stockpile has what it sells.
@@ -344,6 +377,28 @@ export class Economy implements WorldListener {
   typeFactor(def: number): Decimal {
     this.refresh();
     return this.typeMult[def] as Decimal;
+  }
+
+  /**
+   * What power does for the buildings of a type: 1 + the share of the demand the supply covers, for a type that uses
+   * power; 1 for the rest, and for every type while the city has no power plant.
+   */
+  powerFactor(def: number): number {
+    this.refresh();
+    return (BUILDINGS[def] as BuildingDef).power?.use ? 1 + this.gridShare : 1;
+  }
+
+  /** The city's power as it stands. */
+  power(): PowerState {
+    this.refresh();
+    const s = this.gridShare;
+    const low = ECONOMY.power.brownout;
+    return {
+      supply: this.powerSupply,
+      demand: this.powerDemand,
+      share: s,
+      brownout: this.powerSupply > 0 && s < low ? 1 - s / low : 0,
+    };
   }
 
   /** The global multiplier: City Rank, and later skills, council, policies and the rest. */
@@ -390,7 +445,7 @@ export class Economy implements WorldListener {
     if (!out) return ZERO;
     return this.typeFactor(d)
       .times(this.global)
-      .times(out.perSecond * (this.local[id] as number) * this.paceOf(d));
+      .times(out.perSecond * (this.local[id] as number) * this.paceOf(d) * this.powerFactor(d));
   }
 
   /** Room for a material in the stockpile, or null while it has no limit (before the stockpile opens). */
@@ -423,7 +478,7 @@ export class Economy implements WorldListener {
     const stock = def.stock ? 1 + this.supplied(def.stock.material) : 1;
     return this.typeFactor(d)
       .times(this.global)
-      .times(base * (this.local[id] as number) * stock);
+      .times(base * (this.local[id] as number) * stock * this.powerFactor(d));
   }
 
   /** Food one field gives per growth cycle, as it stands now. */
@@ -747,9 +802,10 @@ export class Economy implements WorldListener {
     this.bubbles.clear();
     this.dirty = true;
     // How well the shops are stocked and the works supplied is not saved: work it out as the next tick would,
-    // without using anything.
+    // without using anything. A brownout the city was left in is no news.
     this.refresh();
     this.stockpile.run(this.stages, 1 / TPS, this.room, this.unitPrice, true);
+    this.dark = this.power().brownout > 0;
   }
 
   // ── rank and upgrades ────────────────────────────────────────────────────────────────────
@@ -827,6 +883,11 @@ export class Economy implements WorldListener {
   /** One tick of the simulation: a tenth of a second at the game. */
   tick(): void {
     this.refresh();
+    const dark = this.power().brownout > 0;
+    if (dark !== this.dark) {
+      this.dark = dark;
+      this.events.push({ kind: 'brownout', on: dark });
+    }
     const dt = this.share(this.world.now) / TPS;
     const gain = this.feed(dt);
     this.coins = this.coins.plus(gain);

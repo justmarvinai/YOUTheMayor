@@ -3,7 +3,8 @@
 //
 // The first chain (milestone M6): a Lumber Camp fells Wood, faster among trees; a Sawmill turns Wood into Planks;
 // a Workshop turns Planks into Goods, which the General Store sells. A building that takes something runs at the
-// pace the scarcest of it allows (docs/ECONOMY.md section 6).
+// pace the scarcest of it allows (docs/ECONOMY.md section 6). The works use power from Town; the field and the camp
+// never do.
 import type { BuildingDef } from '.';
 
 export const INDUSTRY: readonly BuildingDef[] = [
@@ -51,6 +52,7 @@ export const INDUSTRY: readonly BuildingDef[] = [
     attach: [{ sprite: 'industry.sawmill.blade.f0', frames: 3, fps: 12, point: 'hub', dx: -9, dy: -9 }],
     cost: { base: 350, growth: 1.12, materials: { wood: 20 } },
     recipe: { takes: { wood: 0.5 }, gives: { planks: 0.25 } },
+    power: { use: 2 },
   },
   {
     id: 'industry.workshop',
@@ -65,5 +67,6 @@ export const INDUSTRY: readonly BuildingDef[] = [
     variants: ['industry.workshop'],
     cost: { base: 1_500, growth: 1.12, materials: { planks: 25 } },
     recipe: { takes: { planks: 0.5 }, gives: { goods: 0.2 } },
+    power: { use: 3 },
   },
 ];

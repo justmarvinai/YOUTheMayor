@@ -39,7 +39,7 @@ const NO_FLOW: Flow = { made: ZERO, used: ZERO, sold: ZERO };
  * A share of what was wanted, at most 1. Rounding in the sums leaves a chain that makes exactly what it uses a hair
  * short (0.9999999999999999), which the Ledger would show in amber: within a billionth of all of it counts as all.
  */
-const whole = (share: number): number => (share > 1 - 1e-9 ? 1 : share);
+export const whole = (share: number): number => (share > 1 - 1e-9 ? 1 : share);
 
 export class Stockpile {
   /** How much of each material the city holds, by index in MATERIALS. */

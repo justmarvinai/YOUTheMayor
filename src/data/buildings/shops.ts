@@ -1,6 +1,7 @@
 // Shops (docs/CONTENT.md section 2): coins, more with residents nearby. A Market Stall and a Bakery sell Food and a
 // General Store sells Goods, so each is stocked while the city has what it sells. The shops of the Village also cost
-// a few materials, which sends a new Village to the Lumber Camp and the Sawmill.
+// a few materials, which sends a new Village to the Lumber Camp and the Sawmill, and use power from Town: the open-air
+// stand and stall never do.
 import type { BuildingDef } from '.';
 import { ids } from './homes';
 
@@ -46,6 +47,7 @@ export const SHOPS: readonly BuildingDef[] = [
     smoke: 'puff',
     variants: ids('shop.bakery.v', 2),
     cost: { base: 400, growth: 1.07, materials: { wood: 10 } },
+    power: { use: 1 },
     coins: 1.25,
     customers: { radius: 6, per: 4, step: 0.05, cap: 1 },
     stock: { material: 'food', use: 0.2 },
@@ -61,6 +63,7 @@ export const SHOPS: readonly BuildingDef[] = [
     door: true,
     variants: ids('shop.general-store.v', 2),
     cost: { base: 650, growth: 1.07, materials: { planks: 10 } },
+    power: { use: 1 },
     coins: 2,
     customers: { radius: 7, per: 4, step: 0.05, cap: 1 },
     stock: { material: 'goods', use: 0.1 },
@@ -75,5 +78,6 @@ export const SHOPS: readonly BuildingDef[] = [
     fh: 2,
     door: true,
     variants: ['shop.bank'],
+    power: { use: 4 },
   },
 ];

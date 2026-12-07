@@ -29,9 +29,11 @@ uniform float u_time;      // seconds
 uniform uint u_now;        // milliseconds
 uniform int u_detail;      // 0 hides instances flagged as detail
 uniform int u_still;       // 1 for far pictures: crops are drawn ripe
+uniform float u_brownout;  // 0 to 1: in a brownout the lights of buildings flicker, the more the deeper it is
 out vec2 v_uv;
 flat out vec4 v_rect;
 flat out vec2 v_extra;     // light variant, strength
+flat out float v_flicker;  // how bright its lights are now, 0 to 1
 const vec4 HIDDEN = vec4(2.0, 2.0, 2.0, 1.0);
 void main() {
   uint flags = a_spr.y;
@@ -66,6 +68,18 @@ void main() {
   v_uv = vec2(rect.xy + corner * size);
   v_rect = vec4(rect.xy, rect.xy + size - 1);
   v_extra = vec2(float(flags & 1u), float(flags >> 8u) / 255.0);
+  v_flicker = 1.0;
+  if (u_brownout > 0.0) {
+    // Each building's lights stutter on a clock of their own: now and then they drop for a moment. Its place in the
+    // region and the moment it was built tell it from every other.
+    uint s = uint(a_pos.x) * 73856093u ^ uint(a_pos.y) * 19349663u ^ a_birth * 83492791u;
+    s = (s ^ (s >> 16u)) * 0x45d9f3bu;
+    s ^= s >> 16u;
+    float h = float(s & 1023u) / 1024.0;
+    float k = fract(u_time * (0.6 + h) + h * 7.0);
+    float drop = k < 0.06 + 0.2 * u_brownout ? 1.0 : 0.0;
+    v_flicker = 1.0 - drop * (0.5 + 0.45 * u_brownout);
+  }
   // 14 bits of sort line, 9 bits of tie-break: 23 bits, which a 24-bit depth buffer keeps apart exactly.
   int idx = clamp((a_sort.x + u_sortBase) * 512 + a_sort.y, 0, 8388607);
   gl_Position = vec4(vec2(p + corner * q) / u_view * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 1.0 - float(idx + 1) / 4194304.0, 1.0);
@@ -79,17 +93,18 @@ uniform vec4 u_color;
 in vec2 v_uv;
 flat in vec4 v_rect;
 flat in vec2 v_extra;
+flat in float v_flicker;
 out vec4 o;
 void main() {
   ivec2 t = ivec2(clamp(floor(v_uv), v_rect.xy, v_rect.zw));
   if (u_mode == 2) {
     vec4 c = texelFetch(u_night, ivec3(t, int(v_extra.x)), 0);
     if (c.a < 0.5) discard;
-    o = vec4(c.rgb, u_color.a);
+    o = vec4(c.rgb, u_color.a * v_flicker);
     return;
   }
   vec4 c = texelFetch(u_atlas, t, 0);
-  if (u_mode == 3) { o = vec4(c.rgb * (c.a * v_extra.y * u_color.a), 0.0); return; }
+  if (u_mode == 3) { o = vec4(c.rgb * (c.a * v_extra.y * u_color.a * v_flicker), 0.0); return; }
   if (c.a < 0.5) discard;
   float strength = v_extra.y > 0.0 ? v_extra.y : 1.0;
   if (u_mode == 1) { o = vec4(u_color.rgb, u_color.a * strength); return; }

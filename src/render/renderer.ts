@@ -49,6 +49,16 @@ export interface RenderOptions {
   cacheMb?: number;
 }
 
+/**
+ * How bright the city's lights are at `time` seconds in a brownout of depth `level` (0 to 1): now and then they dip
+ * for a moment, longer and deeper the deeper the brownout. 1 without one.
+ */
+export function cityFlicker(time: number, level: number): number {
+  if (level <= 0) return 1;
+  const k = (((time * 0.7) % 1) + 1) % 1;
+  return k < 0.05 + 0.15 * level ? 1 - (0.25 + 0.3 * level) : 1;
+}
+
 export interface FrameInput {
   camera: Camera;
   /** Time of day, 0 to 1. */
@@ -64,6 +74,8 @@ export interface FrameInput {
   aloft?: (sink: LiveSink) => void;
   /** Smoke and dust; off for the pixel tests, which compare the picture with a drawing that has none. */
   particles?: boolean;
+  /** How deep a brownout is, 0 to 1: the lights of the buildings flicker at night. */
+  brownout?: number;
 }
 
 export interface RenderStats {
@@ -607,15 +619,19 @@ export class Renderer {
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
       gl.depthMask(false);
-      this.sprite.use().i('u_mode', 2).f4('u_color', 1, 1, 1, night);
+      // In a brownout the buildings' lights flicker; what moves has lights of its own.
+      const flicker = input.brownout ?? 0;
+      this.sprite.use().i('u_mode', 2).f4('u_color', 1, 1, 1, night).f('u_brownout', flicker);
       this.drawRegions(view, visible, 'objects');
+      this.sprite.f('u_brownout', 0);
       this.drawMoving(view, this.liveObjects);
       gl.disable(gl.DEPTH_TEST);
       gl.depthMask(true);
       this.drawMoving(view, this.highObjects, this.high);
       gl.blendFunc(gl.ONE, gl.ONE);
-      this.sprite.i('u_mode', 3);
+      this.sprite.i('u_mode', 3).f('u_brownout', flicker);
       this.drawRegions(view, visible, 'glows');
+      this.sprite.f('u_brownout', 0);
       this.drawMoving(view, this.liveGlows);
       this.drawMoving(view, this.highGlows, this.high);
       gl.disable(gl.BLEND);
@@ -828,7 +844,8 @@ export class Renderer {
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.depthFunc(gl.LEQUAL);
     gl.depthMask(false);
-    sp.i('u_mode', 2);
+    // A picture is kept for many frames: it is baked without the flicker of a brownout.
+    sp.i('u_mode', 2).f('u_brownout', 0);
     this.drawRegions(origin, around, 'objects');
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(true);
@@ -884,14 +901,16 @@ export class Renderer {
     this.grade(input.day);
 
     if (night > 0.02) {
+      // Far out a brownout shows as the lights of the whole city dipping now and then; headlights stay on.
+      const lit = night * cityFlicker(input.time, input.brownout ?? 0);
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      this.drawTiles(cache.night, cache.day.size, n, view, 2, 0, 0, 0, night);
+      this.drawTiles(cache.night, cache.day.size, n, view, 2, 0, 0, 0, lit);
       gl.blendFunc(gl.ONE, gl.ONE);
       this.dot.use().i('u_lights', 1).f('u_alpha', night);
       this.drawDots(view, visible);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      this.sprite.use().i('u_mode', 2).f4('u_color', 1, 1, 1, night);
+      this.sprite.use().i('u_mode', 2).f4('u_color', 1, 1, 1, night).f('u_brownout', 0);
       this.drawMoving(view, this.liveObjects);
       this.drawMoving(view, this.highObjects, this.high);
       gl.blendFunc(gl.ONE, gl.ONE);

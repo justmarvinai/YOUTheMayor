@@ -38,6 +38,12 @@ export const ECONOMY = {
    */
   materials: { sale: 0.5 },
 
+  /**
+   * Power (docs/GDD.md section 6.10): below this share of the demand the city has a brownout, which deepens to the
+   * full at no supply. A city without a power plant has no grid and no brownout.
+   */
+  power: { brownout: 0.5 },
+
   /** Land plots cost base × growth ^ (plots bought). */
   land: { base: 500, growth: 1.18 },
 } as const;

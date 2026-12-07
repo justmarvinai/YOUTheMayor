@@ -17,7 +17,7 @@ import { fmt, materialNamed, named } from '../fmt';
 import { UI_SCALE } from '../theme';
 import { logo } from '../title';
 import type { Tone, Tools } from '../tools';
-import { type LedgerModel, ledgerModel } from './ledger';
+import { type LedgerModel, ledgerModel, powerHint } from './ledger';
 import {
   type CardModel,
   cardModel,
@@ -140,7 +140,7 @@ export class Hud {
         this.afford.set(s.key, s.affordable);
       }
     this.model.value = m;
-    this.ledger.value = this.panel.value === 'ledger' ? ledgerModel(city.economy) : null;
+    this.ledger.value = this.panel.value === 'ledger' ? ledgerModel(city.economy, m.power !== null) : null;
     const id = tools.selected;
     this.card.value = id >= 0 && tools.holding < 0 ? cardModel(city, id) : null;
     const vh = this.element.clientHeight;
@@ -206,6 +206,11 @@ export class Hud {
       this.say(t(def.recipe ? 'news.milestone.makes' : 'news.milestone', { name, count: e.count }), 'done');
     } else if (e.kind === 'rank') this.say(t('news.rank', { city: city.name, rank: rankName(e.rank) }), 'done');
     else if (e.kind === 'upgrade') this.say(t('news.upgrade', { name: upgradeName(e.upgrade) }), 'done');
+    else if (e.kind === 'brownout')
+      this.say(
+        e.on ? t('news.brownout', { hint: powerHint(city.economy) }) : t('news.brownout.over'),
+        e.on ? 'problem' : 'done',
+      );
   }
 
   /** Show the banner of a new City Rank for a while. */
@@ -225,7 +230,7 @@ export class Hud {
     if (panel === 'ledger' && !this.model.value?.ledgerShown) return;
     this.host.opening();
     this.panel.value = panel;
-    if (panel === 'ledger') this.ledger.value = ledgerModel(this.host.city().economy);
+    if (panel === 'ledger') this.ledger.value = ledgerModel(this.host.city().economy, !!this.model.value?.power);
   }
 
   /** Show what time away brought, for a while. */
@@ -445,6 +450,22 @@ export class Hud {
           <Icon name="pop" />
           <span class="topbar-count">{m.population}</span>
         </Tip>
+        {m.power && (
+          <Tip cls={`pill pill-power${m.ledgerShown ? ' opens' : ''}`} tip={m.power.tip}>
+            <button
+              type="button"
+              class="pill-open"
+              aria-label={t('panel.ledger')}
+              disabled={!m.ledgerShown}
+              onClick={() => this.togglePanel('ledger')}
+            >
+              <Icon name="bolt" />
+              <span class={`topbar-count${m.power.brownout ? ' bad' : m.power.short ? ' accent' : ''}`}>
+                {t('hud.power.count', { supply: m.power.supply, demand: m.power.demand })}
+              </span>
+            </button>
+          </Tip>
+        )}
         {m.materials.map((x) => (
           <Tip key={x.id} cls={`pill pill-material is-${x.id}${m.ledgerShown ? ' opens' : ''}`} tip={x.tip}>
             <button
@@ -643,7 +664,7 @@ export class Hud {
           <this.Close onClick={() => this.closePanel()} />
         </div>
         <div class="dim">{t('ledger.note')}</div>
-        {l.lines.length === 0 ? (
+        {l.lines.length === 0 && !l.power ? (
           <div class="dim">{t('ledger.empty')}</div>
         ) : (
           <div class="ledger-grid">
@@ -652,6 +673,22 @@ export class Hud {
             <span class="dim ledger-num">{t('ledger.made')}</span>
             <span class="dim ledger-num">{t('ledger.used')}</span>
             <span class="dim ledger-num">{t('ledger.net')}</span>
+            {l.power && (
+              <div class={`ledger-line is-power${l.power.short ? ' is-short' : ''}`}>
+                <span class="ledger-name">
+                  <Icon name="bolt" />
+                  <span class="title">{t('ledger.power')}</span>
+                </span>
+                <span class="ledger-amount">{l.power.amount}</span>
+                <span class="ledger-num">{l.power.supply}</span>
+                <span class="ledger-num">{l.power.demand}</span>
+                <span class={`ledger-num ${l.power.short ? 'accent' : 'good'}`}>{l.power.net}</span>
+                <span class={`ledger-hint ${l.power.short ? 'accent' : 'dim'}`}>
+                  {l.power.short && <Icon name="alert" />}
+                  {l.power.hint}
+                </span>
+              </div>
+            )}
             {l.lines.map((x) => (
               <div key={x.id} class={`ledger-line is-${x.id}${x.short ? ' is-short' : ''}`}>
                 <span class="ledger-name">

@@ -2,6 +2,14 @@
 
 One set of sheets per batch of art, for the owner to look at. Sprites are shown enlarged on the grass colour, the way they are judged while drawing. Newest batch first.
 
+## M6: power and brownouts (2026-12-07)
+
+No sprite was drawn or changed. Power arrives at Town with the Wind Turbine, and in a brownout (less than half of the demand covered) the lights of the buildings that use power flicker by night. Up close each building's windows and glows drop for a moment on a clock of their own; far out, where a part of the city is one picture, its lights dip together now and then. Homes do not use power and stay lit.
+
+| Sheet | Shows |
+|---|---|
+| `m6-power.png` | Bakeries, General Stores and Sawmills at zoom 5 by night in a brownout (10 of 30 covered) at six moments a third of a second apart, each read from the renderer next to the same moment drawn without the brownout, with what the flicker darkens boxed in magenta; the same street with the power covered. A town of 480 buildings at zoom 1/4 by night in a deep brownout, lit and at a dip, enlarged 2×. The interface by day at twice the pixel density: the power plate in the top bar at Town, while short, covered and in a brownout; the City Ledger in that brownout with the power on its first line; the cards of a Wind Turbine and of a Bakery. |
+
 ## M6: the first production chain, Lumber Camp and Sawmill (2026-12-07)
 
 New art in the style of the art bible, 14 sprites. The Lumber Camp is a log cabin with a red roof and a smoking stovepipe, a sawhorse with a log on it, a stump with an axe and a pile of logs with ringed ends. Its shadow falls only from the cabin and the pile, so the ground between them stays in the sun. The Sawmill is a whitewashed board-and-batten shed under a slate roof, open on its saw bench, with logs at one side and sawn planks at the other. Its circular saw turns in the doorway, 3 frames at 12 a second. First passes had problems: square log ends, a pile that came to a point, a sawbuck that read as a stick figure, and a clearing of bare earth that made the camp a brown blob. Now the logs have round ringed ends, the pile is three, two and one, and the sawhorse has a log across it. There are also seven new icons: five materials, the City Ledger and the Industry tab, which showed the wheat of Food until now. Two build-bar miniatures complete the batch.

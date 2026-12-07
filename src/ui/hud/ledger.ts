@@ -8,7 +8,7 @@ import { BUILDINGS, type BuildingDef } from '../../data/buildings';
 import { MATERIAL_DEFS, MATERIALS, type MaterialId } from '../../data/materials';
 import { hasText, t } from '../../data/strings';
 import type { Economy } from '../../sim/economy';
-import { fmt, named, perSecond, small } from '../fmt';
+import { fmt, named, pct, perSecond, small } from '../fmt';
 import { duration, rankName } from './model';
 
 export interface LedgerLine {
@@ -33,7 +33,21 @@ export interface LedgerLine {
   readonly hint: string;
 }
 
+/** The city's power in the Ledger, from Town: one number for the whole city, not a material. */
+export interface LedgerPower {
+  readonly supply: string;
+  readonly demand: string;
+  /** How much of the demand the supply covers, as "60% covered". */
+  readonly amount: string;
+  /** Supply less demand, with its sign. */
+  readonly net: string;
+  readonly short: boolean;
+  readonly hint: string;
+}
+
 export interface LedgerModel {
+  /** The city's power, or null before the grid opens. */
+  readonly power: LedgerPower | null;
   readonly lines: readonly LedgerLine[];
   /** Coins a second from the surplus that is sold, or '' while nothing is sold. */
   readonly sales: string;
@@ -52,7 +66,8 @@ export function buildingsNamed(def: BuildingDef, count: number): string {
   return count !== 1 && hasText(many) ? t(many) : named(`building.${def.id}`);
 }
 
-export function ledgerModel(eco: Economy): LedgerModel {
+/** `grid`: whether the power grid is open in this city (from Town). */
+export function ledgerModel(eco: Economy, grid = false): LedgerModel {
   const lines: LedgerLine[] = [];
   const flows = eco.stockpile.flows;
   MATERIALS.forEach((id, i) => {
@@ -78,11 +93,46 @@ export function ledgerModel(eco: Economy): LedgerModel {
     });
   });
   const sales = eco.stockpile.sales;
+  const power = grid ? powerLine(eco) : null;
   return {
+    power,
     lines,
     sales: sales.gt(0) ? t('ledger.sales', { coins: small(sales) }) : '',
-    short: lines.filter((l) => l.short).length,
+    short: lines.filter((l) => l.short).length + (power?.short ? 1 : 0),
   };
+}
+
+function powerLine(eco: Economy): LedgerPower {
+  const p = eco.power();
+  const short = p.demand > 0 && p.share < 1;
+  const net = p.supply - p.demand;
+  let hint = t('ledger.power.idle');
+  if (p.brownout > 0) hint = t('ledger.power.brownout', { hint: powerHint(eco) });
+  else if (short) hint = powerHint(eco);
+  else if (p.demand > 0) hint = t('ledger.power.good');
+  return {
+    supply: fmt(p.supply),
+    demand: fmt(p.demand),
+    amount: t('ledger.power.amount', { share: pct(p.share) }),
+    net: net < 0 ? t('number.loss', { value: fmt(-net) }) : t('number.gain', { value: fmt(net) }),
+    short,
+    hint,
+  };
+}
+
+/** The power plants a city could build now, in the order of BUILDINGS. */
+const PLANTS = BUILDINGS.flatMap((d, i) => (d.power?.supply && d.cost ? [i] : []));
+
+/** What to build while the power is short: the open plant the city owns most of, and how many would cover the gap. */
+export function powerHint(eco: Economy): string {
+  const open = PLANTS.filter((d) => (BUILDINGS[d] as BuildingDef).rank <= eco.rank);
+  if (!open.length) return t('ledger.hint.none');
+  const pick = open.reduce((a, b) => ((eco.count[b] as number) > (eco.count[a] as number) ? b : a));
+  const def = BUILDINGS[pick] as BuildingDef;
+  const p = eco.power();
+  const each = eco.typeFactor(pick).toNumber() * (def.power?.supply ?? 0);
+  const count = each > 0 ? Math.max(1, Math.ceil((p.demand - p.supply) / each)) : 1;
+  return t(eco.count[pick] ? 'ledger.hint.build' : 'ledger.hint.first', { count, name: buildingsNamed(def, count) });
 }
 
 /** How a material that is not short stands: sold because it is full, running down, or simply enough. */
@@ -139,12 +189,12 @@ export function shortHint(eco: Economy, id: MaterialId): string {
   const each = eco
     .typeFactor(pick)
     .times(eco.globalFactor())
-    .times(local * (def.recipe?.gives[root] ?? 0));
+    .times(local * eco.powerFactor(pick) * (def.recipe?.gives[root] ?? 0));
   const made = eco.stockpile.flows[MATERIALS.indexOf(root)]?.made;
   const gap = made ? eco.demand(root).minus(made) : eco.demand(root);
   const count = each.gt(0) ? Math.max(1, Math.ceil(gap.div(each).toNumber())) : 1;
   const name = buildingsNamed(def, count);
-  return root === id
-    ? t('ledger.hint.build', { count, name })
-    : t('ledger.hint.input', { input: named(`material.${root}`), count, name });
+  // "More" only where the city has some already.
+  if (root === id) return t(n > 0 ? 'ledger.hint.build' : 'ledger.hint.first', { count, name });
+  return t(n > 0 ? 'ledger.hint.input' : 'ledger.hint.input.first', { input: named(`material.${root}`), count, name });
 }
