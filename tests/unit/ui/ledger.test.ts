@@ -17,6 +17,8 @@ const CAMP = buildingIndex('industry.lumber-camp');
 const SAWMILL = buildingIndex('industry.sawmill');
 const WORKSHOP = buildingIndex('industry.workshop');
 const STORE = buildingIndex('shop.general-store');
+const QUARRY = buildingIndex('industry.quarry');
+const BRICKWORKS = buildingIndex('industry.brickworks');
 const SELECT = { kind: 'select' } as const;
 
 /** A test city at `rank` with plenty of coins: the dry square from (2, 2) to (31, 31) is cleared to build on. */
@@ -92,6 +94,20 @@ describe('the City Ledger', () => {
     city.advance(1000);
     expect(line(city, 'wood')).toMatchObject({ short: false, hint: t('ledger.note.good') });
     expect(line(city, 'planks')).toMatchObject({ short: false });
+  });
+
+  it('asks for a Quarry when a Brickworks runs short of Stone, as for the first chain', () => {
+    const city = field(3);
+    const eco = city.economy;
+    eco.stockpile.set('stone', D(25));
+    row(city, [BRICKWORKS]);
+    city.advance(10_000);
+    expect(line(city, 'stone')).toMatchObject({ short: true, hint: 'Build 1 Quarry.' });
+    // Bricks go into prices: nothing takes them yet, so their line is never amber.
+    expect(line(city, 'bricks')).toMatchObject({ short: false, hint: t('ledger.note.idle') });
+    ok(place(city, QUARRY, 14, 6, 0));
+    city.advance(10_000);
+    expect(line(city, 'stone')).toMatchObject({ short: false, hint: t('ledger.note.good') });
   });
 
   it('counts what one more would make where the city has its buildings of that type', () => {
