@@ -2,7 +2,7 @@
 // to the counter, a ripe field harvested by its bubble, the upgrades panel, the celebration of a new rank,
 // the City Ledger, power (its plate, a Wind Turbine from the Power tab, its card and its Ledger line), decorations
 // (the Decor tab's sub-categories, a chosen look that stays, and Beauty on the card of a home nearby), the needs of
-// a home on its card and a Well that brings one, happiness and the evolution of homes (the plate with its face, the
+// a home on its card and a Well that brings one, a School at Borough that tells whom it reached, happiness and the evolution of homes (the plate with its face, the
 // Evolve button and the arrow over a home that can evolve), the plate beside the ghost that says what a building
 // would earn at a spot before the click, and a citizen who stops to tell the mayor their name and what they think.
 import { expect, type Page, test } from '@playwright/test';
@@ -474,6 +474,49 @@ test("needs: from Village a home's card lists them, and a Well from the Civic ta
   await page.mouse.click(...at(5, 2));
   await expect(card.locator('.card-title .head-icon')).toHaveText(t('card.serves.one', { needs: t('need.water') }));
   await expect(card).toContainText(t('card.serves.reach', { radius: 4, citizens: 4 }));
+  expect(errors).toEqual([]);
+});
+
+test('Borough: a School from the Civic tab brings Education to the homes around it, and the city shows it', async ({
+  page,
+}) => {
+  const { errors } = await openWorld(page, 'day=0.3&t=0&x=12&y=4&bubbles=0');
+  await page.locator('.hud-toggle').click();
+  await grant(page, 1e6, 4);
+  // Two cottages near where the School goes, one far from it, and Planks for the School's price.
+  await build(page, [
+    [COTTAGE, 2, 0],
+    [COTTAGE, 6, 0],
+    [COTTAGE, 24, 0],
+  ]);
+  await page.evaluate(() => {
+    const st = (window as unknown as { mm: WorldHandle }).mm.city.economy.stockpile as unknown as {
+      get(m: string): { plus(n: number): unknown };
+      set(m: string, v: unknown): void;
+    };
+    st.set('planks', st.get('planks').plus(100));
+  });
+  const at = (tx: number, ty: number): [number, number] => [640 + (tx + 0.5 - 12) * 32, 450 + (ty + 0.5 - 4) * 32];
+  const chips = page.locator('.card .card-needs .need-chip');
+  const EDUCATION = 5;
+
+  // At Borough homes want eight needs; nothing brings Education yet.
+  await page.mouse.click(...at(2, 0));
+  await expect(chips).toHaveCount(8);
+  await expect(chips.nth(EDUCATION)).toHaveClass(/is-unmet/);
+  await page.keyboard.press('Escape');
+
+  // The School from the Civic tab, its footprint from (7, 5) to (9, 6): the status line says whom it reached.
+  await pick(page, t('building.civic.school'));
+  await page.mouse.click(...at(8, 5));
+  await expect(page.locator('.status-text')).toHaveText(t('news.reached', { count: '2', need: t('need.education') }));
+  await page.keyboard.press('Escape');
+  await page.mouse.click(...at(2, 0));
+  await expect(chips.nth(EDUCATION)).toHaveClass(/is-met/);
+  await expect(chips.nth(EDUCATION + 1)).toHaveClass(/is-unmet/);
+  await page.keyboard.press('Escape');
+  await page.mouse.click(...at(24, 0));
+  await expect(chips.nth(EDUCATION)).toHaveClass(/is-unmet/);
   expect(errors).toEqual([]);
 });
 
