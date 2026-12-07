@@ -573,6 +573,13 @@ canvas,
   gap: 4px 10px;
 }
 
+/* The sub-categories of the Decor tab, under its tabs. */
+.bar-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
 /* A slot: the 12×12 inset nine-slice around a 24×24 miniature, both at 2×, with the price under it. */
 .slot-wrap {
   position: relative;

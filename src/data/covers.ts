@@ -37,7 +37,24 @@ export const COVERS: readonly CoverDef[] = [
     road: 0.25,
     mini: 'road',
   },
-  { id: 'path.gravel', rank: 2, tiles: 'path.gravel.m', joins: ['path.gravel', 'road.asphalt'], price: 2, road: 0 },
+  {
+    id: 'road.dirt',
+    rank: 1,
+    tiles: 'road.dirt.m',
+    joins: ['road.dirt', 'road.asphalt', 'path.gravel'],
+    price: 1,
+    road: 0.1,
+    mini: 'dirt',
+  },
+  {
+    id: 'path.gravel',
+    rank: 2,
+    tiles: 'path.gravel.m',
+    joins: ['path.gravel', 'road.asphalt', 'road.dirt'],
+    price: 2,
+    road: 0,
+    mini: 'gravel',
+  },
 ];
 
 /** Bare ground. */

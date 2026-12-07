@@ -40,7 +40,10 @@ src/
     night.ts             the night layer: emissive, lit
     helpers.ts           win, door, slab, plasterWall, brickWall, gableRoof, awning, glassWall, ...
     sprites/             one file per family: homes, shops, industry, civic, power, landmarks,
-                         nature, decor, roads, people, vehicles, sky, fx, icons, minis, portraits, ui
+                         nature, decor, roads, people, vehicles, sky, fx, icons, minis, portraits, ui.
+                         The files ported from the prototype stay pixel-identical to it, so new art
+                         goes into files of its own: paths, props (barrels, crates, posts), village
+                         (the buildings of M4), decor
     registry.ts          buildArt(): every finished sprite, addressed by id
     lod.ts               small versions of sprites for far zoom, in the chosen "bold" look
     atlas.ts             packs sprites and their small versions into one colour image and two night images,

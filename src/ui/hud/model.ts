@@ -2,7 +2,14 @@
 // and returns plain data, so the components just lay it out and tests can check it without a browser. Nothing
 // here goes through all buildings: it reads the economy's totals, the list of building types and one building.
 import { type Decimal, ZERO } from '../../core/decimal';
-import { BUILDINGS, type BuildingDef, buildingIndex, FAMILIES, type Family } from '../../data/buildings';
+import {
+  BUILDINGS,
+  type BuildingDef,
+  buildingIndex,
+  type DecorGroup,
+  FAMILIES,
+  type Family,
+} from '../../data/buildings';
 import { COVERS, type CoverDef, coverCode } from '../../data/covers';
 import { ECONOMY } from '../../data/economy';
 import { rankDef } from '../../data/ranks';
@@ -10,7 +17,14 @@ import { t } from '../../data/strings';
 import { upgradeDef } from '../../data/upgrades';
 import { canBuild, canDemolish, opened } from '../../sim/actions';
 import type { City } from '../../sim/city';
-import { type AwayEarnings, coinBase, type Economy, milestonesAt, nextMilestone } from '../../sim/economy';
+import {
+  type AwayEarnings,
+  BEAUTY_RADIUS,
+  coinBase,
+  type Economy,
+  milestonesAt,
+  nextMilestone,
+} from '../../sim/economy';
 import { fmt, listOf, named, pct, perSecond, price, small } from '../fmt';
 import type { Tool } from '../tools';
 
@@ -42,6 +56,8 @@ export interface Slot {
   readonly affordable: boolean;
   /** Lines for the hover card. */
   readonly about: readonly string[];
+  /** A decoration's sub-category of the Decor tab. */
+  readonly group: DecorGroup | null;
 }
 
 export interface Goal {
@@ -157,8 +173,12 @@ export const rankName = (rank: number): string => named(`rank.${rankDef(rank)?.i
 
 /** What a City Rank opens: the buildings and roads of that rank, then the rest by name. */
 function opensAt(rank: number): string[] {
+  const fresh = BUILDINGS.filter((d) => d.rank === rank && d.cost);
+  // Decorations come by the dozen: they are counted, not named.
+  const decor = fresh.filter((d) => d.family === 'decor').length;
   return [
-    ...BUILDINGS.filter((d) => d.rank === rank && d.cost).map((d) => named(`building.${d.id}`)),
+    ...fresh.filter((d) => d.family !== 'decor').map((d) => named(`building.${d.id}`)),
+    ...(decor ? [decor === 1 ? t('hud.rank.decor.one') : t('hud.rank.decor', { count: decor })] : []),
     ...COVERS.filter((d) => d.rank === rank).map((d) => named(`cover.${d.id}`)),
     ...(rankDef(rank)?.opens ?? []).map((k) => named(`unlock.${k}`)),
   ];
@@ -274,6 +294,7 @@ function coverSlot(city: City, d: CoverDef, i: number): Slot {
     count: 0,
     affordable: city.economy.coins.gte(d.price),
     about: [d.road > 0 ? t('desc.road', { bonus: pct(d.road) }) : t('desc.path'), t('slot.tile', { price: d.price })],
+    group: null,
   };
 }
 
@@ -295,6 +316,7 @@ function buildingSlot(city: City, d: BuildingDef, i: number): Slot {
     count,
     affordable: eco.canAfford(cost),
     about,
+    group: d.group ?? null,
   };
 }
 
@@ -307,6 +329,7 @@ function describe(eco: Economy, d: BuildingDef, i: number): string[] {
   if (d.customers) out.push(t('desc.customers', { cap: pct(d.customers.cap), radius: d.customers.radius }));
   if (d.stock) out.push(t('desc.stock'));
   if (d.makes) out.push(t('desc.food', { amount: small(factor.times(d.makes.perSecond)) }));
+  if (d.beauty) out.push(t('desc.beauty', { points: d.beauty.points, radius: BEAUTY_RADIUS }));
   return out;
 }
 
@@ -343,7 +366,7 @@ export function cardModel(city: City, id: number): CardModel | null {
   const lines: CardLine[] = [];
   const base = coinBase(def);
   const grows = def.makes ? def.makes.perSecond : 0;
-  let headline = t('card.idle');
+  let headline = def.beauty ? t('card.beauty', { points: def.beauty.points, radius: BEAUTY_RADIUS }) : t('card.idle');
   if (base > 0 || grows > 0) {
     const value = base > 0 ? base : grows;
     lines.push({

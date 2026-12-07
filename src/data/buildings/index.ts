@@ -15,6 +15,10 @@ import { SHOPS } from './shops';
 export const FAMILIES = ['home', 'shop', 'industry', 'civic', 'power', 'decor'] as const;
 export type Family = (typeof FAMILIES)[number];
 
+/** The sub-categories of the Decor tab, in their order. Names come from the string table as `decor.group.<id>`. */
+export const DECOR_GROUPS = ['garden', 'park', 'street', 'farm'] as const;
+export type DecorGroup = (typeof DECOR_GROUPS)[number];
+
 /** A sprite that is drawn on top of a building at one of its attachment points and plays in a loop. */
 export interface Attachment {
   /** Id of the first frame. The other frames follow it in the sprite registry. */
@@ -50,6 +54,8 @@ export interface BuildingDef {
   readonly permanent?: boolean;
   /** The 24×24 miniature for the build bar: the name of a `mini.*` sprite (art bible section 14). */
   readonly mini?: string;
+  /** Decorations: the sub-category of the Decor tab it is listed under (docs/UI_UX.md section 3). */
+  readonly group?: DecorGroup;
 
   /**
    * The price of the next one: base × growth ^ (how many the city owns). A growth of 1 is a flat price

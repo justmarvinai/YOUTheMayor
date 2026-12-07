@@ -6,7 +6,7 @@ import { signal } from '@preact/signals';
 import { type ComponentChildren, render } from 'preact';
 import type { Art } from '../../art/registry';
 import type { Decimal } from '../../core/decimal';
-import { BUILDINGS } from '../../data/buildings';
+import { BUILDINGS, DECOR_GROUPS, type DecorGroup } from '../../data/buildings';
 import { type StringKey, t } from '../../data/strings';
 import type { City } from '../../sim/city';
 import type { AwayEarnings, EconomyEvent } from '../../sim/economy';
@@ -73,6 +73,8 @@ export class Hud {
   private readonly card = signal<CardModel | null>(null);
   private readonly status = signal<{ text: string; tone: Tone }>({ text: '', tone: 'hint' });
   private readonly tab = signal<Tab>('home');
+  /** The sub-category shown on the Decor tab. */
+  private readonly group = signal<DecorGroup | 'all'>('all');
   private readonly panel = signal<HudPanel | null>(null);
   private readonly banner = signal<RankBanner | null>(null);
   private readonly welcome = signal<WelcomeBack | null>(null);
@@ -363,6 +365,11 @@ export class Hud {
   private BuildBar = ({ m }: { m: HudModel }) => {
     const tools = this.host.tools;
     const current = m.tabs.find((g) => g.tab === this.tab.value) ?? m.tabs[0];
+    // The Decor tab lists its items by sub-category once there is more than one (docs/UI_UX.md section 3).
+    const all = current?.slots ?? [];
+    const groups = current?.tab === 'decor' ? DECOR_GROUPS.filter((g) => all.some((s) => s.group === g)) : [];
+    const group = groups.includes(this.group.value as DecorGroup) ? this.group.value : 'all';
+    const slots = group === 'all' ? all : all.filter((s) => s.group === group);
     const tool = (label: StringKey, key: string, pick: () => void, keyName?: StringKey, disabled = false) => (
       <button
         type="button"
@@ -394,8 +401,22 @@ export class Hud {
             {tool('tool.undo', '', () => tools.undo(), 'key.undo', !m.canUndo)}
           </span>
         </div>
+        {groups.length > 1 && (
+          <div class="bar-groups">
+            {(['all', ...groups] as const).map((g) => (
+              <button
+                type="button"
+                key={g}
+                class={`btn${g === group ? ' is-down' : ''}`}
+                onClick={() => (this.group.value = g)}
+              >
+                <span>{t(`decor.group.${g}`)}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div class="bar-slots">
-          {current?.slots.map((s) => (
+          {slots.map((s) => (
             <this.SlotView key={s.key} s={s} active={m.active === s.key} />
           ))}
         </div>

@@ -4,17 +4,18 @@
 //   sprites   the same records by stable string id ('home.cottage.v2'), which is what content data refers to
 // The order and arguments of the build are ported unchanged from buildArt() in docs/art/art-reference.js, part 4.
 import { lit } from './night';
-import { LEAF2, PAL, type Ramp } from './palette';
+import { LEAF2, MINT, PAL, type Ramp } from './palette';
 import type { Pix } from './pix';
 import { ellShadow, type Sprite, spr } from './sprite';
 import { flagFrame, fountain, townHall } from './sprites/civic';
+import { decorMinis, decorSprites } from './sprites/decor';
 import { type Glow, glowSprite, waveFrames } from './sprites/fx';
 import { apartment, cottage, HOUSE_VARIANTS, tower, townhouse } from './sprites/homes';
 import { bubble, ICON_MAPS, type IconName, icon } from './sprites/icons';
 import { CROPS, farm, workshop } from './sprites/industry';
 import { MINI_KINDS, type MiniKind, mini } from './sprites/minis';
 import { bush, rock, treePine, treeRound } from './sprites/nature';
-import { gravelPath } from './sprites/paths';
+import { dirtTrack, gravelPath, wayMini } from './sprites/paths';
 import { citizen } from './sprites/people';
 import { rotor, turbineBase } from './sprites/power';
 import { lampPost, roadTile } from './sprites/roads';
@@ -23,6 +24,7 @@ import { birdFrames, cloudShadow } from './sprites/sky';
 import { barSegment, button9, frame9 } from './sprites/ui';
 import { SLOT, SLOT_HOVER, SLOT_SELECTED, slot9 } from './sprites/uikit';
 import { type CarSet, carSprites } from './sprites/vehicles';
+import { bakery, generalStore, lemonadeStand, villageMinis, well } from './sprites/village';
 
 export type BubbleName = 'coin' | 'wheat' | 'wrench' | 'wrench2' | 'wind' | 'vault';
 export type GlowName = 's' | 'm' | 'l' | 'red';
@@ -76,6 +78,17 @@ export interface SpriteSet {
   // New art, not in the reference.
   /** 16 gravel path auto-tiles, indexed like the roads. */
   path: Sprite[];
+  /** 16 dirt track auto-tiles, indexed like the roads. */
+  dirt: Sprite[];
+  /** Build-bar miniatures of the new art, by name (`mini.<name>`). */
+  minis: [string, Sprite][];
+  /** The buildings of milestone M4, each with its looks. */
+  lemonade: Sprite[];
+  bakery: Sprite[];
+  store: Sprite[];
+  well: Sprite[];
+  /** Decorations by id, in the order of the sheet. */
+  decor: [string, Sprite][];
 }
 
 export interface Art {
@@ -152,6 +165,7 @@ function buildSprites(): SpriteSet {
   const rotors: Sprite[] = [];
   for (let i = 0; i < 12; i++) rotors.push(rotor((i * Math.PI * 2) / 36 - Math.PI / 2));
 
+  const decor = decorSprites({ bush: bushes.map((b) => b.p), rock: rock().p });
   return {
     trees,
     bush: bushes,
@@ -206,7 +220,31 @@ function buildSprites(): SpriteSet {
       slot: { up: spr(slot9(SLOT)), hover: spr(slot9(SLOT_HOVER)), selected: spr(slot9(SLOT_SELECTED)) },
     },
     path: Array.from({ length: 16 }, (_, m) => gravelPath(m)),
+    dirt: Array.from({ length: 16 }, (_, m) => dirtTrack(m)),
+    minis: newMinis(decor),
+    lemonade: [PAL.white, PAL.pink].map((stripe) => lit(lemonadeStand({ stripe }))),
+    bakery: [
+      { roof: PAL.slate, wall: PAL.plaster, accent: PAL.red, seed: 4 },
+      { roof: PAL.red, wall: PAL.plaster, accent: PAL.teal, seed: 7 },
+    ].map((v) => lit(bakery(v))),
+    store: [
+      { roof: PAL.red, wall: MINT, accent: PAL.mustard },
+      { roof: PAL.slate, wall: PAL.plaster, accent: PAL.red },
+    ].map((v) => lit(generalStore(v))),
+    well: [PAL.red, PAL.slate].map((roof) => lit(well({ roof }))),
+    decor,
   };
+}
+
+/** The build-bar miniatures of the art that is new in this game, by name (`mini.<name>`). */
+function newMinis(decor: readonly [string, Sprite][]): [string, Sprite][] {
+  const list: [string, Pix][] = [
+    ...villageMinis(),
+    ...decorMinis(decor),
+    ['dirt', wayMini(dirtTrack)],
+    ['gravel', wayMini(gravelPath)],
+  ];
+  return list.map(([k, p]) => [k, spr(p)]);
 }
 
 /** Ids are lowercase words joined by dots; a word may contain hyphens: 'home.glass-tower.v0'. */
@@ -246,6 +284,12 @@ function indexSprites(S: SpriteSet): { sprites: Map<string, Sprite>; glows: Map<
   add('nature.rock', S.rock);
   each('road.asphalt.m', S.road, 2);
   each('path.gravel.m', S.path, 2);
+  each('road.dirt.m', S.dirt, 2);
+  each('shop.lemonade-stand.v', S.lemonade);
+  each('shop.bakery.v', S.bakery);
+  each('shop.general-store.v', S.store);
+  each('civic.well.v', S.well);
+  for (const [id, s] of S.decor) add(id, s);
   add('decor.lamp-post', S.lamp);
 
   S.people.forEach((frames, i) => {
@@ -258,6 +302,7 @@ function indexSprites(S: SpriteSet): { sprites: Map<string, Sprite>; glows: Map<
   for (const [k, s] of Object.entries(S.bubble)) add(`bubble.${k}`, s);
   for (const [k, s] of Object.entries(S.icon)) add(`icon.${k}`, s);
   for (const [k, s] of Object.entries(S.mini)) add(`mini.${k}`, s);
+  for (const [k, s] of S.minis) add(`mini.${k}`, s);
   each('fx.wave.f', S.wave);
   each('sky.cloud-shadow.v', S.cloud);
   each('sky.gull.f', S.bird);

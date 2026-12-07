@@ -2,7 +2,7 @@
 
 ## Status
 
-**No question is open.** Milestone M4 (first playable loop) is in development.
+**One question is new: 61, the art of M4.** Its recommended default is already in the game, as you asked for new questions; it stays here so you can still change it after seeing the sheets. Milestone M4 (first playable loop) is in development.
 
 - 2026-12-06: you answered questions 2, 3, 4 and 5 and accepted the recommended default (★) for everything else.
 - 2026-12-06: you accepted the defaults for all six follow-up questions (5a and 53 to 57) and gave permission to start coding milestone M1.
@@ -11,6 +11,7 @@
 - 2026-12-06: you answered question 59 ("whatever you recommend": the bold look), asked for a zoom step between the views at 1× and 3×, and gave permission to start milestone M3. The step was there already (2×), but one notch of the wheel jumped over it; now every notch is exactly one step.
 - 2026-12-06: milestone M3 is finished. Question 60 is still open. M4 waits for your permission.
 - 2026-12-06: you confirmed the 2× zoom step and that the frame rate is fine on your machine, even with "Build 100,000", took the recommended default for every open question (60: the gravel path stays as it is), and gave permission to start milestone M4.
+- 2026-12-07: the new art of M4 is in the game (question 61): four buildings, 34 decorations, the Dirt Track, and a miniature for every item of the build bar.
 
 Your answers changed the plan in three big ways:
 
@@ -23,6 +24,22 @@ New questions that come up during development are added at the top of this file,
 ---
 
 # Part 0. Questions from development
+
+### 61. The new art of M4: four buildings, the first decorations, the Dirt Track
+Milestone M4 brings the first content drawn new for this game, in the style of the art bible and with its helpers; your reference art is unchanged. Three sheets in `docs/art/review/`:
+
+- `m4-village-buildings.png`: the Lemonade Stand (a big parasol over a tiny counter, white or pink stripes, a lantern at night), the Bakery (a gold pretzel on a bracket, a shop window with loaves that glows all night, chimney smoke), the General Store (a sign board under the eaves, a porch with barrels and crates) and the Well (a stone ring, a little roof on two posts, the rope and a bucket). Each has two looks. Then the same on a high street at zoom 5, by day and by night, and the miniatures of the build bar.
+- `m4-decorations.png`: 20 kinds in 34 looks. 30 are drawn new; the prototype's three bushes and its rock are offered as decorations too. Garden trees in five looks, a pine, flower beds in five colours, a planter, a stone urn of lavender, two topiaries, mushrooms; benches in wood, teal and white, a picnic table, a bird bath, a sundial, a statue of a pigeon, a duck pond (2×2); a post box, a flag pole that flies the Town Hall's flag; hay bales, a scarecrow, a beehive, a hay cart. Then a little park at zoom 3 and 5, by day and by night, and the Decor tab.
+- `m4-dirt-track.png`: the cheapest way, a band of bare earth with two wheel ruts and a strip of grass between them. The 16 tiles at 8× next to road pieces, a loop round the park at zoom 1, and far zoom.
+
+Choices worth a look: the Dirt Track is wider than the gravel path (12 pixels against 8) because carts use it; the pigeon statue is meant as the first joke of the decorations; the Bakery's and the Store's miniatures are drawn again, simpler, because the buildings themselves are too detailed at 24 pixels.
+
+- ★ **A.** Keep it all.
+- **B.** Change a building (say which and what you see: colours, size, a detail).
+- **C.** Change a decoration, or ask for a different one in its place.
+- **D.** Change the Dirt Track: narrower, lighter, or without the strip of grass.
+
+**Applied (2026-12-07):** A, as your standing answer for new questions ("go with your recommended default"). Any change you ask for here comes with the next art batch.
 
 ### 60. The gravel path (art, milestone M3)
 Milestone M3 lets you paint roads and paths, so the game needed its first path. The content list has a Gravel Path (rank 2, people only), so that is the one I drew: a new sprite family, not a change to your reference art. The sheet is `docs/art/review/m3-gravel-path.png`: the 16 auto-tiles at 8× by day and night, and a little square with a fountain, cottages and a lane to the road at zoom 1, 3 and 5.

@@ -74,7 +74,7 @@ export interface WorldHandle {
     land: { count: number; owns(tx: number, ty: number): boolean };
     economy: { coins: { plus(n: number): unknown }; rank: number; setRank(rank: number): void };
   };
-  tools: { tool: { kind: string }; selected: number; history: { size: number } };
+  tools: { tool: { kind: string }; selected: number; variant: number; history: { size: number } };
   settled(): Promise<void>;
   timings(): { frame: number[]; cpu: number[] };
   stress(count: number): Promise<number>;

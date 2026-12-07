@@ -255,3 +255,23 @@ The bible's section 14 fixes the frames, the button shape, the bar segment, the 
 **Decision.** While the title screen of M4 is up, the city behind it is not played and nothing is saved. Play, and time away with its "Welcome back", start when the player chooses Continue or New City. New City uses the first empty slot; with all three full, the player picks the slot that makes way, and it asks once more. Pages whose address chooses a city, and tests, skip the title (`title=0`).
 **Why.** The welcome should greet the player when they come back, not be paid out behind the title. A visit that only looks at the menu must never write over a city, and a new city is kept only once the player has started it.
 
+### 51. The Well and the Fountain give Beauty until needs exist, and keep it
+**Decision.** Civic buildings fulfil needs (`docs/CONTENT.md` section 4), and needs come with M6. Until then the Well (Hamlet, 40 coins, ×1.12 each) gives 3 Beauty and the Fountain (Village, 300 coins, ×1.12) gives 6. They keep that Beauty when their needs arrive. The Fountain gets its price now because the Town rank asks for one.
+**Why.** A building that does nothing would be a trap in the build bar, and a well or a fountain is something people find pretty. Taking the Beauty away later would make progress go backwards (fair-trouble rule 2). Without a price for the Fountain, the goal shown from Village on could never be met.
+
+### 52. Decorations: flat prices, Beauty, four sub-categories
+**Decision.** Decorations are buildings of the family `decor` with a flat price (growth 1) and 1 to 6 Beauty points, each in one sub-category: Garden, Park, Street or Farm. The Decor tab shows a row of chips under its tabs (All, then every sub-category that has items). The first 20 kinds come in 34 looks; the Hamlet has the rustic and cheap ones, the Village the ornaments and the park. A rank's unlock line counts its new decorations ("9 new decorations") instead of naming each. The search field of `docs/UI_UX.md` section 3 comes when the tab is long enough to need it, and the scaling of flat prices by City Rank (`docs/ECONOMY.md` section 2) waits for the balancing of M8.
+**Why.** Twenty items in one row are already a lot to scan; four plain categories keep each short without hiding anything. Naming nine decorations in the rank goal would push the goal off the screen.
+
+### 53. R keeps the chosen look
+**Decision.** A building put down gets a look at random, and the next one another. Once the player presses R with a building in hand, the chosen look stays for every building of that tool until another tool is taken.
+**Why.** Random looks make a street of cottages varied with no effort. A player laying a border of red flower beds wants red every time, and should not have to press R before every click.
+
+### 54. Decorations follow the building rules of the art bible
+**Decision.** A decoration is exactly as wide as its footprint (16 pixels; the duck pond 32), and its sprite ends on the footprint's bottom edge, as art bible rule 8 asks of buildings. It stands near the bottom of its tile with a small ground shadow under its foot instead of a building's long shadow. The flag pole flies the Town Hall's animated flag as an attachment. The prototype's three bushes and its rock are offered as decorations too: the same pixels, centred on a 16-pixel tile, under the ids `decor.bush.v0` to `v2` and `decor.rock`. A sprite that fits in 24×24 is its own build-bar miniature; the Bakery, the General Store, the duck pond and the flag pole have miniatures drawn again, simpler (art bible section 14).
+**Why.** One rule for everything that is placed means one way to place, pick and draw it. A long building shadow is wrong for a bench or a flower bed. Reusing the hall's flag keeps one animated flag in the game, and the nature sprites were already the art bible's own bushes and rock.
+
+### 55. The Dirt Track
+**Decision.** The Dirt Track (`road.dirt`) is a cover of rank 1: 1 coin a tile, a road bonus of +10%, no street lamps and no cars. It joins other dirt, roads and gravel paths, and the gravel path now joins it too. Its sprite shares the gravel path's shape code: a band 12 pixels wide with two wheel ruts two pixels inside the edge, so the ruts turn with every bend.
+**Why.** `docs/CONTENT.md` section 8: "Cheapest. Small road bonus." A track with carts, not cars, suits a hamlet; cars stay on asphalt when the road graph of M5 arrives.
+

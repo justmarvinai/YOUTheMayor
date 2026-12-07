@@ -34,19 +34,28 @@ describe('the HUD model', () => {
     const m = hudModel(city, SELECT, false);
     expect(m.title).toBe(`${city.name}, a Hamlet`);
     expect(m.coins).toBe('60');
-    expect(m.tabs.map((g) => g.tab)).toEqual(['roads', 'home', 'shop', 'industry']);
+    expect(m.tabs.map((g) => g.tab)).toEqual(['roads', 'home', 'shop', 'industry', 'civic', 'decor']);
     const slot = (tab: string, i = 0) => m.tabs.find((g) => g.tab === tab)?.slots[i];
     expect(slot('home')).toMatchObject({ name: 'Cottage', price: '15', count: 0, affordable: true, mini: 'house' });
-    expect(slot('shop')).toMatchObject({ name: 'Market Stall', price: '90', affordable: false });
+    expect(slot('shop')).toMatchObject({ name: 'Lemonade Stand', price: '30', affordable: true, mini: 'lemonade' });
+    expect(slot('shop', 1)).toMatchObject({ name: 'Market Stall', price: '90', affordable: false });
     expect(slot('roads')).toMatchObject({ name: 'Road', price: '4', perTile: true, affordable: true });
-    expect(m.tabs.find((g) => g.tab === 'roads')?.slots).toHaveLength(1);
+    expect(slot('roads', 1)).toMatchObject({ name: 'Dirt Track', price: '1', perTile: true, mini: 'dirt' });
+    expect(m.tabs.find((g) => g.tab === 'roads')?.slots).toHaveLength(2);
+    // The Hamlet's decorations: rustic and cheap, each under its sub-category, each saying what its Beauty does.
+    const decor = m.tabs.find((g) => g.tab === 'decor')?.slots ?? [];
+    const groups = decor.map((s) => s.group);
+    expect([...new Set(groups)]).toEqual(['garden', 'park', 'farm']);
+    expect(groups.filter((g) => g === 'garden')).toHaveLength(6);
+    expect(decor[0]).toMatchObject({ name: 'Garden Tree', price: '20', mini: 'decor.tree' });
+    expect(decor[0]?.about).toContain('Adds 2 Beauty for buildings within 3 tiles. Beauty raises what they earn.');
     // Nothing sells or grows yet, so Food stays out of the way.
     expect(m.showFood).toBe(false);
     expect(m.goal).toMatchObject({
       name: 'Village',
       citizens: { have: '0', need: '50', done: false },
       needs: [{ text: 'Market Stall: 0 of 1', done: false }],
-      opens: 'Opens Gravel Path and land plots',
+      opens: 'Opens Bakery, General Store, Fountain, 9 new decorations, Gravel Path and land plots',
       progress: 0,
       ready: false,
     });
@@ -134,7 +143,11 @@ describe('the HUD model', () => {
     const m = hudModel(city, SELECT, false);
     expect(m.title).toBe(`${city.name}, a Village`);
     expect(m.goal?.name).toBe('Town');
-    expect(m.tabs.find((g) => g.tab === 'roads')?.slots.map((s) => s.name)).toEqual(['Road', 'Gravel Path']);
+    expect(m.tabs.find((g) => g.tab === 'roads')?.slots.map((s) => s.name)).toEqual([
+      'Road',
+      'Dirt Track',
+      'Gravel Path',
+    ]);
   });
 
   it('offers upgrades cheapest first, says what each does, and counts those the city can pay for', () => {

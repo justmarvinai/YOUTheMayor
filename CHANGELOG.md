@@ -102,6 +102,16 @@ Milestone M4, "First playable loop" (in progress):
 - **A title screen**, temporary until the real one in M11: the game's name in gold pixel letters over your city, which sways gently behind it. Continue plays the city you left, and says its name, rank and time played. New City starts a city in the next empty save slot; when all three hold a city, it asks which one makes way, and then asks once more. Nothing is played or saved while the title is up, so a new city is kept only once you start it.
 - **Saves of the last version still load.** The save format is now version 3: each city keeps when it was last played. An older save counts the time away from when it was written. A version 2 sample save now sits beside the version 1 one in the tests.
 - A browser test plays the return: a city is built and saved, the page reloads, the clock moves on five hours, and the welcome pays three hours at 1%. Another fills all three slots and replaces one from the title screen.
+- **Four new buildings, drawn new in the style of the art bible.** The Lemonade Stand, a small shop for the very first minutes; the Bakery, which like the Market Stall earns twice as much while the city has Food, and the General Store, both from Village; and the Well, from the start. The Bakery and the Store have lit windows at night, the stand a little lantern.
+- **The Fountain** can be built from Village, priced for the road to Town, which asks for one.
+- **Beauty.** The Well, the Fountain and every decoration give Beauty to the buildings within three tiles. Beauty raises what they earn, by up to half as much again; each point adds a little less than the one before, so a few decorations near a building do most of the work. A building's card says how much its spot gets from Beauty.
+- **Decorations: 20 kinds in 34 looks.** Garden trees, pines, bushes, flower beds, rocks, mushrooms, planters, topiary, benches, a picnic table, a bird bath, a sundial, a statue of a pigeon, a duck pond, a post box, a flag pole that flies the Town Hall's flag, hay bales, a scarecrow, a beehive and a hay cart. They have small flat prices; eleven are there from the start and nine come with Village.
+- **The Decor tab** sorts them into Garden, Park, Street and Farm, with All first.
+- **The Dirt Track**, a road for one coin a tile from the start. It joins roads and gravel paths, and a home beside it earns a tenth more (a road gives a quarter).
+- **Every item in the build bar has its miniature**, the gravel path and all the new items included.
+- **R keeps the look you choose.** While building, R steps to the next look, and everything placed after it keeps that look until you pick another item. Without R each new building gets a look at random, as before.
+- The next City Rank names the buildings it opens and counts its decorations: "Opens Bakery, General Store, Fountain, 9 new decorations, …".
+- Review sheets of the new art are in `docs/art/review/`: the four buildings by day and by night, every decoration, and the Dirt Track joining roads and paths. A browser test checks the Decor tab, a look chosen with R, and Beauty on a home's card.
 
 ### Changed
 

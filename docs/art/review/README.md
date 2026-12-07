@@ -2,6 +2,16 @@
 
 One set of sheets per batch of art, for the owner to look at. Sprites are shown enlarged on the grass colour, the way they are judged while drawing. Newest batch first.
 
+## M4: the first new buildings, decorations and the Dirt Track (2026-12-07)
+
+New art in the style of the art bible (question 61). Each sheet shows the sprites enlarged on the grass colour by day and by night, then in a scene, then the miniatures as the build bar shows them.
+
+| Sheet | Shows |
+|---|---|
+| `m4-village-buildings.png` | Lemonade Stand, Bakery, General Store and Well, both looks of each at 6× by day and by night; a high street with all four at zoom 5, by day and by night; every new miniature at 4×; the Shops tab as it is in the game |
+| `m4-decorations.png` | All 34 decorations at 5× by day and by night (the last one, the prototype's lamp post, is not new: the roads put it up); a little park at zoom 3 by day and by night, and at zoom 5; the Decor tab with its sub-categories and an item's tooltip |
+| `m4-dirt-track.png` | The 16 tiles of the Dirt Track at 8× by day and by night, after three road pieces; a loop round the park and a lane to the farm at zoom 1; far zoom at 1/2 and 1/8, enlarged |
+
 ## M4: the effects of play (2026-12-06)
 
 No sprite was drawn for these: they are the effects that the game paints over the world and the interface, made from the coin and wheat icons, the pixel font and the palette.

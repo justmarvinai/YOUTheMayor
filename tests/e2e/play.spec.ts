@@ -1,5 +1,6 @@
 // The feel of play in a real browser, against the production build: bubbles that a click pops and whose coins fly
-// to the counter, a ripe field harvested by its bubble, the upgrades panel, and the celebration of a new rank.
+// to the counter, a ripe field harvested by its bubble, the upgrades panel, the celebration of a new rank, and
+// decorations: the Decor tab's sub-categories, a chosen look that stays, and Beauty on the card of a home nearby.
 import { expect, type Page, test } from '@playwright/test';
 import { BUILDINGS, buildingIndex } from '../../src/data/buildings';
 import { t } from '../../src/data/strings';
@@ -195,5 +196,74 @@ test('a new rank: the claim brings the banner in place of the rank plate and the
   await banner.getByRole('button', { name: t('banner.ok') }).click();
   await expect(banner).toBeHidden();
   await expect(page.locator('.rank')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('decorations: the Decor tab sorts by kind, R chooses a look that stays, and a home nearby earns Beauty', async ({
+  page,
+}) => {
+  const { errors } = await openWorld(page, 'day=0.3&t=0&x=12&y=4&bubbles=0');
+  await page.locator('.hud-toggle').click();
+  await grant(page, 5_000, 2);
+  const [home] = await build(page, [[COTTAGE, 2, 2]]);
+  // Screen position of a tile's middle at zoom 2 with the camera on tile (12, 4).
+  const at = (tx: number, ty: number): [number, number] => [640 + (tx + 0.5 - 12) * 32, 450 + (ty + 0.5 - 4) * 32];
+  const bar = page.locator('.buildbar');
+  const item = (name: string) => bar.getByRole('button', { name, exact: true });
+  const card = page.locator('.card');
+  const [beauty] = t('card.spot.beauty', { value: '#' }).split('#');
+
+  // Before any decoration, the cottage's card names no Beauty.
+  await page.mouse.click(...at(2, 2));
+  expect(await handle(page, (mm) => mm.tools.selected)).toBe(home);
+  await expect(card).toBeVisible();
+  await expect(card).not.toContainText(beauty as string);
+  await page.keyboard.press('Escape');
+
+  // At Village the Decor tab has something in every sub-category, so all four show, after All.
+  await bar.locator('.bar-tabs > .btn', { hasText: t('tab.decor') }).click();
+  const chips = bar.locator('.bar-groups > .btn');
+  await expect(chips).toHaveText([
+    t('decor.group.all'),
+    t('decor.group.garden'),
+    t('decor.group.park'),
+    t('decor.group.street'),
+    t('decor.group.farm'),
+  ]);
+  await expect(item(t('building.decor.flower-bed'))).toBeVisible();
+  await chips.filter({ hasText: t('decor.group.park') }).click();
+  await expect(bar.locator('.bar-slots .slot')).toHaveCount(6);
+  await expect(item(t('building.decor.bench'))).toBeVisible();
+  await expect(item(t('building.decor.flower-bed'))).toHaveCount(0);
+  await chips.filter({ hasText: t('decor.group.garden') }).click();
+
+  // R steps to the next look, and that look stays for every bed laid after it.
+  await item(t('building.decor.flower-bed')).click();
+  const first = await handle(page, (mm) => mm.tools.variant);
+  await page.keyboard.press('r');
+  const chosen = (first + 1) % (BUILDINGS[buildingIndex('decor.flower-bed')]?.variants.length ?? 1);
+  expect(await handle(page, (mm) => mm.tools.variant)).toBe(chosen);
+  // Three beds, so that a look drawn at random again could hardly pass for the chosen one.
+  for (const [x, y] of [
+    [5, 2],
+    [5, 3],
+    [6, 2],
+  ] as const)
+    await page.mouse.click(...at(x, y));
+  const looks = await handle(page, (mm) => [
+    ...[
+      [5, 2],
+      [5, 3],
+      [6, 2],
+    ].map(([x, y]) => mm.world.entities.variant[mm.world.occupant(x as number, y as number)]),
+    mm.tools.variant,
+  ]);
+  expect(looks).toEqual([chosen, chosen, chosen, chosen]);
+
+  // The cottage two tiles away now earns more, and its card says why.
+  await page.keyboard.press('Escape');
+  await page.mouse.click(...at(2, 2));
+  expect(await handle(page, (mm) => mm.tools.selected)).toBe(home);
+  await expect(card).toContainText(beauty as string);
   expect(errors).toEqual([]);
 });

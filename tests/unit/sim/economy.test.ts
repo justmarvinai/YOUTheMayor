@@ -161,6 +161,8 @@ describe('the economy', () => {
       else bulldoze(city, x, y);
     }
     expect(city.world.entities.count).toBeGreaterThan(40);
+    // One tick, so that how well the shops are stocked is current: a rebuild works it out at once.
+    city.advance(100);
     const live = {
       count: Array.from(eco.count),
       sum: Array.from(eco.sumLocal),

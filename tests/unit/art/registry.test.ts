@@ -2,20 +2,41 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildArt, SPRITE_ID } from '../../../src/art/registry';
 import { TS } from '../../../src/core/units';
+import { BUILDINGS, DECOR_GROUPS } from '../../../src/data/buildings';
+import { COVERS } from '../../../src/data/covers';
 
 const art = buildArt();
 const all = [...art.sprites.entries()];
 
 describe('the sprite registry', () => {
   it('holds every sprite of the prototype, and the new art, under a stable, well-formed id', () => {
-    // 224 from the prototype, then the 16 gravel path tiles and the 3 build-bar slots.
-    expect(all.length).toBe(224 + 16 + 3);
+    // 224 from the prototype, then the 16 gravel path tiles and the 3 build-bar slots (M3), then the art of M4:
+    // 8 looks of four buildings, 34 decorations, 16 dirt track tiles and 26 build-bar miniatures.
+    expect(all.length).toBe(224 + 16 + 3 + 8 + 34 + 16 + 26);
     for (const [id] of all) expect(id).toMatch(SPRITE_ID);
     for (const id of ['home.cottage.v0', 'home.glass-tower.v2', 'industry.farm-field.lavender.s3', 'civic.town-hall'])
       expect(art.sprites.has(id), id).toBe(true);
     expect(art.sprites.get('road.asphalt.m15')).toBe(art.SPR.road[15]);
     expect(art.sprites.get('path.gravel.m05')).toBe(art.SPR.path[5]);
+    expect(art.sprites.get('road.dirt.m10')).toBe(art.SPR.dirt[10]);
+    // Every item of the build bar has its miniature.
+    for (const id of ['mini.lemonade', 'mini.bakery', 'mini.store', 'mini.well', 'mini.dirt', 'mini.decor.duck-pond'])
+      expect(art.sprites.get(id)?.p.w, id).toBe(24);
     expect([...art.glows.keys()]).toEqual(['fx.glow.s', 'fx.glow.m', 'fx.glow.l', 'fx.glow.red']);
+  });
+
+  it('has a 24×24 miniature for everything the build bar offers, and every decoration is in a sub-category', () => {
+    for (const d of [...BUILDINGS.filter((b) => b.cost), ...COVERS]) {
+      const mini = art.sprites.get(`mini.${d.mini}`);
+      expect([mini?.p.w, mini?.p.h], d.id).toEqual([24, 24]);
+    }
+    const decor = BUILDINGS.filter((d) => d.family === 'decor');
+    for (const d of decor) expect(DECOR_GROUPS, d.id).toContain(d.group);
+    for (const g of DECOR_GROUPS)
+      expect(
+        decor.some((d) => d.group === g),
+        g,
+      ).toBe(true);
   });
 
   it('returns the same registry on every call', () => {

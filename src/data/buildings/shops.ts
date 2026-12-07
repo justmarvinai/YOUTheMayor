@@ -1,8 +1,22 @@
-// Shops (docs/CONTENT.md section 2): coins, more with residents nearby. A Market Stall sells produce, so it is
-// stocked while the city has Food.
+// Shops (docs/CONTENT.md section 2): coins, more with residents nearby. A Market Stall and a Bakery sell food, so
+// they are stocked while the city has Food. The General Store will sell Goods, which come with a later milestone.
 import type { BuildingDef } from '.';
+import { ids } from './homes';
 
 export const SHOPS: readonly BuildingDef[] = [
+  {
+    id: 'shop.lemonade-stand',
+    mini: 'lemonade',
+    family: 'shop',
+    theme: 'classic',
+    rank: 1,
+    fw: 1,
+    fh: 1,
+    variants: ids('shop.lemonade-stand.v', 2),
+    cost: { base: 30, growth: 1.07 },
+    coins: 0.3,
+    customers: { radius: 4, per: 4, step: 0.05, cap: 0.5 },
+  },
   {
     id: 'shop.market-stall',
     mini: 'market',
@@ -16,6 +30,33 @@ export const SHOPS: readonly BuildingDef[] = [
     coins: 0.8,
     customers: { radius: 6, per: 4, step: 0.05, cap: 1 },
     stock: { material: 'food', use: 0.1 },
+  },
+  {
+    id: 'shop.bakery',
+    mini: 'bakery',
+    family: 'shop',
+    theme: 'classic',
+    rank: 2,
+    fw: 2,
+    fh: 2,
+    variants: ids('shop.bakery.v', 2),
+    cost: { base: 400, growth: 1.07 },
+    coins: 2.5,
+    customers: { radius: 6, per: 4, step: 0.05, cap: 1 },
+    stock: { material: 'food', use: 0.2 },
+  },
+  {
+    id: 'shop.general-store',
+    mini: 'store',
+    family: 'shop',
+    theme: 'classic',
+    rank: 2,
+    fw: 2,
+    fh: 2,
+    variants: ids('shop.general-store.v', 2),
+    cost: { base: 650, growth: 1.07 },
+    coins: 4,
+    customers: { radius: 7, per: 4, step: 0.05, cap: 1 },
   },
   {
     id: 'shop.bank',

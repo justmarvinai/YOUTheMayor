@@ -80,6 +80,8 @@ export class Tools {
   selected = -1;
   /** The look of the next building. */
   variant = 0;
+  /** The player chose that look with R: every building of this tool gets it, instead of a new look each time. */
+  private keepLook = false;
   readonly history = new History();
   private readonly host: ToolHost;
   private hover: [number, number] | null = null;
@@ -111,6 +113,7 @@ export class Tools {
     this.lifted = -1;
     this.tool = tool;
     if (tool.kind === 'build') this.variant = pickVariant(this.city, BUILDINGS[tool.def] as BuildingDef);
+    this.keepLook = false;
     if (tool.kind !== 'select' && tool.kind !== 'move') this.selected = -1;
     this.hint();
     this.host.changed();
@@ -245,7 +248,8 @@ export class Tools {
     } else if (tool.kind === 'build') {
       const def = BUILDINGS[tool.def] as BuildingDef;
       const [tx, ty] = this.ghostTile(def, wx, wy);
-      if (this.record(place(city, tool.def, tx, ty, this.variant))) this.variant = pickVariant(city, def);
+      if (this.record(place(city, tool.def, tx, ty, this.variant)) && !this.keepLook)
+        this.variant = pickVariant(city, def);
     } else if (tool.kind === 'move') {
       if (this.lifted < 0) {
         const id = pickBuilding(city.world, this.host.art, wx, wy);
@@ -303,13 +307,17 @@ export class Tools {
     return false;
   }
 
-  /** R: the next look for the building in hand; for a selected building, it changes in place (undoable). */
+  /**
+   * R: the next look for the building in hand, which then stays for the next ones too; for a selected building,
+   * it changes in place (undoable).
+   */
   rotate(): void {
     const city = this.city;
     const tool = this.tool;
     if (tool.kind === 'build') {
       const n = (BUILDINGS[tool.def] as BuildingDef).variants.length;
       this.variant = (this.variant + 1) % n;
+      this.keepLook = true;
     } else if (this.lifted >= 0) {
       const n = (BUILDINGS[city.world.entities.def[this.lifted] as number] as BuildingDef).variants.length;
       this.liftedLook = (this.liftedLook + 1) % n;

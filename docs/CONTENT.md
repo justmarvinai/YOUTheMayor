@@ -7,7 +7,7 @@ How to read the tables:
 - **Size** is the footprint in tiles, width × depth. Sprites are taller than their footprint within the art bible's height budget.
 - **Rank** is the City Rank that unlocks it: 1 Hamlet, 2 Village, 3 Town, 4 Borough, 5 City, 6 Big City, 7 Metropolis, 8 Megacity, 9 Megalopolis, 10 Gigalopolis, 11 Ecumenopolis, 12 Absolute Madness.
 - **Look** is the one feature that identifies it at 1× zoom, as the art bible requires for every building.
-- ✔ means the sprite already exists in the prototype art.
+- ✔ means the sprite already exists in the prototype art. ✔ M3, ✔ M4 and so on mark sprites drawn since, in that milestone.
 
 Totals: about 115 functional buildings, 17 landmarks, 250+ decorations, 10 road and path types, 12 minigames, 10 disasters.
 
@@ -47,10 +47,10 @@ Earn coins. More residents nearby means more customers.
 
 | Name | Size | Rank | Look |
 |---|---|---|---|
-| Lemonade Stand | 1×1 | 1 | Tiny counter, yellow parasol |
+| Lemonade Stand ✔ M4 | 1×1 | 1 | Tiny counter, yellow parasol |
 | Market Stall ✔ | 2×2 | 1 | Striped awnings, produce crates |
-| Bakery | 2×2 | 2 | Pretzel sign, warm window, chimney |
-| General Store | 2×2 | 2 | Porch with barrels, hanging sign |
+| Bakery ✔ M4 | 2×2 | 2 | Pretzel sign, warm window, chimney |
+| General Store ✔ M4 | 2×2 | 2 | Porch with barrels, hanging sign |
 | Café | 2×2 | 3 | Terrace with parasols and tiny tables |
 | Grocer | 2×2 | 3 | Fruit crates out front, green awning |
 | Bookshop | 2×2 | 3 | Bay window stacked with books |
@@ -115,7 +115,7 @@ Fulfil a need for homes within a radius **and protect that radius against the ma
 | Name | Size | Rank | Fulfils, protects or does | Look |
 |---|---|---|---|---|
 | Town Hall ✔ | 4×3 | 1 | The city centre. Changes look at ranks 5 and 9. | Clock tower, flag |
-| Well | 1×1 | 1 | Water (small radius). Protects against burst pipes and drought. | Stone ring, little roof, bucket |
+| Well ✔ M4 | 1×1 | 1 | Water (small radius). Protects against burst pipes and drought. | Stone ring, little roof, bucket |
 | Fountain Plaza ✔ | 2×2 | 2 | Leisure | Animated fountain |
 | Park | 2×2 | 2 | Leisure and Beauty | Pond, bench, flower beds |
 | Playground | 2×2 | 2 | Leisure | Swing set, slide, sandpit |
@@ -198,19 +198,19 @@ Flat prices. Each adds a little Beauty in a small radius. Most come in several c
 
 | Category | Items | Examples |
 |---|---|---|
-| Trees | 24 | Round ✔, pine ✔, blossom ✔, autumn ✔, fruit ✔, birch, willow, palm, cypress, oak, topiary shapes |
+| Trees | 24 | Round ✔, pine ✔, blossom ✔, autumn ✔, fruit ✔ (as garden trees, one tile wide ✔ M4), birch, willow, palm, cypress, oak, topiary shapes (ball and cone ✔ M4) |
 | Bushes and hedges | 16 | Bushes ✔, berry bushes ✔, auto-tiling hedge in 3 heights, hedge arch, hedge maze pieces |
-| Flowers | 30 | Flower beds in 10 colours and 3 shapes, planters, flower clock |
-| Rocks and ground | 10 | Rocks ✔, boulders, logs, stumps, mushrooms |
-| Park furniture | 24 | Benches, picnic tables, gazebos, pergolas, bird baths, sundials |
-| Statues and monuments | 22 | Busts, heroes, animals, obelisks, abstract art, a statue of a pigeon |
-| Water features | 12 | Ponds in 3 sizes, lily ponds, small fountains, a duck pond, a koi pond |
+| Flowers | 30 | Flower beds in 10 colours and 3 shapes (5 colours of the round bed ✔ M4), planters (trough and urn ✔ M4), flower clock |
+| Rocks and ground | 10 | Rocks ✔, boulders, logs, stumps, mushrooms ✔ M4 |
+| Park furniture | 24 | Benches (3 ✔ M4), picnic tables ✔ M4, gazebos, pergolas, bird baths ✔ M4, sundials ✔ M4 |
+| Statues and monuments | 22 | Busts, heroes, animals, obelisks, abstract art, a statue of a pigeon ✔ M4 |
+| Water features | 12 | Ponds in 3 sizes, lily ponds, small fountains, a duck pond ✔ M4, a koi pond |
 | Fences and walls | 12 sets | Auto-tiling picket, iron, stone wall, brick wall, with gates |
 | Lights | 10 | Lamp post ✔, double lamp, lantern strings, floodlight, neon signs |
-| Street furniture | 30 | Hydrant, post box, bin, bike rack, phone booth, newspaper stand, street clock, signposts, parking meters, traffic lights |
-| Market and festive | 22 | Bunting, balloon arch, food carts, flag poles, maypole, banners |
+| Street furniture | 30 | Hydrant, post box ✔ M4, bin, bike rack, phone booth, newspaper stand, street clock, signposts, parking meters, traffic lights |
+| Market and festive | 22 | Bunting, balloon arch, food carts, flag poles ✔ M4, maypole, banners |
 | Play and sport | 14 | Swings, slide, seesaw, basketball hoop, chess table, skate ramp |
-| Farm and rustic | 14 | Hay bales, scarecrows (keep pests off nearby fields), carts, beehives, windpump |
+| Farm and rustic | 14 | Hay bales ✔ M4, scarecrows ✔ M4 (keep pests off nearby fields), carts ✔ M4, beehives ✔ M4, windpump |
 | Protective props | 8 | Lightning rods, sandbag walls and auto-tiling seawalls, fire hydrants, sirens, storm shutters |
 | Coast and water | 12 | Buoys, pier pieces, beach umbrellas, sandcastles, moored boats |
 | Biome sets | 16 | Cacti, desert rocks, snowmen, ice sculptures |
@@ -222,11 +222,11 @@ All one tile wide and auto-tiling from a four-neighbour mask as in the art bible
 
 | Name | Rank | Notes |
 |---|---|---|
-| Dirt Track | 1 | Cheapest. Small road bonus. |
+| Dirt Track ✔ M4 | 1 | Cheapest. Small road bonus. |
 | Asphalt Road ✔ | 1 | Pavement, lane lines, zebra crossings, lamp posts. Cars drive here. |
 | Cobble Lane | 3 | Pedestrians and slow cars. Adds Beauty. |
 | Boulevard | 6 | Tree-lined, bigger road bonus. |
-| Gravel Path, Stone Path | 2 | Pedestrians only. |
+| Gravel Path ✔ M3, Stone Path | 2 | Pedestrians only. |
 | Brick Plaza, Marble Plaza | 4 | Open paving for squares. |
 | Boardwalk | 3 | Works on sand and shallow water. |
 | Bridge | 4 | Appears automatically where a road crosses water. |

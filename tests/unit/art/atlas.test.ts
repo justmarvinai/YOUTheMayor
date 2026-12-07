@@ -155,7 +155,7 @@ describe('world atlas', () => {
     for (const tiles of map.cover.slice(1)) expect(tiles).toHaveLength(16);
     expect(map.nature.slice(1).every((n) => n !== undefined)).toBe(true);
     for (const looks of map.buildings) for (const look of looks) expect(look.sprite).toBeGreaterThanOrEqual(0);
-    // The town hall carries a flag, the turbine a rotor.
-    expect(map.buildings.flat().filter((l) => l.attach.length).length).toBe(2);
+    // The town hall and the flag pole carry a flag, the turbine a rotor.
+    expect(map.buildings.flat().filter((l) => l.attach.length).length).toBe(3);
   });
 });
