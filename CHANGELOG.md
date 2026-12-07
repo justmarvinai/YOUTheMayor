@@ -115,6 +115,10 @@ Milestone M4, "First playable loop" (2026-12-07):
 - **Half the income, for a first rank in about ten minutes.** Every building now earns half what it did: a Cottage 0.08 coins a second instead of 0.16, a Market Stall 0.4 instead of 0.8, the Town Hall's tax 0.1. Prices stay. Scripted players on the real game reached Village in 2.5 to 5 minutes before; they take 4.5 to 8 now, so a first-timer should arrive in about ten. On the way there the next purchase is never more than about a minute away.
 - M4 is finished. M5 waits for the owner's permission; `AGENTS.md` now says "WAITING FOR THE OWNER".
 
+After M4 (2026-12-07):
+
+- The owner kept the art of M4 as it is (question 61) and gave permission to start milestone M5 (life). `AGENTS.md` now says "IN DEVELOPMENT, milestone M5".
+
 ### Changed
 
 The plan was updated on 2026-12-06 with the owner's answers to questions 2, 3, 4 and 5. Every other question keeps its recommended default.

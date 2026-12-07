@@ -2,7 +2,7 @@
 
 ## Status
 
-**Milestone M4 (first playable loop) is finished; M5 waits for your permission.** One question is new: 61, the art of M4. Its recommended default is already in the game, as you asked for new questions; it stays here so you can still change it after seeing the sheets.
+**No question is open.** Milestone M5 (life) is in development.
 
 - 2026-12-06: you answered questions 2, 3, 4 and 5 and accepted the recommended default (★) for everything else.
 - 2026-12-06: you accepted the defaults for all six follow-up questions (5a and 53 to 57) and gave permission to start coding milestone M1.
@@ -13,6 +13,7 @@
 - 2026-12-06: you confirmed the 2× zoom step and that the frame rate is fine on your machine, even with "Build 100,000", took the recommended default for every open question (60: the gravel path stays as it is), and gave permission to start milestone M4.
 - 2026-12-07: the new art of M4 is in the game (question 61): four buildings, 34 decorations, the Dirt Track, and a miniature for every item of the build bar.
 - 2026-12-07: milestone M4 is finished. To bring the first rank to about ten minutes, every income was halved (decision 56). M5 waits for your permission.
+- 2026-12-07: you answered question 61 ("as you recommend": the art of M4 stays as it is) and gave permission to start milestone M5.
 
 Your answers changed the plan in three big ways:
 
@@ -40,7 +41,7 @@ Choices worth a look: the Dirt Track is wider than the gravel path (12 pixels ag
 - **C.** Change a decoration, or ask for a different one in its place.
 - **D.** Change the Dirt Track: narrower, lighter, or without the strip of grass.
 
-**Applied (2026-12-07):** A, as your standing answer for new questions ("go with your recommended default"). Any change you ask for here comes with the next art batch.
+**Answer (2026-12-07):** "As you recommend": A, the art of M4 stays as it is.
 
 ### 60. The gravel path (art, milestone M3)
 Milestone M3 lets you paint roads and paths, so the game needed its first path. The content list has a Gravel Path (rank 2, people only), so that is the one I drew: a new sprite family, not a change to your reference art. The sheet is `docs/art/review/m3-gravel-path.png`: the 16 auto-tiles at 8× by day and night, and a little square with a fountain, cottages and a lane to the road at zoom 1, 3 and 5.

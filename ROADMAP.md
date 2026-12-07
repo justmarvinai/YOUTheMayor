@@ -6,12 +6,12 @@ Version **0.0.1 is the first full release.** Everything before it is a developme
 
 | | |
 |---|---|
-| **Current milestone** | M4 First playable loop: finished (2026-12-07). M5 waits for the owner's permission. |
-| **Status** | M4 is finished. Coins and an economy without a ceiling: rent, Food, shops with customers, count milestones, nine type upgrades and the rank Village with its celebration; the HUD, the build bar with miniatures, prices and counts, and the selection card that explains every number; bonus bubbles, harvests, idle income with "Welcome back", and a temporary title screen; the first new art (four buildings, 34 decorations, the Dirt Track). The pacing check halved every income: scripted players now reach Village in 4.5 to 8 minutes (decision 56). |
-| **Open with the owner** | 1. Question 61, the art of M4 (its default is applied). 2. Play a new city for ten minutes: does it reach Village in about that time, and does it make you want to go on? 3. Permission to start M5. |
-| **Next action** | Wait for the owner. Until M5 is allowed, only documents, answers and fixes the owner asks for. |
+| **Current milestone** | M5 Life: in development (allowed 2026-12-07). |
+| **Status** | M4 is finished and the owner kept its art as it is (question 61). M5 starts with the road graph that citizens and cars move on. |
+| **Open with the owner** | Nothing. |
+| **Next action** | Build M5 item by item, in the order of the list below. When M5 is finished, stop and ask before M6. |
 
-Permission is given milestone by milestone. M5 does not start until the owner says so.
+Permission is given milestone by milestone. M6 does not start until the owner says so.
 
 ## How to use this file
 
