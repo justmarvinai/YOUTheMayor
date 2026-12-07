@@ -119,6 +119,10 @@ After M4 (2026-12-07):
 
 - The owner kept the art of M4 as it is (question 61) and gave permission to start milestone M5 (life). `AGENTS.md` now says "IN DEVELOPMENT, milestone M5".
 
+Milestone M5, "Life" (in development):
+
+- **Ways for people and cars.** Citizens and cars will move on a road graph that reads the roads, tracks and paths the player lays: people walk on the pavements of roads, in the ruts of dirt tracks and down the middle of paths, step from a path onto the road it meets, and go in and out of buildings at their front door. Cars keep to their lane, on asphalt only. In a hamlet without roads, people stroll across open grass between the houses instead.
+
 ### Changed
 
 The plan was updated on 2026-12-06 with the owner's answers to questions 2, 3, 4 and 5. Every other question keeps its recommended default.

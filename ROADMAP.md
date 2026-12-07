@@ -139,7 +139,7 @@ Checked on 2026-12-07 with scripted players on the real simulation: 4.5 to 8 min
 
 ## M5. Life
 
-- [ ] Road graph for agents
+- [x] Road graph for agents
 - [ ] Citizens: spawn by local population, walk pavements, enter and leave buildings, budgets
 - [ ] Vehicles: lanes, junction turns, spacing, headlights at night
 - [ ] Particles: chimney smoke, dust, sparks, coins, confetti

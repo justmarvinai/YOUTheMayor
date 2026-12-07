@@ -13,6 +13,11 @@ export interface CoverDef {
   readonly lamps?: boolean;
   /** Cars drive on it. */
   readonly traffic?: boolean;
+  /**
+   * Where people walk on it, in pixels from the middle line, on both sides: on a road the pavements, on a track
+   * the wheel ruts, on a path its middle.
+   */
+  readonly walk: number;
   /** Coins per tile, flat (docs/ECONOMY.md section 2: roads are never taxed). */
   readonly price: number;
   /** The road bonus of a building whose footprint it touches (docs/ECONOMY.md section 3). */
@@ -33,6 +38,7 @@ export const COVERS: readonly CoverDef[] = [
     joins: ['road.asphalt'],
     lamps: true,
     traffic: true,
+    walk: 6,
     price: 4,
     road: 0.25,
     mini: 'road',
@@ -42,6 +48,7 @@ export const COVERS: readonly CoverDef[] = [
     rank: 1,
     tiles: 'road.dirt.m',
     joins: ['road.dirt', 'road.asphalt', 'path.gravel'],
+    walk: 3,
     price: 1,
     road: 0.1,
     mini: 'dirt',
@@ -51,6 +58,7 @@ export const COVERS: readonly CoverDef[] = [
     rank: 2,
     tiles: 'path.gravel.m',
     joins: ['path.gravel', 'road.asphalt', 'road.dirt'],
+    walk: 2,
     price: 2,
     road: 0,
     mini: 'gravel',
