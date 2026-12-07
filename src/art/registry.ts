@@ -23,8 +23,10 @@ import { MINI_KINDS, type MiniKind, mini } from './sprites/minis';
 import { bush, rock, treePine, treeRound } from './sprites/nature';
 import { dirtTrack, gravelPath, wayMini } from './sprites/paths';
 import { citizen } from './sprites/people';
+import { plantsMinis, plantsSprites } from './sprites/plants';
 import { rotor, turbineBase } from './sprites/power';
 import { lampPost, roadTile } from './sprites/roads';
+import { servicesMinis, servicesSprites } from './sprites/services';
 import { bank, market } from './sprites/shops';
 import { birdFrames, cloudShadow } from './sprites/sky';
 import { tierMinis } from './sprites/tiers';
@@ -44,6 +46,7 @@ import {
 } from './sprites/uikit';
 import { type CarSet, carSprites } from './sprites/vehicles';
 import { bakery, generalStore, lemonadeStand, villageMinis, well } from './sprites/village';
+import { worksMinis, worksSprites } from './sprites/works';
 
 export type BubbleName = 'coin' | 'wheat' | 'wrench' | 'wrench2' | 'wind' | 'vault';
 export type GlowName = 's' | 'm' | 'l' | 'red';
@@ -139,6 +142,10 @@ export interface SpriteSet {
   lumberCamp: Sprite;
   sawmill: Sprite;
   sawBlade: Sprite[];
+  /** The rest of M6's buildings by id, with the frames of their moving parts: industry, services, power. */
+  works: [string, Sprite][];
+  services: [string, Sprite][];
+  plants: [string, Sprite][];
 }
 
 export interface Art {
@@ -308,6 +315,9 @@ function buildSprites(): SpriteSet {
     lumberCamp: lit(lumberCamp()),
     sawmill: lit(sawmill()),
     sawBlade: Array.from({ length: SAW_FRAMES }, (_, k) => sawBlade(k)),
+    works: worksSprites().map(([id, s]) => [id, lit(s)]),
+    services: servicesSprites().map(([id, s]) => [id, lit(s)]),
+    plants: plantsSprites().map(([id, s]) => [id, lit(s)]),
     blimp: (['r', 'l'] as const).flatMap((d) =>
       Array.from({ length: BLIMP_FRAMES }, (_, k): [string, Sprite] => [
         `sky.blimp.${d}.f${k}`,
@@ -323,6 +333,9 @@ function newMinis(decor: readonly [string, Sprite][]): [string, Sprite][] {
     ...villageMinis(),
     ...tierMinis(),
     ...chainMinis(),
+    ...worksMinis(),
+    ...servicesMinis(),
+    ...plantsMinis(),
     ...decorMinis(decor),
     ['dirt', wayMini(dirtTrack)],
     ['gravel', wayMini(gravelPath)],
@@ -362,6 +375,7 @@ function indexSprites(S: SpriteSet): { sprites: Map<string, Sprite>; glows: Map<
   each('civic.fountain.f', S.fountain);
   add('power.wind-turbine', S.turbine);
   each('power.wind-turbine.rotor.f', S.rotor, 2);
+  for (const [id, s] of [...S.works, ...S.services, ...S.plants]) add(id, s);
 
   S.trees.forEach((s, i) => {
     add(`nature.tree.${TREE_IDS[i]}`, s);

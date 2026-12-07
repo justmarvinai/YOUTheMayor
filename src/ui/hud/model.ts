@@ -33,6 +33,7 @@ import {
   milestonesAt,
   nextMilestone,
   type SpotPreview,
+  synergyBonus,
 } from '../../sim/economy';
 import { fmt, listOf, materialNamed, named, pct, perSecond, price, small } from '../fmt';
 import type { GhostSpot, Tool } from '../tools';
@@ -528,9 +529,32 @@ function describe(eco: Economy, d: BuildingDef, i: number): string[] {
   }
   for (const syn of d.synergies ?? [])
     out.push(t('desc.synergy', { cap: pct(syn.cap), things: named(`tag.${syn.from}`), radius: syn.radius }));
+  // What it does for the open buildings that count it: one Windmill for the fields around it.
+  for (const user of BUILDINGS)
+    for (const syn of user.synergies ?? [])
+      if (user.rank <= eco.rank && user.cost && d.tags?.includes(syn.from))
+        out.push(
+          t('desc.helps', { names: buildingsNamed(user, 2), radius: syn.radius, value: pct(synergyBonus(syn, 1)) }),
+        );
   const serving = servedNeeds(eco, d);
-  if (serving.length) out.push(t('desc.serves', { needs: listOf(serving), radius: d.serves?.radius ?? 0 }));
+  const radius = d.serves?.radius ?? 0;
+  if (serving.length) out.push(t('desc.serves', { needs: listOf(serving), radius }));
+  // Once homes have needs, a building that serves one they do not want yet says from when they will: a School.
+  const later = (d.serves?.needs ?? []).flatMap((id) => {
+    const n = needDef(id);
+    return n && !eco.needOpen(n) ? [n] : [];
+  });
+  const first = later[0];
+  if (first && NEEDS.some((n) => eco.needOpen(n))) {
+    const needs = listOf(later.map((n) => named(`need.${n.id}`)));
+    out.push(t('desc.serves.later', { needs, radius, rank: rankName(first.rank) }));
+  }
   if (d.beauty) out.push(t('desc.beauty', { points: d.beauty.points, radius: BEAUTY_RADIUS }));
+  if (d.storage) out.push(t('desc.storage', { value: pct(d.storage) }));
+  for (const c of d.owned ?? []) {
+    const key = `desc.owned.${c.stat}`;
+    if (hasText(key)) out.push(t(key, { factor: c.value }));
+  }
   return out;
 }
 

@@ -22,6 +22,9 @@ const WELL = buildingIndex('civic.well');
 const FOUNTAIN = buildingIndex('civic.fountain');
 const FARM = buildingIndex('industry.farm-field');
 const STALL = buildingIndex('shop.market-stall');
+const SCHOOL = buildingIndex('civic.school');
+const CLINIC = buildingIndex('civic.clinic');
+const BUS_STOP = buildingIndex('civic.bus-stop');
 const ROAD = coverCode('road.asphalt');
 const WATER = coverBit('water');
 const LEISURE = coverBit('leisure');
@@ -149,11 +152,11 @@ describe('cover needs', () => {
   });
 
   it('counts the same after any mix of building, moving and demolishing as a count from scratch', () => {
-    const city = field(3);
+    const city = field(4);
     const eco = city.economy;
     const rnd = mulberry32(17);
     const pick = (n: number): number => Math.floor(rnd() * n);
-    const kinds = [COTTAGE, COTTAGE, COTTAGE, WELL, FOUNTAIN, FARM, STALL];
+    const kinds = [COTTAGE, COTTAGE, COTTAGE, COTTAGE, WELL, FOUNTAIN, SCHOOL, CLINIC, BUS_STOP, FARM, STALL];
     for (let i = 0; i < 700; i++) {
       const x = 2 + pick(30);
       const y = 2 + pick(30);

@@ -6,6 +6,10 @@
 // pace the scarcest of it allows (docs/ECONOMY.md section 6). The works use power from Town; the field and the camp
 // never do. Each link of the chain works a little better near the one before it (a short haul), and a Bakery near
 // the fields: optional bonuses, never a rule (docs/GDD.md section 6.5).
+//
+// The second chain: a Quarry cuts Stone, faster among rocks (a deposit); a Brickworks fires it into Bricks. A Fishing
+// Hut on a shore catches Food, a Windmill makes the fields around it grow more, a Warehouse gives every material more
+// room, and a Trading Post sells the surplus at its full value.
 import type { BuildingDef } from '.';
 
 export const INDUSTRY: readonly BuildingDef[] = [
@@ -22,6 +26,8 @@ export const INDUSTRY: readonly BuildingDef[] = [
     grow: { frames: 4, stageSeconds: 15 },
     cost: { base: 45, growth: 1.07 },
     recipe: { gives: { food: 0.25 } },
+    // One Windmill near the fields adds about half as much again; a second adds less.
+    synergies: [{ from: 'windmill', radius: 4, each: 0.75, cap: 0.75 }],
     tags: ['farm'],
   },
   {
@@ -42,6 +48,23 @@ export const INDUSTRY: readonly BuildingDef[] = [
     tags: ['lumber'],
   },
   {
+    id: 'industry.quarry',
+    mini: 'quarry',
+    family: 'industry',
+    theme: 'classic',
+    rank: 2,
+    fw: 3,
+    fh: 3,
+    door: true,
+    variants: ['industry.quarry'],
+    cost: { base: 200, growth: 1.07 },
+    recipe: { gives: { stone: 0.5 } },
+    // Rocks are rarer than trees, so each counts for more: eight of them add about 80%. A rock from the Decor tab
+    // counts the same as one of the wild.
+    synergies: [{ from: 'rock', radius: 3, each: 0.2, cap: 1 }],
+    tags: ['quarry'],
+  },
+  {
     id: 'industry.sawmill',
     mini: 'sawmill',
     family: 'industry',
@@ -60,6 +83,21 @@ export const INDUSTRY: readonly BuildingDef[] = [
     tags: ['sawmill'],
   },
   {
+    id: 'industry.fishing-hut',
+    mini: 'fishing-hut',
+    family: 'industry',
+    theme: 'classic',
+    rank: 2,
+    fw: 2,
+    fh: 2,
+    door: true,
+    smoke: 'puff',
+    site: 'shore',
+    variants: ['industry.fishing-hut'],
+    cost: { base: 120, growth: 1.07 },
+    recipe: { gives: { food: 0.6 } },
+  },
+  {
     id: 'industry.workshop',
     mini: 'workshop',
     family: 'industry',
@@ -74,5 +112,63 @@ export const INDUSTRY: readonly BuildingDef[] = [
     recipe: { takes: { planks: 0.5 }, gives: { goods: 0.2 } },
     power: { use: 3 },
     synergies: [{ from: 'sawmill', radius: 4, each: 0.25, cap: 0.5 }],
+  },
+  {
+    id: 'industry.windmill',
+    mini: 'windmill',
+    family: 'industry',
+    theme: 'classic',
+    rank: 3,
+    fw: 2,
+    fh: 2,
+    door: true,
+    variants: ['industry.windmill'],
+    // The sails turn on the cap's axle: the sprite of the sails is centred on the `hub` point.
+    attach: [{ sprite: 'industry.windmill.sails.f0', frames: 8, fps: 6, point: 'hub', dx: -15, dy: -15 }],
+    cost: { base: 500, growth: 1.12, materials: { wood: 15 } },
+    tags: ['windmill'],
+  },
+  {
+    id: 'industry.brickworks',
+    mini: 'brickworks',
+    family: 'industry',
+    theme: 'classic',
+    rank: 3,
+    fw: 3,
+    fh: 2,
+    door: true,
+    smoke: 'plume',
+    variants: ['industry.brickworks'],
+    cost: { base: 1_200, growth: 1.12, materials: { stone: 25 } },
+    recipe: { takes: { stone: 0.5 }, gives: { bricks: 0.25 } },
+    power: { use: 3 },
+    synergies: [{ from: 'quarry', radius: 4, each: 0.25, cap: 0.5 }],
+  },
+  {
+    id: 'industry.warehouse',
+    mini: 'warehouse',
+    family: 'industry',
+    theme: 'classic',
+    rank: 4,
+    fw: 3,
+    fh: 2,
+    door: true,
+    variants: ['industry.warehouse'],
+    cost: { base: 3_000, growth: 1.15, materials: { planks: 30, bricks: 20 } },
+    storage: 0.5,
+  },
+  {
+    id: 'industry.trading-post',
+    mini: 'trading-post',
+    family: 'industry',
+    theme: 'classic',
+    rank: 4,
+    fw: 2,
+    fh: 2,
+    door: true,
+    variants: ['industry.trading-post'],
+    cost: { base: 2_500, growth: 1.12, materials: { planks: 20 } },
+    // Surplus sells at its full value instead of half (docs/ECONOMY.md section 6). A second one adds nothing.
+    owned: [{ stat: 'sale', op: 'mul', value: 2 }],
   },
 ];

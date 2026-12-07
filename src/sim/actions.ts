@@ -29,7 +29,8 @@ export type Problem =
   | 'coins'
   | 'materials'
   | 'locked'
-  | 'needs';
+  | 'needs'
+  | 'shore';
 
 /** A building as an action found it or left it. */
 export interface Placed {
@@ -97,7 +98,16 @@ export function placeProblem(city: City, def: BuildingDef, tx: number, ty: numbe
       if (p === 'water') return 'water';
       if (p) blocked = true;
     }
-  return blocked ? 'blocked' : null;
+  if (blocked) return 'blocked';
+  if (def.site === 'shore' && !byWater(city.world, tx, ty, def.fw, def.fh)) return 'shore';
+  return null;
+}
+
+/** Whether a tile beside a footprint is water: along one of its sides, not only at a corner. */
+export function byWater(w: World, tx: number, ty: number, fw: number, fh: number): boolean {
+  for (let i = 0; i < fw; i++) if (w.terr(tx + i, ty - 1) === WATER || w.terr(tx + i, ty + fh) === WATER) return true;
+  for (let j = 0; j < fh; j++) if (w.terr(tx - 1, ty + j) === WATER || w.terr(tx + fw, ty + j) === WATER) return true;
+  return false;
 }
 
 /** Why a road or path cannot be laid on this tile, or null. A different road or path there is replaced. */

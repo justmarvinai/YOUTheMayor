@@ -36,7 +36,7 @@ import { CoverGrid, PointGrid } from './auras';
 import { Modifiers } from './modifiers';
 import { Scheduler, type Timer } from './scheduler';
 import { MATERIAL_INDEX, Stockpile, type Work, whole } from './stockpile';
-import { NATURE_BUSH_LAST, NATURE_TREE_FIRST, NATURE_TREE_LAST } from './world/terrain';
+import { NATURE_BUSH_LAST, NATURE_ROCK, NATURE_TREE_FIRST, NATURE_TREE_LAST } from './world/terrain';
 import type { World, WorldListener } from './world/world';
 
 const N = BUILDINGS.length;
@@ -69,9 +69,13 @@ const TAGS: ReadonlyMap<string, { readonly users: Uint8Array; readonly reach: nu
     return [tag, { users, reach }];
   }),
 );
-/** What grows by itself and counts as a tag, as a range of nature codes: every tree of the forest is a `tree`. */
+/**
+ * What lies about by itself and counts as a tag, as a range of nature codes: every tree of the forest is a `tree`,
+ * every rock of the scrub a `rock`.
+ */
 const NATURE_TAGS: Readonly<Record<string, readonly [number, number]>> = {
   tree: [NATURE_TREE_FIRST, NATURE_TREE_LAST],
+  rock: [NATURE_ROCK, NATURE_ROCK],
 };
 /** The nature codes that make a spot pretty: the trees and the bushes, which follow them. */
 const GREEN_FIRST = NATURE_TREE_FIRST;

@@ -21,7 +21,7 @@ export const RANKS: readonly RankDef[] = [
     opens: ['stockpile', 'ledger', 'land', 'needs'],
   },
   { id: 'town', population: 250, needs: [{ building: 'civic.fountain', count: 1 }], opens: ['power', 'overlays'] },
-  { id: 'borough', population: 1_000, needs: [], opens: [] },
+  { id: 'borough', population: 1_000, needs: [{ building: 'civic.school', count: 1 }], opens: ['new-needs'] },
   { id: 'city', population: 5_000, needs: [], opens: [] },
   { id: 'big-city', population: 25_000, needs: [], opens: [] },
   { id: 'metropolis', population: 100_000, needs: [], opens: [] },

@@ -2,6 +2,10 @@
 // a city always has some income. The others meet a need of the homes around them (milestone M6) and later protect
 // them from the matching trouble (M7). The Well and the Fountain gave Beauty before needs existed, and keep it
 // (docs/DECISIONS.md, decision 51).
+//
+// The School, the Clinic and the Bus Stop open at Town, a rank before homes want what they bring, so that a city can
+// get ready for Borough (which needs a School). A Park is prettier than a Fountain and reaches less far; a Playground
+// is cheap and plain; a Water Tower brings Water as far as six Wells.
 import type { BuildingDef } from '.';
 import { ids } from './homes';
 
@@ -45,5 +49,82 @@ export const CIVIC: readonly BuildingDef[] = [
     cost: { base: 300, growth: 1.12 },
     beauty: { points: 6, radius: 3 },
     serves: { needs: ['leisure'], radius: 6 },
+  },
+  {
+    id: 'civic.park',
+    mini: 'park',
+    family: 'civic',
+    theme: 'classic',
+    rank: 2,
+    fw: 2,
+    fh: 2,
+    variants: ['civic.park'],
+    cost: { base: 250, growth: 1.12 },
+    beauty: { points: 8, radius: 3 },
+    serves: { needs: ['leisure'], radius: 4 },
+  },
+  {
+    id: 'civic.playground',
+    mini: 'playground',
+    family: 'civic',
+    theme: 'classic',
+    rank: 2,
+    fw: 2,
+    fh: 2,
+    // The swing goes to and fro.
+    variants: ['civic.playground.f0'],
+    anim: { frames: 4, fps: 4 },
+    cost: { base: 150, growth: 1.12 },
+    serves: { needs: ['leisure'], radius: 5 },
+  },
+  {
+    id: 'civic.school',
+    mini: 'school',
+    family: 'civic',
+    theme: 'classic',
+    rank: 3,
+    fw: 3,
+    fh: 2,
+    door: true,
+    variants: ['civic.school'],
+    cost: { base: 1_500, growth: 1.12, materials: { planks: 20 } },
+    serves: { needs: ['education'], radius: 6 },
+  },
+  {
+    id: 'civic.clinic',
+    mini: 'clinic',
+    family: 'civic',
+    theme: 'classic',
+    rank: 3,
+    fw: 2,
+    fh: 2,
+    door: true,
+    variants: ['civic.clinic'],
+    cost: { base: 1_200, growth: 1.12, materials: { stone: 20 } },
+    serves: { needs: ['health'], radius: 6 },
+  },
+  {
+    id: 'civic.bus-stop',
+    mini: 'bus-stop',
+    family: 'civic',
+    theme: 'classic',
+    rank: 3,
+    fw: 1,
+    fh: 1,
+    variants: ['civic.bus-stop'],
+    cost: { base: 200, growth: 1.12 },
+    serves: { needs: ['transit'], radius: 3 },
+  },
+  {
+    id: 'civic.water-tower',
+    mini: 'water-tower',
+    family: 'civic',
+    theme: 'classic',
+    rank: 4,
+    fw: 2,
+    fh: 2,
+    variants: ['civic.water-tower'],
+    cost: { base: 2_000, growth: 1.12, materials: { bricks: 20 } },
+    serves: { needs: ['water'], radius: 10 },
   },
 ];

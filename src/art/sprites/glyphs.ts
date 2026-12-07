@@ -231,6 +231,35 @@ export const GLYPH_MAPS = {
     '   9    ',
     '   V    ',
     '    V   '],
+  // Borough's needs: an open book in blue covers for Education, a green cross on a white sign for Health (never a red
+  // cross, which is the Red Cross's own emblem), and the front of a teal bus for Transit
+  education: [
+    '        ',
+    ' WWW VV ',
+    'WWWWlVVV',
+    'WllWlllV',
+    'WWWWlVVV',
+    'WllWlllV',
+    'UUUUuuuu',
+    ' UUU uu '],
+  health: [
+    ' WWWWWV ',
+    'WWWFEWVV',
+    'WWWFEWVV',
+    'WFFFEEEV',
+    'WEEEEEfV',
+    'WWWEfWVV',
+    'WVVEfVVV',
+    ' VVVVVV '],
+  transit: [
+    ' XXXXXX ',
+    'XQQQQQqx',
+    'XQQQQqqx',
+    'XXXXXXxx',
+    'XCXXXCxx',
+    'XXXXXXxx',
+    ' nn  nn ',
+    '        '],
   // milestone M6's overlays: two links of a chain, gold and green as the Synergy lines, and rising bars from grey
   // through teal to gold as the Productivity overlay's colours
   link: [

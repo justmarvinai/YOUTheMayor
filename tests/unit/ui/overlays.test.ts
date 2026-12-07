@@ -39,6 +39,7 @@ const FARM = buildingIndex('industry.farm-field');
 const WELL = buildingIndex('civic.well');
 const FLOWERS = buildingIndex('decor.flower-bed');
 const TURBINE = buildingIndex('power.wind-turbine');
+const WINDMILL = buildingIndex('industry.windmill');
 const def = (index: number): BuildingDef => BUILDINGS[index] as BuildingDef;
 const WATER = needDef('water') as NeedDef;
 
@@ -242,15 +243,19 @@ describe('the lenses', () => {
   });
 
   it('shows who gets a synergy bonus, who could, and who gives one', () => {
-    const city = field(2);
+    const city = field(3);
     const bakery = put(city, BAKERY, 10, 10);
     const lonely = put(city, BAKERY, 24, 24);
     const farm = put(city, FARM, 13, 10);
+    const mill = put(city, WINDMILL, 30, 4);
     const cottage = put(city, COTTAGE, 4, 20);
     const lens = lensOf(city, 'synergy');
     expect(lens.tintOf(bakery)).toBe(0);
     expect(lens.tintOf(lonely)).toBe(1);
-    expect(lens.tintOf(farm)).toBe(2);
+    // The field helps the Bakery, but what it could get itself from a Windmill comes first, as for a Sawmill by its
+    // Lumber Camps; the Windmill only gives.
+    expect(lens.tintOf(farm)).toBe(1);
+    expect(lens.tintOf(mill)).toBe(2);
     expect(lens.tintOf(cottage)).toBe(-1);
     expect(lens.tiles).toBeUndefined();
   });
@@ -383,6 +388,9 @@ describe('the legend', () => {
     expect(l.needs.map((n) => [n.id, n.on])).toEqual([
       ['water', true],
       ['leisure', false],
+      ['education', false],
+      ['health', false],
+      ['transit', false],
     ]);
     expect(legendModel(city, 'needs', 'leisure').lines[0]?.count).toBe('0');
     expect(legendModel(city, 'needs', 'leisure').needs.find((n) => n.on)?.id).toBe('leisure');

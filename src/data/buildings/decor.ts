@@ -71,6 +71,8 @@ export const DECOR: readonly BuildingDef[] = [
     variants: ['decor.rock'],
     cost: { base: 5, growth: 1 },
     beauty: { points: 1, radius: 3 },
+    // A Quarry cuts more among rocks, placed or wild.
+    tags: ['rock'],
   },
   {
     id: 'decor.mushrooms',

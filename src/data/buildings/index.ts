@@ -92,6 +92,11 @@ export interface BuildingDef {
   readonly smoke?: 'puff' | 'plume';
   /** Lies flat on the ground (fields), so people and cars at its lower edge are drawn in front of it. */
   readonly flat?: boolean;
+  /**
+   * Where it has to stand: `shore`, with water on a tile beside its footprint (a Fishing Hut, a Water Wheel). Its
+   * sprite draws the water it works in, so it looks right on any side of a lake or a river.
+   */
+  readonly site?: 'shore';
   /** Can be moved but never demolished: the Town Hall. */
   readonly permanent?: boolean;
   /** The 24×24 miniature for the build bar: the name of a `mini.*` sprite (art bible section 14). */

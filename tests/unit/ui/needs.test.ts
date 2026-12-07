@@ -74,7 +74,11 @@ describe('needs in the interface', () => {
     const near = needsAt(city, 11, 15);
     expect(near?.chips.map((c) => [c.id, c.met, c.tip])).toEqual([
       ['water', 1, 'Water: met.'],
-      ['leisure', 0, 'Leisure: not met. Fountains within 6 tiles bring it.'],
+      [
+        'leisure',
+        0,
+        'Leisure: not met. Fountains within 6 tiles or Parks within 4 tiles or Playgrounds within 5 tiles bring it.',
+      ],
       ['food', 1, 'Food: met.'],
     ]);
     expect(near?.count).toBe('2 of 3 met');

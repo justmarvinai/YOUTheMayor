@@ -2,9 +2,10 @@
 // its radius: a Well brings Water to the homes around it. A supply need is met for every home at once, as far as the
 // city supplies it: Food and Goods, which citizens use from the stockpile, and power from the grid.
 //
-// Needs come one or two at a time with the City Ranks, from Village on (docs/CONTENT.md section 10). Milestone M6
-// has the needs whose buildings it has; Education, Health and Transit come with the School, the Clinic and the Bus
-// Stop, and Safety, Culture and Shopping later. Names come from the string table as `need.<id>`.
+// Needs come a few at a time with the City Ranks, from Village on (docs/CONTENT.md section 10). Milestone M6 has the
+// needs whose buildings it has: Education, Health and Transit open at Borough, a rank after the School, the Clinic and
+// the Bus Stop, so a city can be ready for them; Safety, Culture and Shopping come later. Names come from the string
+// table as `need.<id>`.
 import type { BuildingDef } from './buildings';
 import type { MaterialId } from './materials';
 
@@ -40,6 +41,9 @@ export const NEEDS: readonly NeedDef[] = [
   },
   { id: 'power', kind: 'supply', rank: 3, icon: 'bolt', tint: 'gold' },
   { id: 'goods', kind: 'supply', rank: 3, icon: 'goods', tint: 'wood', eats: { material: 'goods', perCitizen: 0.002 } },
+  { id: 'education', kind: 'cover', rank: 4, icon: 'education', tint: 'blue' },
+  { id: 'health', kind: 'cover', rank: 4, icon: 'health', tint: 'leaf' },
+  { id: 'transit', kind: 'cover', rank: 4, icon: 'transit', tint: 'teal' },
 ];
 
 /** The cover needs in the order of NEEDS: a home keeps which of them it has as the bits of one number. */
