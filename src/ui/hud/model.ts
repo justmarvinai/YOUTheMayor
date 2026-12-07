@@ -9,9 +9,11 @@ import {
   type DecorGroup,
   FAMILIES,
   type Family,
+  mainOutput,
 } from '../../data/buildings';
 import { COVERS, type CoverDef, coverCode } from '../../data/covers';
 import { ECONOMY } from '../../data/economy';
+import { MATERIAL_DEFS, MATERIALS, type MaterialId } from '../../data/materials';
 import { rankDef } from '../../data/ranks';
 import { t } from '../../data/strings';
 import { upgradeDef } from '../../data/upgrades';
@@ -98,13 +100,8 @@ export interface HudModel {
   /** Coins per second, as a bare number. */
   readonly income: string;
   readonly population: string;
-  /** Food shows once the city makes or sells any. */
-  readonly showFood: boolean;
-  readonly food: string;
-  readonly foodMade: string;
-  readonly foodUsed: string;
-  /** The market stalls want more Food than the fields make. */
-  readonly foodShort: boolean;
+  /** The materials of the stockpile that the city has, makes or uses, in their order. */
+  readonly materials: readonly MaterialModel[];
   readonly goal: Goal | null;
   readonly tabs: readonly { readonly tab: Tab; readonly slots: readonly Slot[] }[];
   /** Whether the Land tool is open yet. */
@@ -120,6 +117,21 @@ export interface HudModel {
   readonly upgradesReady: number;
 }
 
+/** One material of the stockpile in the top bar. */
+export interface MaterialModel {
+  readonly id: MaterialId;
+  /** The name of its `icon.*` sprite. */
+  readonly icon: string;
+  readonly amount: string;
+  /** How full its room in the stockpile is, 0 to 1; null before the stockpile has room. */
+  readonly fill: number | null;
+  /** Its room is full: what is made beyond it is sold. */
+  readonly full: boolean;
+  /** The buildings that use it want more than there is. */
+  readonly short: boolean;
+  readonly tip: string;
+}
+
 const BUILDING_NAMES = BUILDINGS.map((d) => named(`building.${d.id}`));
 const COVER_NAMES = COVERS.map((d) => named(`cover.${d.id}`));
 
@@ -129,7 +141,6 @@ const COVER_NAMES = COVERS.map((d) => named(`cover.${d.id}`));
  */
 export function hudModel(city: City, tool: Tool, canUndo: boolean, held: Decimal = ZERO): HudModel {
   const eco = city.economy;
-  const food = eco.foodRates();
   const tabs = TABS.map((tab) => ({ tab, slots: slotsOf(city, tab) })).filter((g) => g.slots.length > 0);
   const upgrades = offersOf(eco);
   return {
@@ -140,11 +151,7 @@ export function hudModel(city: City, tool: Tool, canUndo: boolean, held: Decimal
     coins: fmt(eco.coins.minus(held).max(0)),
     income: small(eco.income()),
     population: fmt(eco.population),
-    showFood: food.made.gt(0) || food.used > 0 || eco.food.gt(0),
-    food: fmt(eco.food),
-    foodMade: small(food.made),
-    foodUsed: small(food.used),
-    foodShort: food.made.lt(food.used),
+    materials: materialsOf(eco),
     goal: goalOf(eco),
     tabs,
     land: opened(city, 'land'),
@@ -156,6 +163,50 @@ export function hudModel(city: City, tool: Tool, canUndo: boolean, held: Decimal
   };
 }
 
+/** The materials the city has, makes or uses, with their room and what flows through them (docs/UI_UX.md). */
+function materialsOf(eco: Economy): MaterialModel[] {
+  const out: MaterialModel[] = [];
+  const flows = eco.stockpile.flows;
+  MATERIALS.forEach((id, i) => {
+    const have = eco.stockpile.get(id);
+    if (!have.gt(0) && !eco.touches(id)) return;
+    const flow = flows[i] as (typeof flows)[number];
+    const room = eco.roomFor(id);
+    const supplied = eco.supplied(id);
+    const full = flow.sold.gt(0);
+    const name = named(`material.${id}`);
+    const lines = [
+      room
+        ? t('hud.material.room', {
+            name,
+            amount: fmt(have),
+            room: fmt(room),
+            made: small(flow.made),
+            used: small(flow.used),
+          })
+        : t('hud.material', { name, made: small(flow.made), used: small(flow.used) }),
+    ];
+    if (supplied < 1) lines.push(t('hud.material.short', { share: pct(supplied) }));
+    if (full)
+      lines.push(
+        t('hud.material.sold', {
+          share: pct(eco.salePrice(id).div(MATERIAL_DEFS[id].value).toNumber()),
+          coins: small(flow.sold.times(eco.salePrice(id))),
+        }),
+      );
+    out.push({
+      id,
+      icon: MATERIAL_DEFS[id].icon,
+      amount: fmt(have),
+      fill: room ? Math.min(1, have.div(room).toNumber()) : null,
+      full,
+      short: supplied < 1,
+      tip: lines.join(' '),
+    });
+  });
+  return out;
+}
+
 function offersOf(eco: Economy): UpgradeOffer[] {
   return eco
     .offered()
@@ -163,7 +214,7 @@ function offersOf(eco: Economy): UpgradeOffer[] {
     .map((u) => {
       const d = buildingIndex(u.building);
       const def = BUILDINGS[d] as BuildingDef;
-      const effect = def.makes ? 'upgrades.effect.makes' : 'upgrades.effect.coins';
+      const effect = def.recipe ? 'upgrades.effect.makes' : 'upgrades.effect.coins';
       return {
         id: u.id,
         name: named(`upgrade.${u.id}`),
@@ -348,7 +399,8 @@ function describe(eco: Economy, d: BuildingDef, i: number): string[] {
   else if (d.coins) out.push(t('desc.coins', { coins: small(factor.times(d.coins)) }));
   if (d.customers) out.push(t('desc.customers', { cap: pct(d.customers.cap), radius: d.customers.radius }));
   if (d.stock) out.push(t('desc.stock'));
-  if (d.makes) out.push(t('desc.food', { amount: small(factor.times(d.makes.perSecond)) }));
+  const made = mainOutput(d);
+  if (made) out.push(t('desc.food', { amount: small(factor.times(made.perSecond)) }));
   if (d.beauty) out.push(t('desc.beauty', { points: d.beauty.points, radius: BEAUTY_RADIUS }));
   return out;
 }
@@ -387,7 +439,7 @@ export function cardModel(city: City, id: number): CardModel | null {
   const name = BUILDING_NAMES[d] as string;
   const lines: CardLine[] = [];
   const base = coinBase(def);
-  const grows = def.makes ? def.makes.perSecond : 0;
+  const grows = mainOutput(def)?.perSecond ?? 0;
   let headline = def.beauty ? t('card.beauty', { points: def.beauty.points, radius: BEAUTY_RADIUS }) : t('card.idle');
   if (base > 0 || grows > 0) {
     const value = base > 0 ? base : grows;
@@ -399,13 +451,15 @@ export function cardModel(city: City, id: number): CardModel | null {
     });
     lines.push(typeLine(eco, def, d, name));
     lines.push(spotLine(city, def, id));
-    if (def.stock)
+    if (def.stock) {
+      const stocked = eco.supplied(def.stock.material);
       lines.push({
-        label: t('card.stock'),
-        value: t('number.times', { value: small(1 + eco.stocked) }),
-        note: t('card.stock.value', { value: pct(eco.stocked) }),
-        factor: 1 + eco.stocked,
+        label: named(`material.${def.stock.material}`),
+        value: t('number.times', { value: small(1 + stocked) }),
+        note: t('card.stock.value', { value: pct(stocked) }),
+        factor: 1 + stocked,
       });
+    }
     lines.push({
       label: t('card.city'),
       value: t('number.times', { value: fmt(eco.globalFactor(), 'rate') }),

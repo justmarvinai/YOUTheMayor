@@ -154,6 +154,22 @@ The customers term is the main reason to mix shops into residential areas. It is
 - Repairs after disasters cost a small amount of coins or basic materials.
 - The City Ledger shows production, consumption and net for each material.
 
+As built in M6 (decision 65; the numbers are starting values for M8):
+
+| Material | Tier | Market value | Room without warehouses |
+|---|---|---|---|
+| Food | 1 | 1 | 500 |
+| Wood | 1 | 1 | 500 |
+| Stone | 1 | 1 | 500 |
+| Planks | 2 | 3 | 300 |
+| Bricks | 2 | 3 | 300 |
+| Goods | 3 | 8 | 200 |
+
+- A recipe's multipliers (type, spot, City Rank) scale what it takes and what it gives alike, so a better building also needs more. A shop's stock is per building and does not grow with multipliers.
+- A tick runs in stages: producers first, then the works whose highest input is tier 1, then tier 2, and so on. Works of one stage that want the same material share what there is in proportion. A shop's stock bonus follows the share it got.
+- Room = the material's own room × (1 + the sum of every building's `storage` share) × the `storage` stat. Surplus sells for value × 50% × the `sale` stat. Both open at Village; a Hamlet keeps everything without limit.
+- A harvest by hand goes into the stockpile; the next tick sells what does not fit.
+
 ## 7. Hands-on bonuses
 
 | Source | Value |

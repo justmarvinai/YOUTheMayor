@@ -158,6 +158,12 @@ Milestone M6, "Management layer" (in progress):
   - Saves and the development panels moved to two small buttons at the top right (a disk and a gear). A city that is not being saved says so on a red plate under them.
   - Every piece of the interface casts a hard shadow to the bottom right, like the buildings, so it stands off the map.
   - Review sheet, before and after on the same city: `docs/art/review/m6-interface.png`.
+- **The stockpile.** Food is now the first material of a shared stockpile that will hold Wood, Stone, Planks, Bricks and Goods as their buildings arrive.
+  - Every producer and processor has a recipe: what it takes and gives each second. A processor runs as fast as its scarcest input allows; a shortage never slows a building that does not use that material. A chain fills from the bottom up in one tick.
+  - From Village the stockpile has room for so much of each material (500 Food to start). What does not fit is sold by itself for half its value, and the income in the top bar includes it. A Hamlet keeps all its Food, as before; becoming a Village sells any surplus at once.
+  - The Food plate in the top bar shows how full its room is with a thin line, which turns gold when it is full and selling. Its tip says how much is made and used each second, and what the surplus earns.
+  - Warehouses (more room) and a Trading Post (a better price) only need their buildings, which come later in M6.
+  - Save format 4. Older saves load as they were: their Food moves into the stockpile. A stored sample save of format 3 proves it.
 
 ### Changed
 

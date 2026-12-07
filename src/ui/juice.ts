@@ -15,6 +15,7 @@ import { type Decimal, ZERO } from '../core/decimal';
 import { TS } from '../core/units';
 import { BUILDINGS, type BuildingDef } from '../data/buildings';
 import { ECONOMY } from '../data/economy';
+import { MATERIAL_DEFS } from '../data/materials';
 import { t } from '../data/strings';
 import { type Camera, worldToScreen } from '../render/camera';
 import type { City } from '../sim/city';
@@ -270,7 +271,14 @@ export class Juice {
       if (pop) this.fly(at, e.coins);
     } else if (e.kind === 'harvest') {
       const at = this.anchor(city, e.entity);
-      if (at) this.float(at, 0, t('number.gain', { value: small(e.food) }), this.colour.food, 'icon.wheat');
+      if (at)
+        this.float(
+          at,
+          0,
+          t('number.gain', { value: small(e.amount) }),
+          this.colour.food,
+          `icon.${MATERIAL_DEFS[e.material].icon}`,
+        );
     } else if (e.kind === 'milestone') {
       const at = this.anchor(city, e.entity);
       if (!at) return;

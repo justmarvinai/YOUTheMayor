@@ -8,14 +8,16 @@
 // tick is the number of building types.
 import { D, type Decimal, ZERO } from '../core/decimal';
 import { hash2, type Stream } from '../core/rng';
-import { BUILDINGS, type BuildingDef, produces } from '../data/buildings';
+import { BUILDINGS, type BuildingDef, mainOutput, produces } from '../data/buildings';
 import { ROAD_BONUS } from '../data/covers';
 import { ECONOMY } from '../data/economy';
-import { type RankDef, rankDef } from '../data/ranks';
+import { MATERIAL_DEFS, MATERIALS, type MaterialId } from '../data/materials';
+import { RANKS, type RankDef, rankDef } from '../data/ranks';
 import { UPGRADES, type UpgradeDef, upgradeDef } from '../data/upgrades';
 import { PointGrid } from './auras';
 import { Modifiers } from './modifiers';
 import { Scheduler, type Timer } from './scheduler';
+import { MATERIAL_INDEX, Stockpile, type Work } from './stockpile';
 import type { World, WorldListener } from './world/world';
 
 const N = BUILDINGS.length;
@@ -30,6 +32,8 @@ const CUSTOMER_REACH = Math.max(0, ...BUILDINGS.map((d) => d.customers?.radius ?
 const SHOP_SPAN = Math.max(0, ...BUILDINGS.map((d) => (d.customers ? Math.max(d.fw, d.fh) - 1 : 0)));
 /** Input within this long counts as being at the game: bubbles appear only then. */
 const ATTENDED_MS = 3 * 60_000;
+/** The City Rank from which the stockpile has room and sells what does not fit (docs/CONTENT.md section 10). */
+const STOCKPILE_RANK = RANKS.findIndex((r) => r.opens.includes('stockpile')) + 1 || Number.POSITIVE_INFINITY;
 const HOUR_MS = 3_600_000;
 
 /** How many count milestones a type has reached with `n` buildings. */
@@ -76,7 +80,7 @@ export interface Bubble {
 /** What happened in the economy that the interface may want to show. */
 export type EconomyEvent =
   | { readonly kind: 'pop' | 'burst'; readonly entity: number; readonly coins: Decimal }
-  | { readonly kind: 'harvest'; readonly entity: number; readonly food: Decimal }
+  | { readonly kind: 'harvest'; readonly entity: number; readonly material: MaterialId; readonly amount: Decimal }
   | { readonly kind: 'milestone'; readonly def: number; readonly count: number; readonly entity: number }
   | { readonly kind: 'upgrade'; readonly upgrade: string }
   | { readonly kind: 'rank'; readonly rank: number };
@@ -96,6 +100,7 @@ export interface AwayEarnings {
   readonly awayMs: number;
   readonly countedMs: number;
   readonly coins: Decimal;
+  /** Food the store gained while away. */
   readonly food: Decimal;
 }
 
@@ -103,7 +108,8 @@ export class Economy implements WorldListener {
   coins: Decimal = D(ECONOMY.startCoins);
   /** Coins earned in all, by every means. */
   earned: Decimal = ZERO;
-  food: Decimal = ZERO;
+  /** The materials the city holds, and what flowed through them in the last tick. */
+  readonly stockpile = new Stockpile(N);
   /** City Rank, counted from 1 (Hamlet). */
   rank = 1;
   readonly upgrades = new Set<string>();
@@ -119,8 +125,6 @@ export class Economy implements WorldListener {
   /** Citizens of homes, on the middle tile of each home. */
   readonly residents = new PointGrid();
   population = 0;
-  /** The share of the market stalls' Food demand met in the last tick, 0 to 1. */
-  stocked = 1;
   /** World time of the player's last input. */
   lastInput = 0;
   /** Entities on screen that may get a bubble; the interface keeps this up to date. */
@@ -136,10 +140,14 @@ export class Economy implements WorldListener {
   private seenMods = -1;
   private readonly typeMult: Decimal[] = Array.from({ length: N }, () => D(1));
   private global = D(1);
+  /** Coins a second that need nothing from the stockpile. */
   private rateCoins = ZERO;
-  private rateStock = ZERO;
-  private foodMade = ZERO;
-  private foodUse = 0;
+  /** The work of every type on the stockpile, in the stages of a run. */
+  private stages: Work[][] = [];
+  /** Room for each material, or null before the stockpile opens; and what a unit of each sells for. */
+  private room: Decimal[] | null = null;
+  private unitPrice: Decimal[] = MATERIALS.map(() => ZERO);
+  private seenRank = 0;
   private nextBubble = 1;
   private readonly seen = new Set<number>();
   private readonly near: number[] = [];
@@ -196,32 +204,57 @@ export class Economy implements WorldListener {
       this.seenMods = this.mods.version;
       for (let d = 0; d < N; d++) this.typeMult[d] = this.mods.factor(`output.${(BUILDINGS[d] as BuildingDef).id}`);
       this.global = this.mods.factor('output');
+      const sale = this.mods.factor('sale').times(ECONOMY.materials.sale);
+      this.unitPrice = MATERIALS.map((m) => sale.times(MATERIAL_DEFS[m].value));
+      this.dirty = true;
+    }
+    if (this.rank !== this.seenRank) {
+      this.seenRank = this.rank;
       this.dirty = true;
     }
     if (!this.dirty) return;
     this.dirty = false;
     let coins = ZERO;
-    let stock = ZERO;
-    let food = ZERO;
-    let use = 0;
+    let storage = 0;
+    const stages: Work[][] = [];
+    const stage = (n: number): Work[] => {
+      for (let k = stages.length; k <= n; k++) stages.push([]);
+      return stages[n] as Work[];
+    };
     for (let d = 0; d < N; d++) {
       const n = this.count[d] as number;
       if (!n) continue;
       const def = BUILDINGS[d] as BuildingDef;
+      storage += (def.storage ?? 0) * n;
       const m = (this.typeMult[d] as Decimal).times(this.global).times(this.sumLocal[d] as number);
       const base = coinBase(def);
-      if (base > 0) {
-        const r = m.times(base);
-        coins = coins.plus(r);
-        if (def.stock) stock = stock.plus(r);
+      const r = base > 0 ? m.times(base) : ZERO;
+      // A shop's stock bonus is as much again as its base, while the stockpile has what it sells.
+      if (def.stock) {
+        const i = MATERIAL_INDEX.get(def.stock.material) as number;
+        stage(MATERIAL_DEFS[def.stock.material].tier).push({
+          def: d,
+          takes: [[i, D(def.stock.use * n)]],
+          gives: [],
+          coins: r,
+        });
       }
-      if (def.makes) food = food.plus(m.times(def.makes.perSecond));
-      if (def.stock) use += def.stock.use * n;
+      coins = coins.plus(r);
+      if (def.recipe) {
+        const pairs = (a: Readonly<Partial<Record<MaterialId, number>>> | undefined): [number, Decimal][] =>
+          Object.entries(a ?? {})
+            .filter(([, v]) => v)
+            .map(([k, v]) => [MATERIAL_INDEX.get(k as MaterialId) as number, m.times(v as number)]);
+        const takes = pairs(def.recipe.takes);
+        let tier = 0;
+        for (const k of Object.keys(def.recipe.takes ?? {})) tier = Math.max(tier, MATERIAL_DEFS[k as MaterialId].tier);
+        stage(tier).push({ def: d, takes, gives: pairs(def.recipe.gives), coins: ZERO });
+      }
     }
     this.rateCoins = coins;
-    this.rateStock = stock;
-    this.foodMade = food;
-    this.foodUse = use;
+    this.stages = stages;
+    const room = this.mods.factor('storage').times(1 + storage);
+    this.room = this.rank >= STOCKPILE_RANK ? MATERIALS.map((k) => room.times(MATERIAL_DEFS[k].storage)) : null;
   }
 
   /** The type multiplier: type upgrades and count milestones. */
@@ -236,16 +269,37 @@ export class Economy implements WorldListener {
     return this.global;
   }
 
-  /** Coins per second with the market stalls stocked as they are now. */
+  /** Coins per second as the city runs now: its buildings, the shops as well stocked as they are, the sale. */
   income(): Decimal {
     this.refresh();
-    return this.rateCoins.plus(this.rateStock.times(this.stocked));
+    let coins = this.rateCoins.plus(this.stockpile.sales);
+    const pace = this.stockpile.pace;
+    for (const stage of this.stages) for (const w of stage) coins = coins.plus(w.coins.times(pace[w.def] as number));
+    return coins;
   }
 
-  /** Food made and used per second. */
-  foodRates(): { made: Decimal; used: number } {
+  /** The share of what the city's works wanted of a material that there was in the last tick, 0 to 1. */
+  supplied(m: MaterialId): number {
+    return this.stockpile.supplied[MATERIAL_INDEX.get(m) as number] as number;
+  }
+
+  /** Room for a material in the stockpile, or null while it has no limit (before the stockpile opens). */
+  roomFor(m: MaterialId): Decimal | null {
     this.refresh();
-    return { made: this.foodMade, used: this.foodUse };
+    return this.room ? (this.room[MATERIAL_INDEX.get(m) as number] as Decimal) : null;
+  }
+
+  /** What a unit of a material sells for when it does not fit. */
+  salePrice(m: MaterialId): Decimal {
+    this.refresh();
+    return this.unitPrice[MATERIAL_INDEX.get(m) as number] as Decimal;
+  }
+
+  /** Whether any building type the city owns makes or uses a material, so that the interface shows it. */
+  touches(m: MaterialId): boolean {
+    this.refresh();
+    const i = MATERIAL_INDEX.get(m) as number;
+    return this.stages.some((st) => st.some((w) => w.takes.some(([k]) => k === i) || w.gives.some(([k]) => k === i)));
   }
 
   /** Coins per second of one building, as it stands now. */
@@ -256,7 +310,7 @@ export class Economy implements WorldListener {
     const def = BUILDINGS[d] as BuildingDef;
     const base = coinBase(def);
     if (base <= 0) return ZERO;
-    const stock = def.stock ? 1 + this.stocked : 1;
+    const stock = def.stock ? 1 + this.supplied(def.stock.material) : 1;
     return this.typeFactor(d)
       .times(this.global)
       .times(base * (this.local[id] as number) * stock);
@@ -268,11 +322,12 @@ export class Economy implements WorldListener {
     if (!e.alive(id)) return ZERO;
     const d = e.def[id] as number;
     const def = BUILDINGS[d] as BuildingDef;
-    if (!def.makes || !def.grow) return ZERO;
+    const out = mainOutput(def);
+    if (!out || !def.grow) return ZERO;
     const cycle = def.grow.frames * def.grow.stageSeconds;
     return this.typeFactor(d)
       .times(this.global)
-      .times(def.makes.perSecond * cycle * (this.local[id] as number));
+      .times(out.perSecond * cycle * (this.local[id] as number));
   }
 
   // ── the spot a building stands on ────────────────────────────────────────────────────────
@@ -461,11 +516,18 @@ export class Economy implements WorldListener {
     this.count[d] = after;
     if (after === 0) this.sumLocal[d] = 0;
     this.dirty = true;
+    if ((before === 0) !== (after === 0)) this.setOwned(d);
     const k = milestonesAt(after);
     if (k !== milestonesAt(before)) {
       this.setMilestones(d, k);
       if (by > 0) this.events.push({ kind: 'milestone', def: d, count: after, entity: id });
     }
+  }
+
+  /** What a type gives the city while it owns at least one (a trading post's better price). */
+  private setOwned(d: number): void {
+    const def = BUILDINGS[d] as BuildingDef;
+    if (def.owned) this.mods.set(`owned:${def.id}`, (this.count[d] as number) > 0 ? def.owned : []);
   }
 
   private setMilestones(d: number, k: number): void {
@@ -512,13 +574,16 @@ export class Economy implements WorldListener {
       const d = e.def[id] as number;
       this.sumLocal[d] = (this.sumLocal[d] as number) + local;
     }
-    for (let d = 0; d < N; d++) this.setMilestones(d, milestonesAt(this.count[d] as number));
+    for (let d = 0; d < N; d++) {
+      this.setMilestones(d, milestonesAt(this.count[d] as number));
+      this.setOwned(d);
+    }
     this.bubbles.clear();
     this.dirty = true;
-    // How well the stalls are stocked is not saved: work it out as the next tick would, without using any Food.
+    // How well the shops are stocked and the works supplied is not saved: work it out as the next tick would,
+    // without using anything.
     this.refresh();
-    const need = this.foodUse / TPS;
-    this.stocked = need > 0 ? Math.min(1, this.food.plus(this.foodMade.div(TPS)).div(need).toNumber()) : 1;
+    this.stockpile.run(this.stages, 1 / TPS, this.room, this.unitPrice, true);
   }
 
   // ── rank and upgrades ────────────────────────────────────────────────────────────────────
@@ -604,16 +669,13 @@ export class Economy implements WorldListener {
   }
 
   /**
-   * Let `seconds` of full income pass for Food: the fields' harvest joins the store, the market stalls take what
-   * they need while it lasts. Sets how well they were stocked and returns the coins earned. One tick or a whole
-   * absence comes out the same, because a stall's takings grow in step with the Food it sold.
+   * Let `seconds` of full income pass: the coins of every building, and a run of the stockpile, in which the
+   * producers fill it, the works take what they need while it lasts, the shops earn their stock bonus for as long
+   * as they had what they sell, and what does not fit is sold. Returns the coins earned. One tick or a whole
+   * absence comes out the same, because everything grows in step with time.
    */
   private feed(seconds: number): Decimal {
-    const have = this.food.plus(this.foodMade.times(seconds));
-    const need = this.foodUse * seconds;
-    this.stocked = need > 0 ? Math.min(1, have.div(need).toNumber()) : 1;
-    this.food = have.minus(need * this.stocked).max(0);
-    return this.rateCoins.plus(this.rateStock.times(this.stocked)).times(seconds);
+    return this.rateCoins.times(seconds).plus(this.stockpile.run(this.stages, seconds, this.room, this.unitPrice));
   }
 
   /**
@@ -625,11 +687,11 @@ export class Economy implements WorldListener {
     const counted = Math.max(0, Math.min(ms - idle.graceHours * HOUR_MS, idle.maxDays * 24 * HOUR_MS));
     if (counted <= 0) return { awayMs: ms, countedMs: 0, coins: ZERO, food: ZERO };
     this.refresh();
-    const before = this.food;
+    const before = this.stockpile.get('food');
     const coins = this.feed((counted / 1000) * idle.rate);
     this.coins = this.coins.plus(coins);
     this.earned = this.earned.plus(coins);
-    return { awayMs: ms, countedMs: counted, coins, food: this.food.minus(before).max(0) };
+    return { awayMs: ms, countedMs: counted, coins, food: this.stockpile.get('food').minus(before).max(0) };
   }
 
   // ── bubbles and harvests ─────────────────────────────────────────────────────────────────
@@ -687,16 +749,19 @@ export class Economy implements WorldListener {
 
   /**
    * Harvest a ripe field by hand: the harvest of a whole cycle comes on top of what it made by itself, so it gives
-   * twice as much that cycle, and it is planted again at once. Returns the extra Food, or null if it is not ripe.
+   * twice as much that cycle, and it is planted again at once. Returns the extra harvest, or null if it is not
+   * ripe. It goes into the stockpile; if it does not fit, the next tick sells what is over.
    */
   harvest(id: number): Decimal | null {
     if (!this.stage(id).ripe) return null;
-    const food = this.harvestOf(id).times(ECONOMY.handHarvest - 1);
-    this.food = this.food.plus(food);
+    const out = mainOutput(BUILDINGS[this.world.entities.def[id] as number] as BuildingDef);
+    if (!out) return null;
+    const amount = this.harvestOf(id).times(ECONOMY.handHarvest - 1);
+    this.stockpile.add(out.material, amount);
     this.world.entities.planted[id] = Math.floor(this.world.now);
     this.world.redraw(id);
-    this.events.push({ kind: 'harvest', entity: id, food });
-    return food;
+    this.events.push({ kind: 'harvest', entity: id, material: out.material, amount });
+    return amount;
   }
 
   /** Milliseconds per simulation tick. */

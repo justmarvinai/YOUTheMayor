@@ -7,9 +7,9 @@ Version **0.0.1 is the first full release.** Everything before it is a developme
 | | |
 |---|---|
 | **Current milestone** | M6 Management layer: in development (allowed 2026-12-07). |
-| **Status** | M5 is finished and the owner kept its art (question 62). M6's first item is done: the interface has its look as a game (question 63; review sheet `docs/art/review/m6-interface.png`). Next come the management systems. |
+| **Status** | M5 is finished and the owner kept its art (question 62). M6's first two items are done: the interface's look as a game (question 63; review sheet `docs/art/review/m6-interface.png`) and the stockpile of materials with room and the sale of surplus. |
 | **Open with the owner** | Question 63, when the interface gets its look (its default, first in M6, is applied). |
-| **Next action** | Materials, recipes, stockpile, storage and auto-sale (the second item of M6), then the rest of the list in order. When M6 is finished, stop and ask before M7. |
+| **Next action** | The production chain to Planks and Goods with the City Ledger (the third item of M6), then the rest of the list in order. When M6 is finished, stop and ask before M7. |
 
 Permission is given milestone by milestone. M7 does not start until the owner says so.
 
@@ -156,7 +156,7 @@ Checked on 2026-12-07 in the built game, in a town of 1,500 buildings with the c
 ## M6. Management layer
 
 - [x] The interface's look as a game (question 63): icons for every number, tab, tool and panel; the top bar with the city's banner and rank badge; a build bar of big picture cards with prices; panel buttons with badges; the development panels out of the way
-- [ ] Materials, recipes, stockpile, storage, auto-sale of surplus
+- [x] Materials, recipes, stockpile, storage, auto-sale of surplus
 - [ ] Production chain to Planks and Goods; City Ledger panel
 - [ ] Power supply and demand; brownouts when power is short
 - [ ] Aura grids; coverage needs; supply needs (a Food shortage hurts); Beauty

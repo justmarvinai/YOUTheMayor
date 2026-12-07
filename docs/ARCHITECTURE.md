@@ -237,7 +237,7 @@ The **stress city generator** (`src/sim/world/stress.ts`, the "Stress city" butt
 
 - **Fixed step, 10 ticks per second.** Rendering interpolates. Time away is applied as one closed-form step, not replayed.
 - **Aggregated economy.** For each building type the simulation keeps the sum of local multipliers of all its instances. A tick is: for each type, output = base × type multiplier × that sum × global multiplier. Placing, removing or re-evaluating one building adjusts one sum. City size does not affect tick cost.
-- **Materials.** Each type has a recipe of inputs and outputs per second. If the stockpile cannot supply the inputs, that type is throttled proportionally. Overflow is sold.
+- **Materials.** Each type has a recipe of inputs and outputs per second. If the stockpile cannot supply the inputs, that type is throttled proportionally. Overflow is sold. Built in M6 as `src/sim/stockpile.ts`: a run in stages by the tier of what a type takes, one closed-form step for a tick or a whole absence (decision 65).
 - **Scheduler.** Timed things (breakdowns, bubbles, Overclock expiry, crop stages, events, request generation) are entries in a timer wheel. Nothing polls.
 - **Budgeted random picks.** Events that happen "to some building" pick from what is near the camera or from a sampled set, never by scanning.
 - **Determinism.** The simulation uses named seeded random streams saved with the game. Given the same save and inputs it produces the same result, which makes bugs reproducible and the balance simulator trustworthy. `Math.random()` is used only for cosmetic effects.

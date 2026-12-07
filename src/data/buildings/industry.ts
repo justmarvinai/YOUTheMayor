@@ -15,7 +15,7 @@ export const INDUSTRY: readonly BuildingDef[] = [
     variants: ['wheat', 'pumpkins', 'lavender'].map((crop) => `industry.farm-field.${crop}.s0`),
     grow: { frames: 4, stageSeconds: 15 },
     cost: { base: 45, growth: 1.07 },
-    makes: { material: 'food', perSecond: 0.25 },
+    recipe: { gives: { food: 0.25 } },
   },
   {
     id: 'industry.workshop',

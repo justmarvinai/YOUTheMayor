@@ -14,7 +14,7 @@ export interface RankDef {
 
 export const RANKS: readonly RankDef[] = [
   { id: 'hamlet', population: 0, needs: [], opens: [] },
-  { id: 'village', population: 50, needs: [{ building: 'shop.market-stall', count: 1 }], opens: ['land'] },
+  { id: 'village', population: 50, needs: [{ building: 'shop.market-stall', count: 1 }], opens: ['stockpile', 'land'] },
   { id: 'town', population: 250, needs: [{ building: 'civic.fountain', count: 1 }], opens: [] },
   { id: 'borough', population: 1_000, needs: [], opens: [] },
   { id: 'city', population: 5_000, needs: [], opens: [] },

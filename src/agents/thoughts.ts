@@ -70,7 +70,7 @@ export function wants(city: City, who: Thinker): StringKey[] {
   const offered = (test: (d: BuildingDef) => unknown): boolean =>
     BUILDINGS.some((d) => buyable(d) && d.rank <= rank && test(d));
   // The market stalls went short of Food.
-  if (eco.stocked < 1 && offered((d) => d.makes?.material === 'food')) out.push('thought.hint.food');
+  if (eco.supplied('food') < 1 && offered((d) => !!d.recipe?.gives.food)) out.push('thought.hint.food');
   if (who.strolling && COVERS.some((c) => c.rank <= rank)) out.push('thought.hint.way');
   const e = city.world.entities;
   if (who.home < 0 || !e.alive(who.home)) return out;

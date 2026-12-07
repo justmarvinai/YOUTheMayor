@@ -133,12 +133,12 @@ describe('the economy', () => {
     expect([t.residents, t.customers]).toEqual([8, 0.1]);
     // No Food in the city: the stall earns its base.
     city.advance(100);
-    expect(eco.stocked).toBe(0);
+    expect(eco.supplied('food')).toBe(0);
     expect(eco.incomeOf(stall).toNumber()).toBeCloseTo(TAKINGS * 1.1, 12);
     // A field makes more than one stall sells: fully stocked from the next tick on.
     ok(place(city, FARM, 4, 28, 0));
     city.advance(100);
-    expect(eco.stocked).toBe(1);
+    expect(eco.supplied('food')).toBe(1);
     expect(eco.incomeOf(stall).toNumber()).toBeCloseTo(TAKINGS * 1.1 * 2, 12);
     // A tower of 150 is more customers than the cap allows.
     city.world.place(TOWER, 22, 14, 0);
@@ -153,8 +153,8 @@ describe('the economy', () => {
     ok(place(city, FARM, 4, 10, 0));
     // One field makes 0.25 Food a second; five stalls want 0.5.
     city.advance(1000);
-    expect(eco.stocked).toBeCloseTo(0.5, 12);
-    expect(eco.food.toNumber()).toBe(0);
+    expect(eco.supplied('food')).toBeCloseTo(0.5, 12);
+    expect(eco.stockpile.get('food').toNumber()).toBe(0);
     expect(eco.income().toNumber()).toBeCloseTo(5 * TAKINGS * 1.5, 12);
   });
 
@@ -251,7 +251,7 @@ describe('time', () => {
     ok(place(city, FARM, 4, 10, 0));
     const r = eco.away(3 * HOUR);
     const seconds = 3600 * 0.01;
-    expect(eco.stocked).toBe(1);
+    expect(eco.supplied('food')).toBe(1);
     expect(r.food.toNumber()).toBeCloseTo((0.25 - 0.1) * seconds, 9);
     expect(r.coins.toNumber()).toBeCloseTo(TAKINGS * 2 * seconds, 9);
   });
@@ -332,11 +332,65 @@ describe('fields', () => {
     expect(eco.harvest(id)).toBeNull();
     city.advance(45_000);
     expect(eco.stage(id)).toEqual({ stage: 3, ripe: true });
-    const food = eco.food;
+    const food = eco.stockpile.get('food');
     expect(eco.harvest(id)?.toNumber()).toBeCloseTo(0.25 * 60, 12);
-    expect(eco.food.minus(food).toNumber()).toBeCloseTo(15, 9);
+    expect(eco.stockpile.get('food').minus(food).toNumber()).toBeCloseTo(15, 9);
     expect(city.world.entities.planted[id]).toBe(45_000);
     expect(eco.stage(id).ripe).toBe(false);
+  });
+});
+
+describe('the stockpile of a city', () => {
+  it('keeps all its Food as a Hamlet; from Village it has room for so much and sells the rest', () => {
+    const city = field();
+    const eco = city.economy;
+    for (let i = 0; i < 4; i++) ok(place(city, FARM, 4 + i * 3, 4, 0));
+    // Four fields make 1 Food a second. A Hamlet's stockpile has no limit.
+    expect(eco.roomFor('food')).toBeNull();
+    city.advance(600_000);
+    expect(eco.stockpile.get('food').toNumber()).toBeCloseTo(600, 6);
+    const coins = eco.coins;
+    // A Village's stockpile has room for 500 Food: the 600 already made are 100 over, and the next tick sells them
+    // for half their value of 1 coin, together with that tick's harvest. Every Village output is doubled.
+    eco.setRank(2);
+    expect(eco.roomFor('food')?.toNumber()).toBe(500);
+    expect(eco.salePrice('food').toNumber()).toBe(0.5);
+    city.advance(100);
+    expect(eco.stockpile.get('food').toNumber()).toBe(500);
+    const harvest = 2 * 0.1;
+    expect(eco.coins.minus(coins).toNumber()).toBeCloseTo((100 + harvest) * 0.5, 9);
+    // From then on the surplus sells as it is made, and the income says so: 2 Food a second for 1 coin (the
+    // fields earn nothing else, and this city has no Town Hall).
+    city.advance(1000);
+    expect(eco.stockpile.flows[0]?.sold.toNumber()).toBeCloseTo(2, 9);
+    expect(eco.income().toNumber()).toBeCloseTo(1, 9);
+    // A better price and more room come from the one modifier system.
+    eco.mods.set('test', [
+      { stat: 'sale', op: 'mul', value: 2 },
+      { stat: 'storage', op: 'add', value: 1 },
+    ]);
+    expect(eco.salePrice('food').toNumber()).toBe(1);
+    expect(eco.roomFor('food')?.toNumber()).toBe(1000);
+  });
+
+  it('puts a harvest by hand into the stockpile, where the next tick sells what does not fit', () => {
+    const city = field();
+    const eco = city.economy;
+    eco.setRank(2);
+    ok(place(city, FARM, 4, 4, 0));
+    const id = city.world.occupant(4, 4);
+    eco.stockpile.set('food', D(495));
+    city.advance(45_000);
+    const before = eco.stockpile.get('food');
+    expect(before.toNumber()).toBe(500);
+    // A harvest of a cycle is 0.25 × 2 (Village) × 60 seconds = 30 Food.
+    expect(eco.harvest(id)?.toNumber()).toBeCloseTo(30, 9);
+    expect(eco.stockpile.get('food').toNumber()).toBeCloseTo(530, 9);
+    const coins = eco.coins;
+    city.advance(100);
+    expect(eco.stockpile.get('food').toNumber()).toBe(500);
+    // The tick's own harvest, 0.05, is over too.
+    expect(eco.coins.minus(coins).toNumber()).toBeCloseTo((30 + 0.05) * 0.5, 9);
   });
 });
 

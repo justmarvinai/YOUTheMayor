@@ -726,6 +726,31 @@ canvas,
   min-width: 28px;
 }
 
+/* A material of the stockpile: from Village a line along the bottom of its plate says how full its room is, in
+   gold once it is full and the surplus sells. Whole art pixels: 2 CSS px high. */
+.pill-material {
+  position: relative;
+}
+
+.pill-fill {
+  position: absolute;
+  left: 32px;
+  right: 8px;
+  bottom: 0;
+  height: 2px;
+  background: var(--trough);
+}
+
+.pill-fill > i {
+  display: block;
+  height: 2px;
+  background: var(--good);
+}
+
+.pill-fill > i.is-full {
+  background: var(--accent);
+}
+
 /* ── The bottom: the panel buttons on the right, the status line, the build bar ── */
 .hud-bottom {
   position: absolute;

@@ -32,6 +32,12 @@ export const ECONOMY = {
    */
   idle: { rate: 0.01, maxRate: 0.25, graceHours: 2, maxDays: 7 },
 
+  /**
+   * The stockpile (docs/ECONOMY.md section 6): what does not fit is sold by itself, for `sale` of its market value.
+   * A trading post and later upgrades raise the share through the `sale` stat.
+   */
+  materials: { sale: 0.5 },
+
   /** Land plots cost base × growth ^ (plots bought). */
   land: { base: 500, growth: 1.18 },
 } as const;

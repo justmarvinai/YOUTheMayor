@@ -95,7 +95,7 @@ describe('a citizen', () => {
   it('is hungry when the market stalls run short of Food', () => {
     const { city } = hamlet();
     expect(wants(city, someone())).toEqual([]);
-    city.economy.stocked = 0.4;
+    city.economy.stockpile.supplied[0] = 0.4;
     expect(wants(city, someone())).toEqual(['thought.hint.food']);
   });
 

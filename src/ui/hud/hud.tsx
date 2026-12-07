@@ -193,11 +193,12 @@ export class Hud {
 
   /** Tell in the status line what the economy did. */
   news(city: City, e: EconomyEvent): void {
-    if (e.kind === 'harvest') this.say(t('done.harvest', { food: fmt(e.food, 'rate') }), 'done');
+    if (e.kind === 'harvest')
+      this.say(t('done.harvest', { amount: fmt(e.amount, 'rate'), material: named(`material.${e.material}`) }), 'done');
     else if (e.kind === 'milestone') {
       const def = BUILDINGS[e.def] as (typeof BUILDINGS)[number];
       const name = named(`building.${def.id}`);
-      this.say(t(def.makes ? 'news.milestone.makes' : 'news.milestone', { name, count: e.count }), 'done');
+      this.say(t(def.recipe ? 'news.milestone.makes' : 'news.milestone', { name, count: e.count }), 'done');
     } else if (e.kind === 'rank') this.say(t('news.rank', { city: city.name, rank: rankName(e.rank) }), 'done');
     else if (e.kind === 'upgrade') this.say(t('news.upgrade', { name: upgradeName(e.upgrade) }), 'done');
   }
@@ -437,12 +438,17 @@ export class Hud {
           <Icon name="pop" />
           <span class="topbar-count">{m.population}</span>
         </Tip>
-        {m.showFood && (
-          <Tip cls="pill" tip={t('hud.food', { made: m.foodMade, used: m.foodUsed })}>
-            <Icon name="wheat" />
-            <span class={`topbar-count${m.foodShort ? ' bad' : ''}`}>{m.food}</span>
+        {m.materials.map((x) => (
+          <Tip key={x.id} cls={`pill pill-material is-${x.id}`} tip={x.tip}>
+            <Icon name={x.icon} />
+            <span class={`topbar-count${x.short ? ' bad' : x.full ? ' accent' : ''}`}>{x.amount}</span>
+            {x.fill !== null && (
+              <span class="pill-fill">
+                <i class={x.full ? 'is-full' : ''} style={{ width: `${Math.round(x.fill * 100)}%` }} />
+              </span>
+            )}
           </Tip>
-        )}
+        ))}
       </div>
     );
   };

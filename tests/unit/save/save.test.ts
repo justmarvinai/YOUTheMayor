@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { D } from '../../../src/core/decimal';
 import { buildingIndex } from '../../../src/data/buildings';
 import { coverCode } from '../../../src/data/covers';
+import { MATERIALS } from '../../../src/data/materials';
 import { MemoryStore } from '../../../src/platform/storage';
 import { readCareer, writeCareer } from '../../../src/save/codec';
 import { gzip, type Packer, packInPlace } from '../../../src/save/compress';
@@ -75,7 +76,7 @@ function snapshot(city: City): unknown {
     economy: {
       coins: eco.coins.toString(),
       earned: eco.earned.toString(),
-      food: eco.food.toString(),
+      materials: MATERIALS.map((m) => eco.stockpile.get(m).toString()),
       rank: eco.rank,
       upgrades: [...eco.upgrades].sort(),
       population: eco.population,
@@ -96,7 +97,7 @@ describe('the save format', () => {
     const career = town();
     const eco = currentCity(career).economy;
     // The town has earned coins and stored Food in its two minutes, so there is an economy to keep.
-    expect([eco.earned.gt(0), eco.food.gt(0), eco.population]).toEqual([true, true, 4 + 150]);
+    expect([eco.earned.gt(0), eco.stockpile.get('food').gt(0), eco.population]).toEqual([true, true, 4 + 150]);
     const back = roundTrip(career);
     expect(back.id).toBe('career-1');
     expect(back.created).toBe(900);
@@ -174,7 +175,7 @@ describe('migrations', () => {
     };
     expect(problem(() => migrate(doc(CURRENT_VERSION + 1)))).toBe('newer');
     expect(problem(() => migrate(doc(1), { 2: step(2) }, 3))).toBe('older');
-    expect(CURRENT_VERSION).toBe(3);
+    expect(CURRENT_VERSION).toBe(4);
   });
 });
 

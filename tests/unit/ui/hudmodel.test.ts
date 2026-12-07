@@ -49,15 +49,15 @@ describe('the HUD model', () => {
     expect(groups.filter((g) => g === 'garden')).toHaveLength(6);
     expect(decor[0]).toMatchObject({ name: 'Garden Tree', price: '20', mini: 'decor.tree' });
     expect(decor[0]?.about).toContain('Adds 2 Beauty for buildings within 3 tiles. Beauty raises what they earn.');
-    // Nothing sells or grows yet, so Food stays out of the way.
-    expect(m.showFood).toBe(false);
+    // Nothing sells or grows yet, so no material is on show.
+    expect(m.materials).toEqual([]);
     expect(m.goal).toMatchObject({
       name: 'Village',
       citizens: { have: '0', need: '50', done: false },
       needs: [{ text: 'Market Stall: 0 of 1', done: false }],
-      opens: 'Opens Bakery, General Store, Fountain, 9 new decorations, Gravel Path and land plots',
+      opens: 'Opens Bakery, General Store, Fountain, 9 new decorations, Gravel Path, the stockpile and land plots',
       // The plate shows the first three and counts the rest; the whole list is in its tip.
-      opensShort: 'Opens Bakery, General Store, Fountain and 3 more',
+      opensShort: 'Opens Bakery, General Store, Fountain and 4 more',
       progress: 0,
       ready: false,
     });
@@ -127,8 +127,10 @@ describe('the HUD model', () => {
         expect(p).toBeCloseTo(city.economy.incomeOf(id).toNumber(), 9);
       }
     }
-    // Food is on show now: the field grows it and the stall sells it.
-    expect(hudModel(city, SELECT, false).showFood).toBe(true);
+    // Food is on show now: the field grows it and the stall sells it. A Hamlet's stockpile has no room yet.
+    const food = hudModel(city, SELECT, false).materials;
+    expect(food.map((x) => [x.id, x.icon, x.fill])).toEqual([['food', 'wheat', null]]);
+    expect(food[0]?.tip).toMatch(/^Food\. Made [\d.]+ a second, used [\d.]+ a second\./);
   });
 
   it('offers the next rank once the city has what it needs, and moves on to the one after', () => {

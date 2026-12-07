@@ -101,12 +101,13 @@ test('a click pops a bubble and its coins fly to the counter; a ripe field is ha
     const mm = (window as unknown as { mm: WorldHandle }).mm;
     mm.world.entities.planted[id] = mm.world.now - 3.2 * 15_000;
   }, field);
-  const food = (): Promise<number> =>
-    handle(page, (mm) => (mm.city.economy as unknown as { food: { toNumber(): number } }).food.toNumber());
+  const food = (): Promise<number> => handle(page, (mm) => mm.city.economy.stockpile.get('food').toNumber());
   const stored = await food();
   await page.mouse.click(...(await bubbleAt(page, 'wheat')));
   // The status line says how much came in; the number is the economy's business, the words are checked here.
-  await expect(page.locator('.status')).toContainText(t('done.harvest', { food: '|' }).split('|')[0] as string);
+  await expect(page.locator('.status')).toContainText(
+    t('done.harvest', { amount: '|', material: '' }).split('|')[0] as string,
+  );
   expect(await food()).toBeGreaterThan(stored);
   expect(
     await page.evaluate(

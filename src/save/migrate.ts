@@ -5,11 +5,11 @@
 // A migration works on the stored document only and never reads the game's current data or constants: those
 // may change later, and a migration must always do the same thing to the same save.
 import { hash2 } from '../core/rng';
-import { VERSION_3 } from './codec';
+import { VERSION_4 } from './codec';
 import { bytesOf, type SaveDoc, SaveError } from './format';
 
 /** The version this build writes. */
-export const CURRENT_VERSION = VERSION_3;
+export const CURRENT_VERSION = VERSION_4;
 
 /** Turns a document of one version into the next version up. */
 export type Migration = (doc: SaveDoc) => SaveDoc;
@@ -67,8 +67,27 @@ export function v2to3(doc: SaveDoc): SaveDoc {
   return { version: 3, data, blocks: [...doc.blocks] };
 }
 
+/**
+ * Version 3 to 4 (milestone M6): the city's Food becomes the first material of its stockpile. A save of version 3
+ * knows no other material.
+ */
+export function v3to4(doc: SaveDoc): SaveDoc {
+  const data = structuredClone(doc.data) as { cities?: unknown };
+  if (!Array.isArray(data.cities)) throw bad('cities');
+  for (const c of data.cities as unknown[]) {
+    if (typeof c !== 'object' || c === null) throw bad('city');
+    const eco = (c as Record<string, unknown>).economy;
+    if (typeof eco !== 'object' || eco === null) throw bad('economy');
+    const e = eco as Record<string, unknown>;
+    if (typeof e.food !== 'string') throw bad('food');
+    e.materials = e.food === '0' ? {} : { food: e.food };
+    delete e.food;
+  }
+  return { version: 4, data, blocks: [...doc.blocks] };
+}
+
 /** MIGRATIONS[v] upgrades a save of version v to v + 1. */
-export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: v1to2, 2: v2to3 };
+export const MIGRATIONS: Readonly<Record<number, Migration>> = { 1: v1to2, 2: v2to3, 3: v3to4 };
 
 /** Bring a document up to the current version. Throws a SaveError for a save from a newer game or one too old. */
 export function migrate(doc: SaveDoc, migrations = MIGRATIONS, current = CURRENT_VERSION): SaveDoc {

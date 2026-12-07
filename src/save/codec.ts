@@ -16,6 +16,7 @@ import { MAX_CELL } from '../core/grid';
 import { CHUNK_TILES } from '../core/units';
 import { BUILDINGS, type BuildingDef, buildingIndex } from '../data/buildings';
 import { COVERS, coverCode } from '../data/covers';
+import { isMaterial, MATERIALS } from '../data/materials';
 import { RANKS } from '../data/ranks';
 import { upgradeDef } from '../data/upgrades';
 import type { Career } from '../sim/career';
@@ -25,7 +26,7 @@ import { NATURE_ROCK } from '../sim/world/terrain';
 import { blockAs, bytesOf, type SaveDoc, SaveError } from './format';
 
 /** The version of the save format this file reads and writes. */
-export const VERSION_3 = 3;
+export const VERSION_4 = 4;
 
 interface CityData {
   id: string;
@@ -39,7 +40,8 @@ interface CityData {
   day: number;
   view: { x: number; y: number; zoom: number } | null;
   random: { variants: number; bubbles: number };
-  economy: { coins: string; earned: string; food: string; rank: number; upgrades: string[] };
+  /** `materials` holds what the stockpile has of each material, by id; a material it has none of is left out. */
+  economy: { coins: string; earned: string; rank: number; upgrades: string[]; materials: Record<string, string> };
   /** Owned plots: a block of px, py pairs. */
   land: { bought: number; count: number; plots: number };
   /**
@@ -92,7 +94,7 @@ export function writeCareer(career: Career, saved: number): SaveDoc {
     current: career.current,
     cities: career.cities.map((city) => writeCity(city, add)),
   };
-  return { version: VERSION_3, data, blocks };
+  return { version: VERSION_4, data, blocks };
 }
 
 function writeCity(city: City, add: (a: ArrayBufferView) => number): CityData {
@@ -148,9 +150,11 @@ function writeCity(city: City, add: (a: ArrayBufferView) => number): CityData {
     economy: {
       coins: decimalToSave(eco.coins),
       earned: decimalToSave(eco.earned),
-      food: decimalToSave(eco.food),
       rank: eco.rank,
       upgrades: [...eco.upgrades],
+      materials: Object.fromEntries(
+        MATERIALS.filter((m) => eco.stockpile.get(m).gt(0)).map((m) => [m, decimalToSave(eco.stockpile.get(m))]),
+      ),
     },
     land: { bought: city.land.bought, count: plots.length / 2, plots: add(Int32Array.from(plots)) },
     buildings: {
@@ -214,7 +218,7 @@ export interface ReadCareer {
 }
 
 export function readCareer(doc: SaveDoc): ReadCareer {
-  if (doc.version !== VERSION_3) throw bad(`version ${doc.version}`);
+  if (doc.version !== VERSION_4) throw bad(`version ${doc.version}`);
   const d = obj(doc.data, 'career');
   let lost = 0;
   const cities = list(d.cities, 'cities').map((c, i) => {
@@ -341,7 +345,9 @@ function readCity(c: Record<string, unknown>, blocks: readonly Uint8Array[]): { 
   };
   eco.coins = amount(money.coins, 'coins');
   eco.earned = amount(money.earned, 'coins earned');
-  eco.food = amount(money.food, 'food');
+  // A material this game does not know is left out.
+  for (const [id, v] of Object.entries(obj(money.materials, 'materials')))
+    if (isMaterial(id)) eco.stockpile.set(id, amount(v, id));
   eco.setRank(int(money.rank, 'rank', 1, RANKS.length));
   for (const id of list(money.upgrades, 'upgrades')) {
     // An upgrade this game does not know (from a newer one) is left out; the coins it cost are not refunded.

@@ -3,7 +3,7 @@
 // they read these records. The lists live in one file per family; this file joins them in a fixed order.
 //
 // The order of BUILDINGS is not saved (a save names buildings by id), so new entries may go anywhere.
-import type { MaterialId } from '../materials';
+import type { Amounts, MaterialId } from '../materials';
 import { CIVIC } from './civic';
 import { DECOR } from './decor';
 import { HOMES } from './homes';
@@ -18,6 +18,13 @@ export type Family = (typeof FAMILIES)[number];
 /** The sub-categories of the Decor tab, in their order. Names come from the string table as `decor.group.<id>`. */
 export const DECOR_GROUPS = ['garden', 'park', 'street', 'farm'] as const;
 export type DecorGroup = (typeof DECOR_GROUPS)[number];
+
+/** A stat and how it changes, in the terms of the one modifier system (src/sim/modifiers.ts). */
+export interface StatChange {
+  readonly stat: string;
+  readonly op: 'mul' | 'add';
+  readonly value: number;
+}
 
 /** A sprite that is drawn on top of a building at one of its attachment points and plays in a loop. */
 export interface Attachment {
@@ -84,8 +91,16 @@ export interface BuildingDef {
   readonly customers?: { readonly radius: number; readonly per: number; readonly step: number; readonly cap: number };
   /** A shop that sells a material: +100% while the city can supply it, using `use` per second. */
   readonly stock?: { readonly material: MaterialId; readonly use: number };
-  /** Makes a material: so much per second, before any multiplier. */
-  readonly makes?: { readonly material: MaterialId; readonly perSecond: number };
+  /**
+   * What it takes from the stockpile and puts in, per second at full pace, before any multiplier (docs/ECONOMY.md
+   * section 6). Its multipliers scale both sides, so a better building needs more too. A building that takes
+   * something runs at the pace the scarcest of it allows; a producer takes nothing and always runs.
+   */
+  readonly recipe?: { readonly takes?: Amounts; readonly gives: Amounts };
+  /** Room it adds to the stockpile, as a share of every material's own room (a warehouse). */
+  readonly storage?: number;
+  /** What the city gets while it owns at least one, from the one modifier system (a trading post's better price). */
+  readonly owned?: readonly StatChange[];
   /**
    * Crops that grow and ripen: each look's sprite is the first of `frames` growth stages that follow it in the
    * sprite registry, each shown for `stageSeconds`. The last stage is ripe and can be harvested by hand.
@@ -107,7 +122,14 @@ export function buildingIndex(id: string): number {
 }
 
 /** Whether a building earns coins or makes something, and so has a local multiplier. */
-export const produces = (d: BuildingDef): boolean => d.home !== undefined || d.coins !== undefined || !!d.makes;
+export const produces = (d: BuildingDef): boolean => d.home !== undefined || d.coins !== undefined || !!d.recipe;
+
+/** What a building mainly makes: the first material of its recipe and how much a second, or null. */
+export function mainOutput(d: BuildingDef): { material: MaterialId; perSecond: number } | null {
+  for (const [material, perSecond] of Object.entries(d.recipe?.gives ?? {}))
+    if (perSecond) return { material: material as MaterialId, perSecond };
+  return null;
+}
 
 /** Whether the player can buy it at all (some come with the city, by evolution or in a later milestone). */
 export const buyable = (d: BuildingDef): boolean => d.cost !== undefined;

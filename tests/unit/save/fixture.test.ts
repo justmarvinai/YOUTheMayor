@@ -7,9 +7,10 @@ import { describe, expect, it } from 'vitest';
 import { hash2 } from '../../../src/core/rng';
 import { buildingIndex } from '../../../src/data/buildings';
 import { coverCode } from '../../../src/data/covers';
+import { MATERIALS } from '../../../src/data/materials';
 import { gunzip, packInPlace } from '../../../src/save/compress';
 import { decodeDoc } from '../../../src/save/format';
-import { v1to2, v2to3 } from '../../../src/save/migrate';
+import { v1to2, v2to3, v3to4 } from '../../../src/save/migrate';
 import { unpackCareer } from '../../../src/save/slots';
 import { currentCity } from '../../../src/sim/career';
 
@@ -66,13 +67,13 @@ describe('the version 1 sample save', () => {
     const { career } = await unpackCareer(new Uint8Array(readFileSync(FILE)), packInPlace);
     const city = currentCity(career);
     const eco = city.economy;
-    expect([eco.coins.toString(), eco.earned.toString(), eco.food.toString(), eco.rank, eco.upgrades.size]).toEqual([
-      '60',
-      '0',
-      '0',
-      1,
-      0,
-    ]);
+    expect([
+      eco.coins.toString(),
+      eco.earned.toString(),
+      eco.stockpile.get('food').toString(),
+      eco.rank,
+      eco.upgrades.size,
+    ]).toEqual(['60', '0', '0', 1, 0]);
     // A cottage and a townhouse: 4 and 12 citizens.
     expect(eco.population).toBe(16);
     expect(city.random.bubbles.state).toBe((hash2(4242, 2, 9) * 4294967296) | 0);
@@ -141,7 +142,7 @@ describe('the version 2 sample save', () => {
     expect([7, 10, 11].map((y) => w.cover(4, y))).toEqual([path, path, 0]);
     expect([city.land.count, city.land.bought, city.land.ownsPlot(2, 0)]).toEqual([10, 1, true]);
     const eco = city.economy;
-    expect([eco.coins.toString(), eco.earned.toString(), eco.food.toString(), eco.rank]).toEqual([
+    expect([eco.coins.toString(), eco.earned.toString(), eco.stockpile.get('food').toString(), eco.rank]).toEqual([
       '12345.5',
       '20000',
       '42.25',
@@ -160,6 +161,67 @@ describe('the version 2 sample save', () => {
     expect(doc).toEqual(before);
     const city = (next.data as { cities: Record<string, unknown>[] }).cities[0] as Record<string, unknown>;
     expect(city.lastPlayed).toBe(SAVED_2);
+    expect(next.blocks).toEqual(doc.blocks);
+  });
+});
+
+const FILE_3 = 'tests/fixtures/saves/v3-town.mayor';
+const SAVED_3 = Date.UTC(2026, 11, 7, 12, 0, 0);
+
+describe('the version 3 sample save', () => {
+  it('is there, and is a version 3 save', async () => {
+    expect(existsSync(FILE_3)).toBe(true);
+    const doc = decodeDoc(await gunzip(new Uint8Array(readFileSync(FILE_3))));
+    expect(doc.version).toBe(3);
+  });
+
+  it('loads as the town it was, its Food now in the stockpile', async () => {
+    const { career, saved, lost } = await unpackCareer(new Uint8Array(readFileSync(FILE_3)), packInPlace);
+    expect([career.id, career.cities.length, saved, lost]).toEqual(['v3-career', 1, SAVED_3, 0]);
+    const city = currentCity(career);
+    expect([city.id, city.seed, city.name, city.playMs, city.day, city.lastPlayed]).toEqual([
+      'v3-city',
+      4343,
+      'Juniperdale',
+      7_200_000,
+      0.45,
+      SAVED_3,
+    ]);
+    expect(city.view).toEqual({ x: 52, y: 36, zoom: 3 });
+    const w = city.world;
+    const def = (tx: number, ty: number): number => w.entities.def[w.occupant(tx, ty)] ?? -1;
+    expect(w.entities.count).toBe(6);
+    expect([def(3, 3), def(5, 3), def(8, 3), def(11, 3), def(-10, 4)]).toEqual([
+      buildingIndex('home.cottage'),
+      buildingIndex('home.cottage'),
+      buildingIndex('shop.market-stall'),
+      buildingIndex('shop.bakery'),
+      buildingIndex('industry.farm-field'),
+    ]);
+    // The field was sown when the clock of time played stood at 0, and keeps that time.
+    expect(w.entities.planted[w.occupant(-10, 4)]).toBe(0);
+    expect([-5, 13, 14].map((x) => w.cover(x, 6))).toEqual([coverCode('road.asphalt'), coverCode('road.asphalt'), 0]);
+    expect([city.land.bought, city.land.ownsPlot(2, 0)]).toEqual([1, true]);
+    const eco = city.economy;
+    // Coins are stored as the decimal's own string, which need not be the shortest one.
+    expect(eco.coins.toNumber()).toBeCloseTo(98765.25, 6);
+    expect([eco.earned.toString(), eco.rank, [...eco.upgrades]]).toEqual(['150000', 2, ['home.cottage.1']]);
+    // The Food it had is the stockpile's first material; it holds nothing else.
+    expect(eco.stockpile.get('food').toString()).toBe('321.5');
+    expect(MATERIALS.filter((m) => m !== 'food').every((m) => eco.stockpile.get(m).eq(0))).toBe(true);
+    expect(eco.income().gt(0)).toBe(true);
+  });
+
+  it('migrates to version 4 without touching the document it was given', async () => {
+    const doc = decodeDoc(await gunzip(new Uint8Array(readFileSync(FILE_3))));
+    const before = structuredClone(doc);
+    const next = v3to4(doc);
+    expect(next.version).toBe(4);
+    expect(doc).toEqual(before);
+    const eco = ((next.data as { cities: Record<string, unknown>[] }).cities[0] as Record<string, unknown>)
+      .economy as Record<string, unknown>;
+    expect(eco.materials).toEqual({ food: '321.5' });
+    expect('food' in eco).toBe(false);
     expect(next.blocks).toEqual(doc.blocks);
   });
 });
