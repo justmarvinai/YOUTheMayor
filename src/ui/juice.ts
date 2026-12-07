@@ -17,12 +17,14 @@ import { TS } from '../core/units';
 import { BUILDINGS, type BuildingDef, EVOLVES_TO } from '../data/buildings';
 import { ECONOMY } from '../data/economy';
 import { MATERIAL_DEFS } from '../data/materials';
+import { COVER_NEEDS } from '../data/needs';
 import { t } from '../data/strings';
 import { type Camera, worldToScreen } from '../render/camera';
 import { evolveProblem } from '../sim/actions';
 import type { City } from '../sim/city';
 import type { EconomyEvent } from '../sim/economy';
 import { fmt, small } from './fmt';
+import { rampOf } from './lenses';
 import { UI_SCALE } from './theme';
 
 /** How long a number floats, in milliseconds, and how far it rises, in bubble pixels. */
@@ -30,6 +32,11 @@ const FLOAT_MS = 1200;
 const FLOAT_RISE = 16;
 /** Numbers in the air at once: the oldest give way. */
 const FLOAT_MAX = 24;
+/**
+ * Homes on screen over which a need's icon rises when a building brings it to them: enough to show the reach, few
+ * enough to stay a glance. With more on screen, every so many of them.
+ */
+const REACHED_MAX = 12;
 /** A popped bubble's number starts at the bubble, this many bubble pixels above its tip. */
 const BUBBLE_LIFT = 8;
 /** Fields on screen that are watched for ripeness, and wheat bubbles shown at once. */
@@ -306,7 +313,30 @@ export class Juice {
       const gain = (BUILDINGS[e.to]?.home?.citizens ?? 0) - (BUILDINGS[e.from]?.home?.citizens ?? 0);
       this.float(at, 0, t('number.gain', { value: fmt(gain) }), this.colour.food, 'icon.pop');
       this.sparkle(at[0], at[1], PAL.teal, 20, 26);
+    } else if (e.kind === 'reached') {
+      // A building that brings a need: the need's icon rises over the homes on screen that have it now, with a few
+      // sparkles in its colour, so placing a School visibly changes the homes around it.
+      const need = COVER_NEEDS.find((_, k) => e.needs & (1 << k));
+      if (!need) return;
+      const seen: [number, number][] = [];
+      for (const id of e.homes) {
+        const at = this.anchor(city, id);
+        if (at && this.onScreen(at)) seen.push(at);
+      }
+      const step = Math.max(1, seen.length / REACHED_MAX);
+      for (let i = 0; i < seen.length && i / step < REACHED_MAX; i += step) {
+        const at = seen[Math.floor(i)] as [number, number];
+        this.float(at, 0, '', this.colour.plain, `icon.${need.icon}`);
+        this.sparkle(at[0], at[1], rampOf(need), 6, 16);
+      }
     }
+  }
+
+  /** Whether a world point is on the effects' canvas. */
+  private onScreen(at: [number, number]): boolean {
+    const cv = this.canvas;
+    const [sx, sy] = worldToScreen(this.host.camera, cv.width, cv.height, at[0], at[1]);
+    return sx >= 0 && sy >= 0 && sx < cv.width && sy < cv.height;
   }
 
   /** A new City Rank: confetti over the screen and fireworks over the Town Hall, if there is one. */
@@ -566,15 +596,17 @@ export class Juice {
       const q = (now - f.born) / FLOAT_MS;
       const rise = (1 - (1 - q) ** 3) * FLOAT_RISE + f.lift;
       const [sx, sy] = worldToScreen(cam, W, H, f.wx, f.wy);
-      const c = this.text(f.text, f.colour, fz);
+      // An icon alone (a need brought to a home) has no number beside it.
+      const c = f.text ? this.text(f.text, f.colour, fz) : null;
+      const cw = c?.width ?? 0;
       const icon = f.icon ? this.host.art.sprites.get(f.icon) : undefined;
-      const iw = icon ? 11 * fz : 0;
-      const x = Math.round(sx - (c.width + iw) / 2);
+      const iw = icon ? (c ? 11 : 10) * fz : 0;
+      const x = Math.round(sx - (cw + iw) / 2);
       const y = Math.round(sy - rise * bz) - 10 * fz;
-      if (x > W || y > H || x + c.width + iw < 0 || y + c.height < 0) continue;
+      if (x > W || y > H || x + cw + iw < 0 || y + 15 * fz < 0) continue;
       g.globalAlpha = q < 0.7 ? 1 : 1 - (q - 0.7) / 0.3;
       if (icon) g.drawImage(icon.c, x, y + 3 * fz, 10 * fz, 10 * fz);
-      g.drawImage(c, x + iw, y);
+      if (c) g.drawImage(c, x + iw, y);
     }
     g.globalAlpha = 1;
   }

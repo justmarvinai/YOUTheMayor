@@ -251,6 +251,7 @@ Milestone M6, "Management layer" (in progress):
 - **By the water.** The Fishing Hut and the Water Wheel stand only with water beside them: a lake, a river or the sea. Their pictures bring their own bit of water, so they look right on any side of it. Away from the water the ghost turns red and the plate beside it says why it cannot go there.
 - **Stone and Bricks in prices.** A Clinic and a Brickworks cost Stone; a Water Tower and a Solar Farm cost Bricks; a Warehouse costs Planks and Bricks.
 - **A card says what a building does for its neighbours.** A Windmill's card says how much more the fields near it grow, a Quarry's that it helps the Brickworks, a Warehouse's how much room it adds. A School at Town says that homes will want Education from Borough on.
+- **Placing a School shows whom it reaches.** When a building that brings a need is placed, the need's icon rises over the homes around it that have it now, and the status line says how many ("10 homes nearby have Education now.").
 - Three new need icons: an open book for Education, a green cross on a white sign for Health (never a red one) and a bus for Transit.
 - A new tool for the art loop: `tools/scene.js` stands chosen buildings in the world by a road, and the ones that need the shore by a lake.
 - One new question for the owner: 69, the buildings of ranks 2 to 4, Borough's needs and the shore. The default is applied.

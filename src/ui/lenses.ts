@@ -62,7 +62,7 @@ export const POWER_TINTS: readonly LensTint[] = [
 ];
 
 /** The ramp of a need's colour; the water ramp for a name the palette does not have. */
-function rampOf(need: NeedDef): Ramp {
+export function rampOf(need: NeedDef): Ramp {
   return (PAL as unknown as Record<string, Ramp | undefined>)[need.tint] ?? PAL.water;
 }
 

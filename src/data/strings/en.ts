@@ -323,6 +323,9 @@ export const en = {
   'news.short.food': 'The citizens are going hungry: there is not enough Food. {hint}',
   'news.short.food.over': 'Everyone has enough to eat again.',
   'news.rank': '{city} is now a {rank}!',
+  // A building that brings a need was placed, and homes around it have that need now.
+  'news.reached': '{count} homes nearby have {need} now.',
+  'news.reached.one': 'A home nearby has {need} now.',
 
   // The rank-up banner.
   'banner.rank': '{city} is now a {rank}!',

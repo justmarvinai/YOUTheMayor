@@ -116,6 +116,7 @@ Small things that make it feel good. All follow the art bible's animation rules 
 - A purchase you could not afford before makes its slot shine once when it becomes affordable.
 - Rank-up: the camera eases to the Town Hall, fireworks, confetti, a banner, Dindelflute plays his flute.
 - Evolving a home: the new sprite pops in with its dust, and its new citizens rise over it as a number with teal sparkles. A moment of scaffolding before the pop comes with the scaffolding overlay of M7.
+- A building that brings a need (decision 85): when it is placed, the need's icon rises over the homes on screen that now have a need they want, at most twelve, spread over them, with a few sparkles in the need's colour; the status line says how many ("10 homes nearby have Education now.").
 - Overclocked buildings sparkle and their smoke doubles.
 - Buying a skill node sends a pulse along its connections.
 - Trouble has juice too: flames lick and dark smoke rises, a fire engine races over, storm clouds roll across the map with lightning, crews raise scaffolding and the building pops back to normal with a sparkle.

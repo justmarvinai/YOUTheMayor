@@ -181,4 +181,33 @@ describe('Borough', () => {
     ok(place(city, COTTAGE, 25, 25, 0));
     expect(eco.coverOf(city.world.occupant(25, 25)) & bit).toBe(0);
   });
+
+  it('tells which homes a School gives Education they want, so the city can show it', () => {
+    const city = field(3);
+    const eco = city.economy;
+    const reached = () => eco.events.splice(0).filter((e) => e.kind === 'reached');
+    for (const [x, y] of [
+      [6, 6],
+      [10, 6],
+      [26, 26],
+    ] as const)
+      ok(place(city, COTTAGE, x, y, 0));
+    const near = [city.world.occupant(6, 6), city.world.occupant(10, 6)];
+    // At Town homes do not want Education yet: the School reaches them, and nothing is told.
+    eco.events.length = 0;
+    ok(place(city, SCHOOL, 8, 10, 0));
+    expect(reached()).toEqual([]);
+    ok(bulldoze(city, 8, 10));
+    // At Borough they do: the two near it are told, the one far away is not.
+    eco.setRank(4);
+    eco.events.length = 0;
+    ok(place(city, SCHOOL, 8, 10, 0));
+    const school = city.world.occupant(8, 10);
+    expect(reached()).toEqual([{ kind: 'reached', entity: school, homes: near, needs: 1 << coverBit('education') }]);
+    // A second School over the same homes gives them nothing new; taking one away tells nothing either.
+    ok(place(city, SCHOOL, 12, 10, 0));
+    expect(reached()).toEqual([]);
+    ok(bulldoze(city, 8, 10));
+    expect(reached()).toEqual([]);
+  });
 });

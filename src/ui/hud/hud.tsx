@@ -10,7 +10,7 @@ import type { Art } from '../../art/registry';
 import type { Decimal } from '../../core/decimal';
 import { BUILDINGS, DECOR_GROUPS, type DecorGroup } from '../../data/buildings';
 import { ECONOMY } from '../../data/economy';
-import { needDef } from '../../data/needs';
+import { COVER_NEEDS, needDef } from '../../data/needs';
 import { hasText, type StringKey, t } from '../../data/strings';
 import type { City } from '../../sim/city';
 import type { AwayEarnings, EconomyEvent } from '../../sim/economy';
@@ -256,7 +256,15 @@ export class Hud {
       this.say(t(def.recipe ? 'news.milestone.makes' : 'news.milestone', { name, count: e.count }), 'done');
     } else if (e.kind === 'rank') this.say(t('news.rank', { city: city.name, rank: rankName(e.rank) }), 'done');
     else if (e.kind === 'upgrade') this.say(t('news.upgrade', { name: upgradeName(e.upgrade) }), 'done');
-    else if (e.kind === 'evolve') {
+    else if (e.kind === 'reached') {
+      const need = COVER_NEEDS.find((_, k) => e.needs & (1 << k));
+      const count = e.homes.length;
+      if (need)
+        this.say(
+          t(count === 1 ? 'news.reached.one' : 'news.reached', { need: named(`need.${need.id}`), count: fmt(count) }),
+          'done',
+        );
+    } else if (e.kind === 'evolve') {
       const to = BUILDINGS[e.to] as (typeof BUILDINGS)[number];
       const gain = (to.home?.citizens ?? 0) - ((BUILDINGS[e.from] as (typeof BUILDINGS)[number]).home?.citizens ?? 0);
       this.say(t('done.evolve', { name: named(`building.${to.id}`), citizens: fmt(gain) }), 'done');

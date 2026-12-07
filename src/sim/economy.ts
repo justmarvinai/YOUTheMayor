@@ -236,7 +236,12 @@ export type EconomyEvent =
   /** Citizens went short of a supply need that hurts when it is short (Food), or have enough again. */
   | { readonly kind: 'short'; readonly need: string; readonly on: boolean }
   /** A home evolved in place: `entity` is the home as it is now, `from` and `to` its types before and after. */
-  | { readonly kind: 'evolve'; readonly entity: number; readonly from: number; readonly to: number };
+  | { readonly kind: 'evolve'; readonly entity: number; readonly from: number; readonly to: number }
+  /**
+   * A building that serves needs was placed (`entity`), and the `homes` it reaches have a need they want now that
+   * they did not have before: `needs` holds those needs as cover bits.
+   */
+  | { readonly kind: 'reached'; readonly entity: number; readonly homes: readonly number[]; readonly needs: number };
 
 /** The city's power (docs/GDD.md section 6.10): one number for the whole city, worked out per type. */
 export interface PowerState {
@@ -1214,21 +1219,29 @@ export class Economy implements WorldListener {
     return bits;
   }
 
-  /** Look again at which cover needs home `id` has, and keep the city's counts in step. */
-  private recover(id: number): void {
+  /** Look again at which cover needs home `id` has, and keep the city's counts in step. Returns the needs it gained. */
+  private recover(id: number): number {
     const e = this.world.entities;
     const d = e.def[id] as number;
     const def = BUILDINGS[d] as BuildingDef;
-    if (!def.home) return;
+    if (!def.home) return 0;
     const was = this.met[id] as number;
     const now = this.coverAt(def, e.x[id] as number, e.y[id] as number);
-    if (now === was) return;
+    if (now === was) return 0;
     this.file(id, d, -1);
     this.met[id] = now;
     this.file(id, d, 1);
     this.tally(was, -def.home.citizens, -1);
     this.tally(now, def.home.citizens, 1);
     this.dirty = true;
+    return now & ~was;
+  }
+
+  /** The cover needs homes want at the city's rank, as bits. */
+  private openCover(): number {
+    let bits = 0;
+    for (let k = 0; k < COVER_NEEDS.length; k++) if (this.needOpen(COVER_NEEDS[k] as NeedDef)) bits |= 1 << k;
+    return bits;
   }
 
   /** Put home `id` in the row of its type and its set of cover needs (sign 1), or take it out (sign -1). */
@@ -1412,7 +1425,13 @@ export class Economy implements WorldListener {
       const [x0, y0, x1, y1] = this.reachOf(id, def);
       for (let k = 0; k < COVER_NEEDS.length; k++)
         if (bits & (1 << k)) (this.reach[k] as CoverGrid).stamp(x0, y0, x1, y1, sign);
-      this.visit(x0, y0, x1, y1, except, HOME_TYPES, (h) => this.recover(h));
+      // The homes that now have a need they want are told to the effects, so the mayor sees whom it reaches.
+      const wanted = bits & this.openCover();
+      const homes: number[] = [];
+      this.visit(x0, y0, x1, y1, except, HOME_TYPES, (h) => {
+        if (this.recover(h) & wanted) homes.push(h);
+      });
+      if (homes.length) this.events.push({ kind: 'reached', entity: id, homes, needs: wanted });
     }
   }
 
