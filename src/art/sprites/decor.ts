@@ -32,7 +32,7 @@ export function clumps(p: Pix, L: Ramp, blobs: readonly (readonly [number, numbe
 }
 
 /** A flower seen from above: a five-pixel plus in the petal colour around a contrasting centre. */
-function bloom(p: Pix, x: number, y: number, F: Ramp, centre: string): void {
+export function bloom(p: Pix, x: number, y: number, F: Ramp, centre: string): void {
   p.px(x, y - 1, F[4] as string); p.px(x - 1, y, F[4] as string); p.px(x + 1, y, F[3] as string); p.px(x, y + 1, F[2] as string);
   p.px(x, y, centre);
 }

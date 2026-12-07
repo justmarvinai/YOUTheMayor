@@ -6,7 +6,7 @@ import { door, plasterWall, slab, stoneBase, win } from '../helpers';
 import { GL, PAL, type Ramp, ST, WD } from '../palette';
 import { Pix } from '../pix';
 import { bspr, type Sprite } from '../sprite';
-import { clumps, gardenTree } from './decor';
+import { bloom, clumps, gardenTree } from './decor';
 import { partShadow } from './props';
 
 /** Frames of the playground's swing. */
@@ -48,12 +48,6 @@ function gravel(p: Pix, boxes: readonly (readonly [number, number, number, numbe
     else if (hash2(x, y, 23) < 0.12) c = G[3];
     p.px(x, y, c);
   }
-}
-
-/** A flower seen from above: a plus of petals round a centre, lit at the top-left (as on the decorations' beds). */
-function bloom(p: Pix, x: number, y: number, F: Ramp, centre: string): void {
-  p.px(x, y - 1, F[4]); p.px(x - 1, y, F[4]); p.px(x + 1, y, F[3]); p.px(x, y + 1, F[2]);
-  p.px(x, y, centre);
 }
 
 /** A round flower bed on a lawn: dark soil, leaves in clumps, three flowers. */
@@ -341,12 +335,12 @@ export function clinic(): Sprite {
 }
 
 // ── bus stop ──────────────────────────────────────────────────────────────────────────
-// Feature: a round sign on a pole at the kerb, in front of a little glass shelter with a blue roof. 1×1, 16×24, 8
-// rows above the footprint (flat class). Shelter metal and glass under a blue roof, bench wood, the sign a red
-// ring with a blue bar. Night: the poster, lit from behind, and the lamp under the roof. Details: the poster, a
+// Feature: a sign on a pole at the kerb, in front of a little glass shelter with a blue roof. 1×1, 16×24, 8 rows
+// above the footprint (flat class). Shelter metal and glass under a blue roof, bench wood, the sign a blue plate
+// with a white bus on it. Night: the poster, lit from behind, and the lamp under the roof. Details: the poster, a
 // pigeon on the roof, the timetable on the pole.
 export function busStop(): Sprite {
-  const p = new Pix(16, 24), M = PAL.metal, R = PAL.red, Bl = PAL.blue, Wt = PAL.white;
+  const p = new Pix(16, 24), M = PAL.metal, Bl = PAL.blue, Wt = PAL.white;
   // the paved stand at the kerb
   p.rect(1, 17, 14, 6, ST[4]); p.hl(1, 17, 14, ST[5]); p.hl(1, 21, 14, ST[3]); p.hl(1, 22, 14, ST[2]);
   p.px(4, 18, ST[3]); p.px(8, 19, ST[3]); p.px(13, 18, ST[3]);
@@ -366,16 +360,16 @@ export function busStop(): Sprite {
     '  NBWt',
     '  bbb ',
   ], { H: M[3], c: M[4], N: PAL.teal[3], B: M[3], W: M[1], t: M[1], b: M[2] }, 1, 1);
-  // the sign at the kerb: a pole with a timetable, a red ring and a blue bar
+  // the sign at the kerb: a pole with a timetable, and a blue plate with a white bus on it, lit along its top
   p.vl(12, 6, 15, M[3]); p.px(12, 20, M[1]); p.px(13, 21, ST[1]);
   p.rect(11, 11, 3, 3, Wt[4]); p.hl(11, 13, 3, Wt[2]); p.px(11, 12, M[2]); p.px(13, 12, M[2]);
   p.map([
-    ' rrr ',
-    'rwwwr',
-    'bbbbb',
-    'rwwwr',
-    ' rrr ',
-  ], { r: R[3], w: Wt[4], b: Bl[3] }, 10, 1);
+    'LLLLL',
+    'LggWd',
+    'LWWWd',
+    'BkBkd',
+    'ddddd',
+  ], { L: Bl[4], B: Bl[3], d: Bl[2], W: Wt[4], g: GL[3], k: M[1] }, 10, 1);
   p.outline();
   return bspr(p, 1, 1, 3);
 }
@@ -533,7 +527,7 @@ function clinicMini(): Pix {
 }
 
 function busStopMini(): Pix {
-  const p = new Pix(24, 24), M = PAL.metal, Bl = PAL.blue, R = PAL.red, Wt = PAL.white;
+  const p = new Pix(24, 24), M = PAL.metal, Bl = PAL.blue, Wt = PAL.white;
   // the paved stand
   p.rect(1, 18, 22, 4, ST[4]); p.hl(1, 18, 22, ST[5]); p.hl(1, 21, 22, ST[2]);
   // the shelter: blue roof, the glass back with a lit poster, the bench, two posts
@@ -542,17 +536,16 @@ function busStopMini(): Pix {
   p.hl(7, 14, 6, WD[4]); p.hl(7, 15, 6, WD[2]);
   p.vl(1, 9, 9, M[3]); p.vl(14, 9, 9, M[1]);
   p.rect(1, 6, 14, 3, Bl[3]); p.hl(1, 6, 14, Bl[4]); p.hl(1, 8, 14, Bl[1]);
-  // the sign on its pole at the kerb: a red ring with a blue bar
+  // the sign on its pole at the kerb: a blue plate with a white bus on it, its windows and wheels
   p.vl(19, 8, 13, M[3]); p.px(19, 20, M[1]);
   p.map([
-    '  rrr  ',
-    ' rwwwr ',
-    'rwwwwwr',
-    'bbbbbbb',
-    'rwwwwwr',
-    ' rwwwr ',
-    '  rrr  ',
-  ], { r: R[3], w: Wt[4], b: Bl[3] }, 16, 1);
+    'LLLLLLL',
+    'LggggWd',
+    'LWWWWWd',
+    'LWWWWWd',
+    'BBkBBkd',
+    'ddddddd',
+  ], { L: Bl[4], B: Bl[3], d: Bl[2], W: Wt[4], g: GL[3], k: M[1] }, 16, 2);
   p.outline();
   return p;
 }
