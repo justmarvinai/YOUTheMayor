@@ -154,7 +154,7 @@ export const INDUSTRY: readonly BuildingDef[] = [
     fh: 2,
     door: true,
     variants: ['industry.warehouse'],
-    cost: { base: 3_000, growth: 1.15, materials: { planks: 30, bricks: 20 } },
+    cost: { base: 3_000, growth: 1.12, materials: { planks: 30, bricks: 20 } },
     storage: 0.5,
   },
   {
