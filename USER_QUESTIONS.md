@@ -2,7 +2,7 @@
 
 ## Status
 
-**Six questions are open: 63**, when the interface gets its game look, **64**, when the City Ledger opens, **65**, the first needs, **66**, how homes evolve, **67**, the new synergies and the plate beside the ghost, **and 68**, the overlays. Their recommended defaults are applied until you say otherwise. Milestone M6 (management layer) is in development.
+**Seven questions are open: 63**, when the interface gets its game look, **64**, when the City Ledger opens, **65**, the first needs, **66**, how homes evolve, **67**, the new synergies and the plate beside the ghost, **68**, the overlays, **and 69**, the buildings of ranks 2 to 4, Borough's needs and the shore. Their recommended defaults are applied until you say otherwise. Milestone M6 (management layer) is in development.
 
 - 2026-12-06: you answered questions 2, 3, 4 and 5 and accepted the recommended default (★) for everything else.
 - 2026-12-06: you accepted the defaults for all six follow-up questions (5a and 53 to 57) and gave permission to start coding milestone M1.
@@ -21,6 +21,7 @@
 - 2026-12-07: happiness and the evolution of homes are in the game (review sheet `docs/art/review/m6-happiness.png`). Question 66: how homes evolve.
 - 2026-12-07: synergies between buildings and the plate beside the ghost are in the game (review sheet `docs/art/review/m6-preview.png`). Question 67: the new synergies and what the plate says.
 - 2026-12-07: the overlays are in the game (review sheet `docs/art/review/m6-overlays.png`). Question 68: when they come, where their buttons are and how they look.
+- 2026-12-07: the rest of M6's buildings are in the game with Borough, the fourth rank (review sheet `docs/art/review/m6-buildings.png`). Question 69: what they do, Borough's needs and the shore.
 
 Your answers changed the plan in three big ways:
 
@@ -33,6 +34,23 @@ New questions that come up during development are added at the top of this file,
 ---
 
 # Part 0. Questions from development
+
+### 69. Ranks 2 to 4: the rest of M6's buildings, Borough's needs, and the shore
+Fifteen buildings join Village, Town and Borough, and Borough, the fourth rank, is in the game. These are the choices made; the numbers are ones M8's balancing can still move:
+
+- **Borough** needs 1,000 citizens and a School. From Borough, homes want three new needs: Education (a School within 6 tiles), Health (a Clinic within 6) and Transit (a Bus Stop within 3). Those three buildings open a rank earlier, at Town, so you can get ready: a School placed at Town already reaches the homes around it, its card says from when homes will want it, and the Town banner says what Borough brings. Even unprepared, reaching Borough never makes the city earn less: happiness drops at most from ×2 to about ×1.6 while the rank doubles everything.
+- **Village:** a Quarry cuts Stone, up to twice as much among rocks, which are its deposit (rocks of the land and rocks from the Decor tab count alike). A Fishing Hut catches more Food than a Farm Field but stands only by the water. A Park brings Leisure within 4 tiles and more Beauty than a Fountain; a Playground brings Leisure within 5 for little money.
+- **Town:** a Windmill makes nothing itself, but the Farm Fields within 4 tiles grow about 47% more (at most 75%). A Brickworks fires Stone into Bricks, uses power and works up to 50% better near Quarries. A Hamster Wheel Station (cheap, little power) and a Water Wheel (more power, by the water) join the Wind Turbine; each kind's price grows with its own count, so a mix is cheapest.
+- **Borough:** a Warehouse gives every material half its room again; a Trading Post sells surplus for its full value instead of half while you own one (a second adds nothing); a Water Tower brings Water within 10 tiles; a Solar Farm makes the most power.
+- **The shore.** The Fishing Hut and the Water Wheel stand only with water beside one of their sides: a lake, a river or the sea. Their pictures bring their own bit of water, so they look right on any side of it, and the plate beside the ghost says why they cannot go elsewhere.
+- **Materials in prices:** the School and the Trading Post cost Planks, the Clinic and the Brickworks Stone, the Water Tower and the Solar Farm Bricks, the Warehouse Planks and Bricks.
+- **Cards.** A building's card now says what it does for its neighbours (the Windmill's fields, the Quarry's Brickworks, the Warehouse's room) and, for a School, Clinic or Bus Stop at Town, from which rank homes will want it.
+- **Not yet.** The other buildings of ranks 3 and 4 in the content list (Orchard, Dairy Ranch, Mine, Steel Mill, Greenhouse, Tax Office, Bandstand, Library, Coal Plant) come with the content waves of M10, as the roadmap has them; the Fire and Police Stations come with trouble in M7.
+
+- ★ **A.** As built and shown on the review sheet `docs/art/review/m6-buildings.png`.
+- **B.** Change any of it: say which (for example the needs already opening with their buildings at Town, other numbers, or another look for a building).
+
+**Answer:** none yet; the default (A) is applied, as you asked for new questions.
 
 ### 68. The overlays: when they come, where their buttons are, and how they look
 Five overlays now show what the city is made of: Needs, Synergy, Beauty, Power and Productivity. These are the choices made:

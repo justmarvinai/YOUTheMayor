@@ -38,7 +38,7 @@ Higher tiers also cost materials. Material costs grow more slowly than coin cost
 materials(type, n) = ⌈amount(type) × growth(type) ^ (n ÷ 2)⌉        for each material of its bill
 ```
 
-As built in M6 (decision 66): Bakery 10 Wood, General Store 10 Planks, Sawmill 20 Wood, Workshop 25 Planks. The 30th Sawmill costs about 5 times the first one's Wood where its coins are about 27 times.
+As built in M6 (decisions 66 and 83): Bakery 10 Wood, General Store 10 Planks, Sawmill 20 Wood, Workshop 25 Planks, Windmill 15 Wood, Water Wheel 10 Planks, School 20 Planks, Trading Post 20 Planks, Clinic 20 Stone, Brickworks 25 Stone, Water Tower 20 Bricks, Solar Farm 10 Bricks, Warehouse 30 Planks and 20 Bricks. The 30th Sawmill costs about 5 times the first one's Wood where its coins are about 27 times.
 
 Demolishing refunds exactly what the last one cost, materials included, so building and removing is neutral. Undoing a demolition needs the coins and the materials back.
 
@@ -61,10 +61,10 @@ localMult = (1 + synergies) × (1 + road) × (1 + power) × (1 + beauty) × over
 
 | Term | Value |
 |---|---|
-| Synergies | Sum of the building's neighbour bonuses, each capped, and at most +150% together (`ECONOMY.synergy.cap`, decision 76). Each is cap × (1 − e^(−count × each ÷ cap)): about +each for the first, never quite the cap (decision 67). Now: a Lumber Camp counts trees within 3 tiles (+8% each, at most +100%); a Bakery counts Farm Fields, a Sawmill Lumber Camps and a Workshop Sawmills, each within 4 tiles (+25% each, at most +50%: about +20% for one, +32% for two). A works' synergies scale what it takes as well as what it makes. |
+| Synergies | Sum of the building's neighbour bonuses, each capped, and at most +150% together (`ECONOMY.synergy.cap`, decision 76). Each is cap × (1 − e^(−count × each ÷ cap)): about +each for the first, never quite the cap (decision 67). Now: a Lumber Camp counts trees within 3 tiles (+8% each, at most +100%); a Bakery counts Farm Fields, a Sawmill Lumber Camps, a Workshop Sawmills and a Brickworks Quarries, each within 4 tiles (+25% each, at most +50%: about +20% for one, +32% for two); a Quarry counts rocks within 3 tiles, of the land or placed (+20% each, at most +100%); a Farm Field counts Windmills within 4 tiles (+75% each, at most +75%: about +47% for one) (decision 83). A works' synergies scale what it takes as well as what it makes. |
 | Road | +25% if a road or lane touches the footprint |
-| Power | +100% × (supply ÷ demand, at most 1) for buildings that use power. Worked out for the whole city when something changes; a works also takes that much more of its inputs (decision 69). Now: a Wind Turbine supplies 10; the Bakery and the General Store use 1, the Sawmill 2, the Workshop 3, the Bank 4. |
-| Beauty | Up to +50%: 50% × (1 − e^(−points ÷ 8)). Points come from decorations within 3 tiles (a Flower Bed 2, a Well 3, a Fountain 6) and from nature: half a point for each tree or bush within 3 tiles, at most 4 (decision 72). |
+| Power | +100% × (supply ÷ demand, at most 1) for buildings that use power. Worked out for the whole city when something changes; a works also takes that much more of its inputs (decision 69). Now: a Hamster Wheel Station supplies 6, a Wind Turbine 10, a Water Wheel 12 and a Solar Farm 25; the Bakery and the General Store use 1, the Sawmill 2, the Workshop and the Brickworks 3, the Bank 4. |
+| Beauty | Up to +50%: 50% × (1 − e^(−points ÷ 8)). Points come from decorations within 3 tiles (a Flower Bed 2, a Well 3, a Fountain 6, a Park 8) and from nature: half a point for each tree or bush within 3 tiles, at most 4 (decision 72). |
 | Overclock | ×3 for 60 s after a manual repair, otherwise ×1 |
 
 **state** (what is wrong with it right now):
@@ -153,10 +153,14 @@ Needs as built in M6 (decisions 70 and 71; the numbers are starting values for M
 | Food | supply | Village | the stockpile: 0.005 a citizen a second; going short is hunger |
 | Power | supply | Town | the grid: the share of the demand it covers, 0 without a plant |
 | Goods | supply | Town | the stockpile: 0.002 a citizen a second |
+| Education | cover | Borough | a School within 6 tiles (decision 81) |
+| Health | cover | Borough | a Clinic within 6 tiles |
+| Transit | cover | Borough | a Bus Stop within 3 tiles |
 
+- Leisure is also met by a Park within 4 tiles or a Playground within 5, and Water by a Water Tower within 10.
 - A cover need is met when any tile of the home lies within the building's footprint widened by its radius (a square).
 - A supply need is met as far as the citizens had what they wanted in the last tick: between 0 and 1.
-- Education, Health and Transit come with the School, the Clinic and the Bus Stop later in M6; Safety, Culture and Shopping later.
+- The School, the Clinic and the Bus Stop open at Town, a rank before homes want what they bring (decision 81). Safety, Culture and Shopping come later.
 
 **From happiness to a factor** (for a home's rent, and for the city-wide multiplier using the population-weighted average):
 
@@ -212,6 +216,17 @@ The first chain (M6), per building at base, before multipliers:
 | Sawmill | 2 | 0.5 Wood | 0.25 Planks |
 | Workshop | 3 | 0.5 Planks | 0.2 Goods |
 | General Store (stock) | 2 | 0.1 Goods | its stock bonus |
+
+The second chain and the rest of ranks 2 to 4 (M6, decision 83):
+
+| Building | Rank | Takes a second | Gives a second |
+|---|---|---|---|
+| Quarry | 2 | | 0.5 Stone; +20% a rock within 3 tiles, at most +100% |
+| Fishing Hut (by the water) | 2 | | 0.6 Food |
+| Brickworks | 3 | 0.5 Stone | 0.25 Bricks; up to +50% near Quarries |
+| Windmill | 3 | | nothing; the Farm Fields within 4 tiles grow about 47% more |
+| Warehouse | 4 | | every material's room +50% of its own |
+| Trading Post | 4 | | while the city owns one, surplus sells for its full value (`sale` ×2); a second adds nothing |
 
 - The City Ledger opens at Village with the stockpile (question 64, decision 68). A line is amber while the buildings that use its material got less than they wanted. Its hint follows the chain down to the first material that is missing, and names the open type that makes it which the city owns most of, and how many more: the gap ÷ what one would make at the average spot of those the city has.
 

@@ -243,6 +243,17 @@ Milestone M6, "Management layer" (in progress):
   - They hold in a city of any size: in the test city of 100,000 buildings an overlay keeps a frame's work on the main thread under 2 ms at every zoom.
   - Two new icons: linked rings for Synergy and rising bars for Productivity.
 - One new question for the owner: 68, the overlays (when they come, where their buttons are and how they look). The default is applied.
+- **Fifteen new buildings for Village, Town and Borough** (review sheet `docs/art/review/m6-buildings.png`), each with its picture, a miniature for the build bar and its own little animation where it has one:
+  - **Village:** a **Quarry** cuts Stone, more among rocks (a rock from the Decor tab counts as well as one of the land); a **Fishing Hut** catches Food by the water; a **Park** brings Leisure and is prettier than a Fountain; a **Playground** brings Leisure cheaply, with a swing that swings.
+  - **Town:** a **Windmill** makes the Farm Fields around it grow about half as much again; a **Brickworks** fires Stone into Bricks and works better near a Quarry; a **School**, a **Clinic** and a **Bus Stop** bring Education, Health and Transit; a **Hamster Wheel Station** and a **Water Wheel** make power beside the Wind Turbine.
+  - **Borough:** a **Warehouse** gives every material half its room again; a **Trading Post** sells your surplus for its full value instead of half; a **Water Tower** brings Water ten tiles around; a **Solar Farm** makes the most power.
+- **Borough**, the fourth rank, needs 1,000 citizens and a School. From Borough, homes want three new needs: **Education, Health and Transit**. The School, the Clinic and the Bus Stop open a rank earlier, at Town, so you can get ready: a School placed at Town already reaches the homes around it, and the Town banner says what Borough will bring.
+- **By the water.** The Fishing Hut and the Water Wheel stand only with water beside them: a lake, a river or the sea. Their pictures bring their own bit of water, so they look right on any side of it. Away from the water the plate beside the ghost says why it cannot go there.
+- **Stone and Bricks in prices.** A Clinic and a Brickworks cost Stone; a Water Tower and a Solar Farm cost Bricks; a Warehouse costs Planks and Bricks.
+- **A card says what a building does for its neighbours.** A Windmill's card says how much more the fields near it grow, a Quarry's that it helps the Brickworks, a Warehouse's how much room it adds. A School at Town says that homes will want Education from Borough on.
+- Three new need icons: an open book for Education, a green cross on a white sign for Health (never a red one) and a bus for Transit.
+- A new tool for the art loop: `tools/scene.js` stands chosen buildings in the world by a road, and the ones that need the shore by a lake.
+- One new question for the owner: 69, the buildings of ranks 2 to 4, Borough's needs and the shore. The default is applied.
 
 ### Changed
 

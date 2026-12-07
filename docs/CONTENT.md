@@ -257,7 +257,7 @@ Population targets are placeholders until balancing. The twelve ranks are paced 
 | 1 | Hamlet | 0 | | Roads, building, bubbles, decorations |
 | 2 | Village | 50 | 1 Market Stall | Materials and the City Ledger (question 64), breakdowns and minigames, upgrades shop, land plots, first needs |
 | 3 | Town | 250 | 1 Fountain Plaza | Skill tree, power, requests board, first advisor, overlays, **City Watch and trouble** |
-| 4 | Borough | 1,000 | 1 School | Policies, brushes and blueprints, dilemmas, first disasters |
+| 4 | Borough | 1,000 | 1 School | Three new needs: Education, Health and Transit (decision 81); policies, brushes and blueprints, dilemmas, first disasters |
 | 5 | City | 5,000 | 1 landmark | Landmarks, festivals, new Town Hall look |
 | 6 | Big City | 25,000 | 3 needs at 80% | Trade, weather, photo mode |
 | 7 | Metropolis | 100,000 | 1 Stadium or Airport | Second biome content, tourists |
