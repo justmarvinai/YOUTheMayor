@@ -45,9 +45,11 @@ export class Particles {
   readonly boxes: number[] = [];
   /**
    * Boxes in a frame at most, about. When the chimneys on screen would draw more, the same share of them is
-   * left out every frame, chosen by a hash, so no chimney flickers. The performance settings change it.
+   * left out every frame, chosen by a hash, so no chimney flickers.
    */
   budget = 4000;
+  /** The share of the budget the performance setting allows (src/ui/quality.ts). */
+  scale = 1;
   private min = 1;
   private keep = 1;
   private cost = 0;
@@ -80,7 +82,8 @@ export class Particles {
       const kind = list[i] as number;
       if (this.seen(list, i, ox, oy)) this.cost += COST[kind] as number;
     }
-    this.keep = this.cost > this.budget ? this.budget / this.cost : 1;
+    const budget = this.budget * this.scale;
+    this.keep = this.cost > budget ? budget / this.cost : 1;
   }
 
   /**

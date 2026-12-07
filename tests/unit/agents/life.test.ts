@@ -316,6 +316,30 @@ describe('citizens', () => {
     expect(most).toBe(3);
   });
 
+  it('keep to the share of the budgets the performance setting allows; nobody over it vanishes', () => {
+    const life = new Life(town(), 7, sprite);
+    life.budget.people = 10;
+    life.budget.cars = 4;
+    run(life, 20);
+    const people = life.people;
+    expect(people).toBeGreaterThanOrEqual(7);
+    expect(life.cars).toBe(3);
+    life.scale = 0.5;
+    expect([life.wantedPeople, life.wantedCars]).toEqual([5, 2]);
+    // Those over the new budget go in at their doors as their trips end, not all at once.
+    run(life, 1);
+    expect(life.people).toBeGreaterThan(5);
+    run(life, 30);
+    let most = 0;
+    let cars = 0;
+    run(life, 30, () => {
+      most = Math.max(most, life.people);
+      cars = Math.max(cars, life.cars);
+    });
+    expect(most).toBe(5);
+    expect(cars).toBe(2);
+  });
+
   it('do the same with the same seed', () => {
     const trace = (seed: number): number[] => {
       const life = new Life(town(), seed, sprite);

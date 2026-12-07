@@ -163,6 +163,8 @@ export class Boat {
 
 export class Boats {
   readonly budget = { boats: 40 };
+  /** The share of the budget the performance setting allows (src/ui/quality.ts). */
+  scale = 1;
   private readonly world: World;
   private readonly rng: () => number;
   private readonly boats: Boat[] = [];
@@ -209,7 +211,7 @@ export class Boats {
 
   /** How many boats the water around the camera calls for. */
   get wanted(): number {
-    return Math.min(this.budget.boats, Math.round(BOATS_PER_ROOT * Math.sqrt(this.water)));
+    return Math.min(Math.round(this.budget.boats * this.scale), Math.round(BOATS_PER_ROOT * Math.sqrt(this.water)));
   }
 
   /** For tests: every boat. */

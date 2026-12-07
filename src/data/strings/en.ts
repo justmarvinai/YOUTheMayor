@@ -377,6 +377,9 @@ export const en = {
   'debug.jobs': 'Worker jobs {pending}',
   'debug.world': '{buildings} buildings   {chunks} chunks',
   'debug.camera': 'Tile {x}, {y}',
+  'debug.quality': 'Detail {share}% ({mode})   what moves {moving} ms',
+  'debug.quality.auto': 'automatic',
+  'debug.quality.fixed': 'fixed',
 
   // The development page of milestone M1: the art toolkit. It is reached with ?view=art.
   'dev.world': 'Back to the world',

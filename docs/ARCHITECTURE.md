@@ -89,7 +89,7 @@ src/
                          Plain DOM: worldpage.ts (the game page), juice.ts (bubbles, flying coins, numbers,
                          confetti and fireworks on two canvases), title.ts (the temporary title screen of
                          M4), tools.ts (the build tools, the ghost and the land overlay), thought.ts (a
-                         clicked citizen's thought bubble), pointer.ts and
+                         clicked citizen's thought bubble), quality.ts (the automatic performance setting), pointer.ts and
                          wheel.ts (mouse, touch and wheel), saving.ts (the page's saves: autosave, slots,
                          export and import), savepanel.ts (the temporary save panel of M3), devpage.ts (the
                          sprite sheets, at `?view=art`)
@@ -270,6 +270,7 @@ How it is built (M5):
 - `render/live.ts` is the live layer: instance lists filled anew each frame, drawn in the same shadow, object and glow passes as the regions, with positions relative to a region corner near the view so they fit the 16-bit instance format anywhere in an endless world. It is filled at every zoom: far out (beyond 1/2) only its objects are drawn, after the region pictures and without the depth test, and lit at night. A second one, the high layer (`FrameInput.aloft`), holds what flies over everything and is drawn with the sky.
 - `agents/boats.ts` puts boats on the water around the camera at every zoom, as many as the water there calls for (decision 60). The water is counted per chunk once and cached, since it never changes; a boat looks only at the tile ahead of its bow, once for every tile it moves into.
 - `agents/blimp.ts` is the blimp: one object with a timer, which crosses the screen now and then and is drawn into the high layer.
+- `ui/quality.ts` is the automatic performance setting (decision 62): a level of 100%, 70%, 50% or 35% that the page passes to the `scale` of `Life`, `Boats` and `Particles`, which multiplies their budgets. Every frame it is given the time since the last frame and the main-thread time spent on what moves: the updates, timed by the page, and the renderer's `movingMs` for filling the moving layers and working out the particles. It steps down only when what moves is a real part of a slow frame, and works out from that cost whether a step up would fit.
 
 ## 6. Content as data
 

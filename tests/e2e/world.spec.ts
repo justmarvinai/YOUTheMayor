@@ -560,3 +560,43 @@ test('boats come out on the water at every zoom, and the blimp crosses over ever
   expect(sea.dry).toBe(0);
   expect(errors).toEqual([]);
 });
+
+/** What the performance setting test reaches: the setting, and the budgets it scales. */
+interface QualityHandle extends WaterHandle {
+  quality: { auto: boolean; share: number };
+  life: { scale: number };
+  boats: WaterHandle['boats'] & { scale: number };
+  renderer: WorldHandle['renderer'] & { particles: { scale: number } };
+}
+
+test('the performance setting scales the people, traffic, boats and smoke; a test page keeps the full budgets', async ({
+  page,
+}) => {
+  // Far out over the open sea the water calls for more boats than a third of their budget.
+  const read = (): Promise<{ auto: boolean; shares: number[]; boats: number }> =>
+    page.evaluate(() => {
+      const mm = (window as unknown as { mm: QualityHandle }).mm;
+      return {
+        auto: mm.quality.auto,
+        shares: [mm.quality.share, mm.life.scale, mm.boats.scale, mm.renderer.particles.scale],
+        boats: mm.boats.wanted,
+      };
+    });
+  const sea = 'life=1&x=300&y=-30&zoom=0.25&day=0.3';
+  const debug = page.locator('.hud-debug');
+  const first = await openWorld(page, sea);
+  await page.waitForFunction(() => (window as unknown as { mm: QualityHandle }).mm.boats.wanted > 20);
+  expect(await read()).toMatchObject({ auto: false, shares: [1, 1, 1, 1] });
+  await expect(debug).toContainText('Detail 100% (fixed)');
+
+  const fixed = await openWorld(page, `${sea}&quality=0.35`);
+  await page.waitForFunction(() => (window as unknown as { mm: QualityHandle }).mm.boats.wanted > 0);
+  // 40 boats at most, and a third of that.
+  expect(await read()).toEqual({ auto: false, shares: [0.35, 0.35, 0.35, 0.35], boats: 14 });
+  await expect(debug).toContainText('Detail 35% (fixed)');
+
+  const auto = await openWorld(page, `${sea}&quality=auto`);
+  expect((await read()).auto).toBe(true);
+  await expect(debug).toContainText('(automatic)');
+  expect([...first.errors, ...fixed.errors, ...auto.errors]).toEqual([]);
+});

@@ -69,6 +69,11 @@ export interface FrameInput {
 export interface RenderStats {
   /** Milliseconds of main-thread time spent in the last `render` call. */
   cpuMs: number;
+  /**
+   * The part of it spent on what moves: filling the moving layers (citizens, traffic, boats, the blimp) and the
+   * particles. The performance setting weighs it (src/ui/quality.ts).
+   */
+  movingMs: number;
   drawCalls: number;
   /** Sprite instances and pictures submitted. */
   instances: number;
@@ -133,6 +138,7 @@ const DOT_PALETTE = new Float32Array(
 export class Renderer {
   readonly stats: RenderStats = {
     cpuMs: 0,
+    movingMs: 0,
     drawCalls: 0,
     instances: 0,
     groundTiles: 0,
@@ -336,6 +342,7 @@ export class Renderer {
     s.sceneHeight = view.height;
 
     const visible = s.far ? this.prepareFar(view) : this.prepareLive(view);
+    const movingAt = performance.now();
     const live = this.live;
     live.begin(view);
     if (input.live) input.live(live);
@@ -348,6 +355,7 @@ export class Renderer {
     this.highObjects.set(high.objects, true);
     this.highShadows.set(high.shadows, true);
     this.highGlows.set(high.glows, true);
+    s.movingMs = performance.now() - movingAt;
 
     this.target.resize(view.width, view.height);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.target.fbo);
@@ -617,15 +625,17 @@ export class Renderer {
 
   /** Smoke, dust and sparks over everything that stands, see-through, under the grade (art bible section 13). */
   private drawParticles(view: View, visible: readonly RegionSlot[], time: number): void {
+    const at = performance.now();
     const p = this.particles;
     p.begin(view, view.step);
     for (const slot of visible) p.measure(slot.emitters, slot.rx * REGION_PX, slot.ry * REGION_PX);
     for (const slot of visible) p.emit(slot.emitters, slot.rx * REGION_PX, slot.ry * REGION_PX, time, this.world.now);
-    if (!p.count) return;
-    const gl = this.gl;
     const bx = this.live.x;
     const by = this.live.y;
-    this.particleBoxes.set(p.boxes, BOX, bx, by);
+    if (p.count) this.particleBoxes.set(p.boxes, BOX, bx, by);
+    this.stats.movingMs += performance.now() - at;
+    if (!p.count) return;
+    const gl = this.gl;
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     this.rect

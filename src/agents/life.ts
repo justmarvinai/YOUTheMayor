@@ -248,6 +248,8 @@ interface Home extends Entrance {
 export class Life {
   readonly graph: RoadGraph;
   readonly budget: LifeBudget = { people: 400, cars: 200 };
+  /** The share of the budgets the performance setting allows (src/ui/quality.ts). */
+  scale = 1;
   /** Agents that went into a building since the start: for tests. */
   entered = 0;
   /** The person the mayor is talking to, who stands still meanwhile; null for none. */
@@ -344,13 +346,18 @@ export class Life {
   get wantedPeople(): number {
     const byPeople = PEOPLE_PER_ROOT * Math.sqrt(this.pop) + PEOPLE_SHARE * this.pop;
     const room = (this.ways.length + this.strollers * 8) / TILES_PER_PERSON;
-    return Math.min(this.budget.people, Math.round(Math.min(byPeople, room)));
+    return Math.min(this.most(PERSON), Math.round(Math.min(byPeople, room)));
   }
 
   /** How many cars the population and the roads around the camera call for. */
   get wantedCars(): number {
     const byPeople = CARS_PER_ROOT * Math.sqrt(this.pop) + CARS_SHARE * this.pop;
-    return Math.min(this.budget.cars, Math.round(Math.min(byPeople, this.drives.length / TILES_PER_CAR)));
+    return Math.min(this.most(CAR), Math.round(Math.min(byPeople, this.drives.length / TILES_PER_CAR)));
+  }
+
+  /** The most people or vehicles that may be about: the budget, scaled by the performance setting. */
+  private most(kind: number): number {
+    return Math.round((kind === PERSON ? this.budget.people : this.budget.cars) * this.scale);
   }
 
   /** Move everyone on by `dt` seconds, bring agents out where they are wanted and take away those out of sight. */
@@ -738,7 +745,7 @@ export class Life {
 
   /** An agent from the pool, set up as a person or as a vehicle of kind `vk`; undefined over the budget. */
   private take(kind: number, vk = 0): Agent | undefined {
-    if (kind === PERSON ? this.nPeople >= this.budget.people : this.nCars >= this.budget.cars) return undefined;
+    if ((kind === PERSON ? this.nPeople : this.nCars) >= this.most(kind)) return undefined;
     let a = this.agents[this.count];
     if (!a) {
       a = new Agent();

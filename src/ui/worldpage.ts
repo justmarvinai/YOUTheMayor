@@ -27,6 +27,7 @@ import { el } from './dom';
 import { Hud, type ScreenBox } from './hud/hud';
 import { Juice } from './juice';
 import { attachPointer } from './pointer';
+import { type Quality, qualityFrom } from './quality';
 import { SavePanel } from './savepanel';
 import { Saving } from './saving';
 import { ThoughtBubble } from './thought';
@@ -68,6 +69,8 @@ export interface TestHandle {
   /** The boats on the water and the blimp, or null with ?life=0. */
   readonly boats: Boats | null;
   readonly blimp: Blimp | null;
+  /** The performance setting: the share of the budgets of people, traffic, boats and smoke. */
+  readonly quality: Quality;
   /** Resolves when nothing is being loaded, built or painted any more. */
   settled(): Promise<void>;
   /**
@@ -96,7 +99,8 @@ function button(label: string, onclick: () => void, cls = '', title?: string): H
  *   seed, x, y (tiles), zoom, day (0..1, stops the clock), t (seconds, stops animation), sky=0,
  *   stress (number of buildings, in a test city where all land is open), hud=0, test=1, debug=1,
  *   bubbles=0 (the economy is not told what is on screen, so no bubble ever comes between a click and the map),
- *   title=0 (no title screen: play starts at once), life=0 (no citizens, traffic or smoke: pixel tests)
+ *   title=0 (no title screen: play starts at once), life=0 (no citizens, traffic or smoke: pixel tests),
+ *   quality (auto, or a share of the budgets of what moves such as 0.5; a test page keeps the full budgets)
  * Without them the page shows the title screen over the city played last, or over a new one (with ?test=1 always
  * the same one). With `seed` or `stress` it shows the city asked for, plays it at once and does not touch the
  * saves.
@@ -132,6 +136,7 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
   let boats: Boats | null = null;
   let blimp: Blimp | null = null;
   const lively = q.get('life') !== '0';
+  const quality = qualityFrom(q.get('quality'), testing);
 
   const sizeTo = (c: HTMLCanvasElement, w: number, h: number): void => {
     if (c.width !== w || c.height !== h) {
@@ -376,7 +381,7 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
   window.addEventListener('blur', () => keys.clear());
 
   // ── panels ──
-  const lines = Array.from({ length: 9 }, () => el('div', {}));
+  const lines = Array.from({ length: 10 }, () => el('div', {}));
   const debug = el('div', { class: 'panel hud-debug' }, ...lines);
   const zoomLabel = el('span', { class: 'hud-label' });
   const syncZoom = (): void => {
@@ -620,8 +625,9 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     const c = city as City;
     const r = renderer as Renderer;
     const cv = canvas as HTMLCanvasElement;
-    const dt = Math.min(0.25, (now - last) / 1000);
-    frameMs.push(now - last);
+    const interval = now - last;
+    const dt = Math.min(0.25, interval / 1000);
+    frameMs.push(interval);
     if (frameMs.length > 240) frameMs.shift();
     last = now;
     if (state.animate) state.time += dt;
@@ -677,12 +683,18 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     tools.draw(r.overlay, view, state.time);
     // People and cars live at close zoom only; far out the traffic is dots. Boats and the blimp are seen at every zoom.
     const people = life && view.step <= LIFE_STEP ? life : null;
+    // What moves keeps to the share of its budgets that the performance setting allows.
+    const share = quality.share;
+    if (life) life.scale = share;
+    if (boats) boats.scale = share;
+    r.particles.scale = share;
     const lifeAt = performance.now();
     const moving = state.animate ? dt : 0;
     people?.update(moving, view);
     boats?.update(moving, view);
     blimp?.update(moving, view);
-    lifeMs.push(performance.now() - lifeAt);
+    const lifeTook = performance.now() - lifeAt;
+    lifeMs.push(lifeTook);
     if (lifeMs.length > 240) lifeMs.shift();
     const far = view.step > LIFE_STEP;
     r.render({
@@ -725,6 +737,8 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     const s = r.stats;
     cpuMs.push(s.cpuMs);
     if (cpuMs.length > 240) cpuMs.shift();
+    // Not while the stress city is being built: that takes most of every frame on purpose.
+    if (!building) quality.count(interval, lifeTook + s.movingMs);
 
     const busy =
       s.pending > 0 ||
@@ -769,6 +783,11 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
           chunks: c.world.chunkCount.toLocaleString('en'),
         }),
         t('debug.camera', { x: Math.floor(camera.x / TS), y: Math.floor(camera.y / TS) }),
+        t('debug.quality', {
+          share: Math.round(quality.share * 100),
+          mode: t(quality.auto ? 'debug.quality.auto' : 'debug.quality.fixed'),
+          moving: quality.movingMs.toFixed(1),
+        }),
       ];
       lines.forEach((line, i) => {
         line.textContent = text[i] ?? '';
@@ -807,6 +826,7 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
       get blimp() {
         return blimp;
       },
+      quality,
       settled,
       timings: () => ({ frame: [...frameMs], cpu: [...cpuMs], life: [...lifeMs] }),
       stress,

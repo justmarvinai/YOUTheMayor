@@ -33,9 +33,10 @@ function boxes(p: Particles): Box[] {
 }
 
 /** What one list of emitters draws at `time` seconds (and `now` milliseconds of world time). */
-function draw(list: number[], time: number, now = 0, step = 1, budget = 4000): Box[] {
+function draw(list: number[], time: number, now = 0, step = 1, budget = 4000, scale = 1): Box[] {
   const p = new Particles();
   p.budget = budget;
+  p.scale = scale;
   p.begin(VIEW, step);
   p.measure(list, 0, 0);
   p.emit(list, 0, 0, time, now);
@@ -130,6 +131,8 @@ describe('particles', () => {
     const columns = (out: Box[]): Set<number> => new Set(out.map((b) => Math.round((b.x + 400) / 40)));
     const a = columns(some);
     for (const c of columns(draw(list, 10.5, 0, 1, 2000))) expect(a.has(c) || a.has(c - 1)).toBe(true);
+    // The performance setting scales the budget.
+    expect(draw(list, 10, 0, 1, 4000, 0.5)).toEqual(some);
   });
 });
 

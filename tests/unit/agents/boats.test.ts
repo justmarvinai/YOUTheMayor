@@ -62,6 +62,20 @@ describe('boats', () => {
     expect(most).toBe(wanted);
   });
 
+  it('keep to the share of the budget the performance setting allows', () => {
+    const boats = new Boats(world(SEA), 5, sprite);
+    boats.update(1 / 30, SEA);
+    expect(boats.wanted).toBeGreaterThanOrEqual(10);
+    boats.budget.boats = 16;
+    boats.scale = 0.5;
+    expect(boats.wanted).toBe(8);
+    let most = 0;
+    run(boats, SEA, 120, () => {
+      most = Math.max(most, boats.boatCount);
+    });
+    expect(most).toBe(8);
+  });
+
   it('keep big ships for wide water, and to a share of the boats', () => {
     const w = world(SEA, BAY);
     const sea = new Boats(w, 6, sprite);
