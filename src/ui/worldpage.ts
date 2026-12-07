@@ -257,6 +257,10 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
       hud?.bump();
       hudAt = 0;
     },
+    evolve: (id) => {
+      tools.evolve(id);
+      hudAt = 0;
+    },
   });
 
   /** Show a city: a fresh canvas and renderer for its world. False if this browser cannot draw it. */

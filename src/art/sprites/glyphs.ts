@@ -263,3 +263,53 @@ export function glyph(name: GlyphName): Pix {
   p.outline(0.2);
   return p;
 }
+
+// ── the citizens' mood ────────────────────────────────────────────────────────────────
+// A face on a disc in the mood's colour, lit from the top-left: green with a wide smile and smiling eyes, gold with a
+// straight mouth, red with a frown. The HUD shows the city's, a home's card shows its own.
+export const FACES = ['happy', 'content', 'unhappy'] as const;
+export type Face = (typeof FACES)[number];
+
+const FACE_MAPS: Readonly<Record<Face, readonly string[]>> = {
+  happy: [
+    '  llbb  ',
+    ' lllbbb ',
+    'llebbebb',
+    'llbbbbbs',
+    'lebbbbes',
+    'bbeeeebs',
+    ' bbbbss ',
+    '  ssss  '],
+  content: [
+    '  llbb  ',
+    ' lllbbb ',
+    'llebbebb',
+    'llebbebs',
+    'lbbbbbbs',
+    'bbeeeebs',
+    ' bbbbss ',
+    '  ssss  '],
+  unhappy: [
+    '  llbb  ',
+    ' lllbbb ',
+    'llebbebb',
+    'llebbebs',
+    'lbbbbbbs',
+    'bbbeebss',
+    ' bebbes ',
+    '  ssss  '],
+};
+
+/** Each mood's light, body and shade. */
+const FACE_RAMP: Readonly<Record<Face, readonly [string, string, string]>> = {
+  happy: [PAL.leaf[5], PAL.leaf[4], PAL.leaf[3]],
+  content: [PAL.gold[4], PAL.gold[3], PAL.gold[2]],
+  unhappy: [PAL.red[4], PAL.red[3], PAL.red[2]],
+};
+
+export function face(name: Face): Pix {
+  const [l, b, s] = FACE_RAMP[name];
+  const p = new Pix(10, 10).map(FACE_MAPS[name], { l, b, s, e: ICON_PAL.e }, 1, 1);
+  p.outline(0.2);
+  return p;
+}

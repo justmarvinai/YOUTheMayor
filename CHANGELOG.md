@@ -202,6 +202,21 @@ Milestone M6, "Management layer" (in progress):
   - Two new icons: a drop of water and a balloon for Leisure.
 - **Trees and bushes are pretty.** Every tree or bush within 3 tiles of a building that earns or makes something adds a little Beauty: half a point each, at most 4 points (about +20%). A cottage at the edge of the wood earns a little more; clearing the trees is always allowed and only gives up that bonus.
 - One new question for the owner: 65, the first needs (which come when, how far a Well and a Fountain reach, how much citizens eat, and Beauty from nature). The defaults are applied.
+- **Happiness** arrives at Village with the needs (review sheet `docs/art/review/m6-happiness.png`).
+  - Every home is happy from 0 to 100. It starts at 50, its needs met raise it toward 100, and hunger (up to 20) and a brownout (up to 10) lower it. A need the city supplies counts as far as it is supplied.
+  - A home's happiness scales its rent: ×0.6 at 0, ×1 at 50, ×2 at 100. The citizens' average scales everything the city earns and makes in the same way, so a happy city earns up to twice as much and an unhappy one never less than 60%.
+  - A new plate in the top bar shows the citizens' happiness with a face: it smiles from 75, frowns below 40 and is content between. Its tip says what happiness multiplies and where it comes from.
+  - A home's card has a Happiness line among its multipliers, its City line says what the citizens' happiness adds, and its row of needs ends with the home's own face.
+  - A Hamlet's homes want nothing yet: they stay at 50 and nothing changes there.
+- **Homes evolve.** A Cottage with two of its needs met in full can become a **Townhouse** in its place, for 100 coins and 10 Wood: 12 citizens instead of 4, who each pay a little more rent. Each Townhouse after the first costs a little more.
+  - Apartments (from Borough, 4 needs met) and the Glass Tower (from Big City, 6) follow the same way.
+  - A home's card shows its next tier with its picture: what it gains, how many of the needs it takes are met (with a tick or an alert), and a gold Evolve button with the price, faded until it can evolve, with what is missing. A tier of a later rank says when it comes.
+  - A small arrow bubble floats over up to four homes on screen that can evolve now. A click on it evolves the home.
+  - The new home pops in with its dust, its new citizens rise over it as "+8" in teal sparkles, and the status line says "Townhouse! 8 more citizens moved in." Ctrl+Z takes it back.
+  - Homes never go back down. Demolishing an evolved home gives back its fee and what it took to get there, so trying things out costs nothing.
+  - New art: miniatures of the Townhouse, the Apartments and the Glass Tower, three faces and the arrow bubble. No existing sprite changed.
+- Fixed: the pictures in a building's card and in the upgrades panel were drawn at one and a half times their size, which smudges pixels. They are at twice their size now, like every other picture in the interface.
+- One new question for the owner: 66, how homes evolve (which needs count, the fee, the arrow bubbles and the faces). The defaults are applied.
 
 ### Changed
 

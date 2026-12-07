@@ -726,6 +726,15 @@ canvas,
   min-width: 28px;
 }
 
+/* The citizens' happiness: its face, and the number in green while they are happy, in red while they are not. */
+.pill-mood.is-happy .topbar-mood {
+  color: var(--good);
+}
+
+.pill-mood.is-unhappy .topbar-mood {
+  color: var(--bad);
+}
+
 /* A material of the stockpile: from Village a line along the bottom of its plate says how full its room is, in
    gold once it is full and the surplus sells. Whole art pixels: 2 CSS px high. Its icon and count open the City
    Ledger once the city has it; the count is amber while the material is short. */
@@ -986,8 +995,11 @@ canvas,
   flex-direction: column;
 }
 
+/* A miniature on its slot: two CSS pixels to an art pixel, as everywhere in the interface (art bible rule 4: whole
+   zoom steps only). */
 .card-art,
-.upgrade-art {
+.upgrade-art,
+.evolve-art {
   display: block;
   flex: none;
   width: 60px;
@@ -999,10 +1011,11 @@ canvas,
 }
 
 .card-mini,
-.upgrade-mini {
+.upgrade-mini,
+.evolve-mini {
   display: block;
-  width: 36px;
-  height: 36px;
+  width: 48px;
+  height: 48px;
   margin: -6px;
   image-rendering: pixelated;
 }
@@ -1053,6 +1066,43 @@ canvas,
 /* A need that is not met keeps its colour, so it is still plain which it is, but fades; its badge says the rest. */
 .need-chip.is-unmet .need-icon {
   opacity: 0.5;
+}
+
+/* The home's happiness as a face, at the end of its row of needs. */
+.card-face {
+  margin-left: auto;
+}
+
+.card-face.has-tip > .tip {
+  left: auto;
+  right: 0;
+}
+
+/* A home's next tier: its miniature on a slot beside what it gains and takes. A tier of a later rank is faded, as
+   an item the city cannot pay for yet is in the build bar. */
+.card-evolve {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.card-evolve.is-locked .evolve-mini {
+  filter: saturate(45%) brightness(80%);
+}
+
+.evolve-text {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The Evolve button carries its fee: the coins, then each material, as the build bar's price plate does. */
+.evolve-btn > .evolve-price {
+  margin-left: 6px;
+}
+
+.evolve-btn:disabled > .short {
+  color: var(--bad);
 }
 
 .need-mark {

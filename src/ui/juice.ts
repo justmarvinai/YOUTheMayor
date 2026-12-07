@@ -1,26 +1,28 @@
-// The game's feel (docs/UI_UX.md section 6; art bible sections 12 and 13): bonus bubbles over buildings, numbers
-// that float up where something was earned, coins flying to the counter, sparkles for a count milestone, and
-// confetti and fireworks for a new City Rank.
+// The game's feel (docs/UI_UX.md section 6; art bible sections 12 and 13): bonus bubbles over buildings, a wheat
+// bubble over a ripe field and an arrow over a home that can evolve, numbers that float up where something was
+// earned, coins flying to the counter, sparkles for a count milestone and an evolved home, and confetti and
+// fireworks for a new City Rank.
 //
 // It draws on two 2D canvases of its own, never on the world's: `canvas` lies over the city and under the HUD,
 // for what belongs to a place in the city; `top` lies over everything, for coins on their way to the counter and
 // confetti over the whole screen. Neither takes the pointer: the page asks `claim` whether a press hit a bubble.
 //
-// A frame looks at a handful of things: the bubbles (a few), a few dozen fields on screen, the numbers in the
-// air. Everything here is for show, so it may use Math.random().
+// A frame looks at a handful of things: the bubbles (a few), a few dozen fields and a few homes on screen, the
+// numbers in the air. Everything here is for show, so it may use Math.random().
 import { PAL, type Ramp } from '../art/palette';
 import type { Art } from '../art/registry';
 import type { Sprite } from '../art/sprite';
 import { type Decimal, ZERO } from '../core/decimal';
 import { TS } from '../core/units';
-import { BUILDINGS, type BuildingDef } from '../data/buildings';
+import { BUILDINGS, type BuildingDef, EVOLVES_TO } from '../data/buildings';
 import { ECONOMY } from '../data/economy';
 import { MATERIAL_DEFS } from '../data/materials';
 import { t } from '../data/strings';
 import { type Camera, worldToScreen } from '../render/camera';
+import { evolveProblem } from '../sim/actions';
 import type { City } from '../sim/city';
 import type { EconomyEvent } from '../sim/economy';
-import { small } from './fmt';
+import { fmt, small } from './fmt';
 import { UI_SCALE } from './theme';
 
 /** How long a number floats, in milliseconds, and how far it rises, in bubble pixels. */
@@ -33,6 +35,12 @@ const BUBBLE_LIFT = 8;
 /** Fields on screen that are watched for ripeness, and wheat bubbles shown at once. */
 const FIELDS_MAX = 64;
 const WHEAT_MAX = 6;
+/**
+ * Homes on screen that are looked at, once a second, for one that can evolve now, and arrows shown at once: a
+ * few are an invitation, more would be clutter (the card of any home says the same).
+ */
+const HOMES_SCANNED = 256;
+const UP_MAX = 4;
 /** Coins that fly from a popped bubble, how long each flies and how far apart they leave, in milliseconds. */
 const COINS_PER_POP = 6;
 /** Coins in the shower of a return after time away. */
@@ -68,9 +76,11 @@ export interface JuiceHost {
   counter(): [number, number] | null;
   /** A coin reached the counter. */
   landed(): void;
+  /** The arrow over a home was pressed: evolve the home. */
+  evolve(id: number): void;
 }
 
-/** A bubble on screen as it was drawn last, in canvas pixels: a coin bubble's key, or a ripe field. */
+/** A bubble on screen as it was drawn last, in canvas pixels: a coin bubble's key, a ripe field, or a home. */
 interface Hit {
   x: number;
   y: number;
@@ -78,6 +88,7 @@ interface Hit {
   h: number;
   bubble: number;
   field: number;
+  home: number;
 }
 
 interface Floater {
@@ -167,6 +178,8 @@ export class Juice {
   /** The bubbles drawn last frame, the front one last. */
   private rects: Hit[] = [];
   private readonly fields: number[] = [];
+  /** Homes on screen that could evolve at the last look. */
+  private readonly homes: number[] = [];
   private fieldsAt = Number.NEGATIVE_INFINITY;
   private last = 0;
   private drawn = false;
@@ -220,6 +233,7 @@ export class Juice {
     this.rockets.length = 0;
     this.rects = [];
     this.fields.length = 0;
+    this.homes.length = 0;
     this.fieldsAt = Number.NEGATIVE_INFINITY;
   }
 
@@ -239,7 +253,8 @@ export class Juice {
     if (!hit) return false;
     const eco = this.host.city().economy;
     if (hit.bubble >= 0) eco.pop(hit.bubble);
-    else eco.harvest(hit.field);
+    else if (hit.field >= 0) eco.harvest(hit.field);
+    else this.host.evolve(hit.home);
     // Gone until the next frame draws what is left, so a second press cannot pop it again.
     this.rects = this.rects.filter((r) => r !== hit);
     return true;
@@ -284,6 +299,13 @@ export class Juice {
       if (!at) return;
       this.float(at, 0, t('number.times', { value: ECONOMY.milestones.factor }), this.colour.title, null);
       this.sparkle(at[0], at[1], PAL.gold, 16, 22);
+    } else if (e.kind === 'evolve') {
+      // The new tier pops in with its dust (the renderer's own); its new citizens rise over it in teal sparkles.
+      const at = this.anchor(city, e.entity);
+      if (!at) return;
+      const gain = (BUILDINGS[e.to]?.home?.citizens ?? 0) - (BUILDINGS[e.from]?.home?.citizens ?? 0);
+      this.float(at, 0, t('number.gain', { value: fmt(gain) }), this.colour.food, 'icon.pop');
+      this.sparkle(at[0], at[1], PAL.teal, 20, 26);
     }
   }
 
@@ -445,20 +467,28 @@ export class Juice {
     const k = this.host.ratio();
     const bz = this.bubbleScale(k);
 
-    // The fields on screen, looked for once a second among the buildings the economy was told are on screen.
+    // The fields on screen, and the homes that could evolve, looked for once a second among the buildings the
+    // economy was told are on screen.
     if (now - this.fieldsAt > 1000) {
       this.fieldsAt = now;
       this.fields.length = 0;
+      this.homes.length = 0;
+      let homes = 0;
       for (const id of eco.visible) {
-        if (!(BUILDINGS[e.def[id] as number] as BuildingDef).grow) continue;
-        this.fields.push(id);
-        if (this.fields.length >= FIELDS_MAX) break;
+        const d = e.def[id] as number;
+        if ((BUILDINGS[d] as BuildingDef).grow) {
+          if (this.fields.length < FIELDS_MAX) this.fields.push(id);
+        } else if ((EVOLVES_TO[d] as number) >= 0 && homes < HOMES_SCANNED && this.homes.length < UP_MAX) {
+          homes++;
+          if (evolveProblem(city, id) === null) this.homes.push(id);
+        }
+        if (this.fields.length >= FIELDS_MAX && (homes >= HOMES_SCANNED || this.homes.length >= UP_MAX)) break;
       }
     }
-    const shown: [wx: number, wy: number, bubble: number, field: number][] = [];
+    const shown: [wx: number, wy: number, bubble: number, field: number, home: number][] = [];
     for (const b of eco.bubbles.values()) {
       const at = this.anchor(city, b.entity);
-      if (at) shown.push([at[0], at[1], b.key, -1]);
+      if (at) shown.push([at[0], at[1], b.key, -1, -1]);
     }
     let wheat = 0;
     for (const id of this.fields) {
@@ -466,8 +496,16 @@ export class Juice {
       if (!e.alive(id) || !eco.stage(id).ripe) continue;
       const at = this.anchor(city, id);
       if (!at) continue;
-      shown.push([at[0], at[1], -1, id]);
+      shown.push([at[0], at[1], -1, id, -1]);
       wheat++;
+    }
+    // A home's arrow goes as soon as it cannot evolve any more, and gives way to a coin bubble over the same home.
+    for (const id of this.homes) {
+      if (!e.alive(id) || (EVOLVES_TO[e.def[id] as number] as number) < 0 || evolveProblem(city, id) !== null) continue;
+      let covered = false;
+      for (const b of eco.bubbles.values()) if (b.entity === id) covered = true;
+      const at = covered ? null : this.anchor(city, id);
+      if (at) shown.push([at[0], at[1], -1, -1, id]);
     }
 
     this.updateSparks(now, dt);
@@ -509,15 +547,16 @@ export class Juice {
     const t = now / 1000;
     const coin = this.host.art.sprites.get('bubble.coin');
     const grain = this.host.art.sprites.get('bubble.wheat');
-    for (const [wx, wy, key, field] of shown) {
-      const s = key >= 0 ? coin : grain;
+    const up = this.host.art.sprites.get('bubble.up');
+    for (const [wx, wy, key, field, home] of shown) {
+      const s = key >= 0 ? coin : field >= 0 ? grain : up;
       if (!s) continue;
       const [sx, sy] = worldToScreen(cam, W, H, wx, wy);
-      const bob = Math.round(Math.sin(t * 3.2 + (key >= 0 ? key : field) * 1.7) * 1.4);
+      const bob = Math.round(Math.sin(t * 3.2 + (key >= 0 ? key : field >= 0 ? field : home) * 1.7) * 1.4);
       const x = Math.round(sx - 8 * bz);
       const y = Math.round(sy) + (bob - 14) * bz;
       g.drawImage(s.c, x, y, s.w * bz, s.h * bz);
-      this.rects.push({ x: x - 4 * bz, y: y - 4 * bz, w: (s.w + 8) * bz, h: (s.h + 8) * bz, bubble: key, field });
+      this.rects.push({ x: x - 4 * bz, y: y - 4 * bz, w: (s.w + 8) * bz, h: (s.h + 8) * bz, bubble: key, field, home });
     }
 
     // Numbers, with the pixel font at 1, 2 or 3 of the interface's pixels by zoom.

@@ -393,13 +393,15 @@ export function evolve(city: City, id: number): Change | Problem {
   const before = record(w, id);
   const variant = pickVariant(city, def);
   w.remove(id);
-  if (w.place(to, before.x, before.y, variant, w.now, before.cond) < 0) {
+  const at = w.place(to, before.x, before.y, variant, w.now, before.cond);
+  if (at < 0) {
     // Every tier has the same footprint, so it fits; if the world disagrees, the home must not be lost.
     w.restore(before.def, before.x, before.y, before.variant, before.cond);
     return 'blocked';
   }
   eco.pay(fee);
   eco.spend(stock);
+  eco.events.push({ kind: 'evolve', entity: at, from: before.def, to });
   return change({
     removed: [before],
     added: [{ def: to, x: before.x, y: before.y, variant, cond: before.cond }],

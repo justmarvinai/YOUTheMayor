@@ -2,7 +2,7 @@
 
 ## Status
 
-**Three questions are open: 63**, when the interface gets its game look, **64**, when the City Ledger opens, **and 65**, the first needs. Their recommended defaults are applied until you say otherwise. Milestone M6 (management layer) is in development.
+**Four questions are open: 63**, when the interface gets its game look, **64**, when the City Ledger opens, **65**, the first needs, **and 66**, how homes evolve. Their recommended defaults are applied until you say otherwise. Milestone M6 (management layer) is in development.
 
 - 2026-12-06: you answered questions 2, 3, 4 and 5 and accepted the recommended default (★) for everything else.
 - 2026-12-06: you accepted the defaults for all six follow-up questions (5a and 53 to 57) and gave permission to start coding milestone M1.
@@ -18,6 +18,7 @@
 - 2026-12-07: you answered question 62 ("all your recommendation": the art and the life of M5 stay as they are), said that everything feels good but the interface is still very bare-bones and does not look like a fun game, and gave permission to start milestone M6. Question 63 answers how the interface was planned and when it gets its look.
 - 2026-12-07: the first production chain and the City Ledger are in the game (review sheet `docs/art/review/m6-chain.png`). Question 64: when the Ledger opens.
 - 2026-12-07: power and brownouts are in the game (review sheet `docs/art/review/m6-power.png`), then the citizens' needs (review sheet `docs/art/review/m6-needs.png`). Question 65: the first needs.
+- 2026-12-07: happiness and the evolution of homes are in the game (review sheet `docs/art/review/m6-happiness.png`). Question 66: how homes evolve.
 
 Your answers changed the plan in three big ways:
 
@@ -30,6 +31,20 @@ New questions that come up during development are added at the top of this file,
 ---
 
 # Part 0. Questions from development
+
+### 66. How homes evolve: which needs count, the fee, and how a home says it is ready
+From Village a home is happy from 0 to 100: 50 to start, up to 50 more for the share of its needs that are met, less while the citizens are hungry or in a brownout. Its happiness scales its rent from ×0.6 to ×2, and the citizens' average scales everything the city earns and makes. A Cottage can now evolve into a Townhouse in place. These are the choices made, all of them numbers that M8's balancing can still move:
+
+- **Which needs count.** Any of the needs open at the city's rank, met in full: a Well or a Fountain in reach, Food while the citizens have all they want, and from Town Power and Goods while fully supplied. A Village cottage evolves with Food and Water, or Food and Leisure.
+- **The fee.** 100 coins and 10 Wood for the first Townhouse, 7% more coins for each Townhouse the city has (the Wood grows at half that pace, like other material prices). A Townhouse houses 12 citizens instead of 4, each paying a little more rent. Apartments come at Borough (4 needs, 2,000 coins and 20 Planks), the Glass Tower at Big City (6 needs, 40,000 coins and 30 Bricks).
+- **Nothing is lost.** Demolishing an evolved home gives back its fee and what its way there costs now, and Ctrl+Z takes an evolution back. Homes never go back down by themselves.
+- **How it is offered.** A home's card shows its next tier with a picture, what it gains and how many needs it takes, and a gold Evolve button with the price, faded until it can evolve, with what is missing. An arrow bubble floats over up to four homes on screen that can evolve now, and a click on it evolves that home. Later milestones can automate it.
+- **The faces.** The happiness plate in the top bar and a home's card show a face: it smiles from 75 and frowns below 40.
+
+- ★ **A.** As built and shown on the review sheet `docs/art/review/m6-happiness.png`.
+- **B.** Change any of it: say which (for example no arrow bubbles, or a cheaper or dearer fee).
+
+**Answer:** none yet; the default (A) is applied, as you asked for new questions.
 
 ### 65. The first needs: which come when, how far they reach, how much citizens eat
 From Village a home has needs. Its card shows them in a row, met with a green tick or faded with a red badge, and each one's tip says what would bring it. Happiness, the next item of M6, will turn them into income. These are the choices made, all of them numbers that M8's balancing can still move:

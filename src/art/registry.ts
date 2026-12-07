@@ -15,7 +15,7 @@ import { decorMinis, decorSprites } from './sprites/decor';
 import { fleetSprites } from './sprites/fleet';
 import { folkSprites } from './sprites/folk';
 import { type Glow, glowSprite, waveFrames } from './sprites/fx';
-import { GLYPH_MAPS, type GlyphName, glyph } from './sprites/glyphs';
+import { FACES, type Face, face, GLYPH_MAPS, type GlyphName, glyph } from './sprites/glyphs';
 import { apartment, cottage, HOUSE_VARIANTS, tower, townhouse } from './sprites/homes';
 import { bubble, ICON_MAPS, type IconName, icon } from './sprites/icons';
 import { CROPS, farm, workshop } from './sprites/industry';
@@ -27,6 +27,7 @@ import { rotor, turbineBase } from './sprites/power';
 import { lampPost, roadTile } from './sprites/roads';
 import { bank, market } from './sprites/shops';
 import { birdFrames, cloudShadow } from './sprites/sky';
+import { tierMinis } from './sprites/tiers';
 import { barSegment, button9, frame9 } from './sprites/ui';
 import {
   badge9,
@@ -100,9 +101,13 @@ export interface SpriteSet {
   hall: Sprite;
   flag: Sprite[];
   bubble: Record<BubbleName, Sprite>;
+  /** Action bubbles new in this game (milestone M6), indexed with the reference's as `bubble.<name>`. */
+  bubbleNew: Record<'up', Sprite>;
   icon: Record<IconName, Sprite>;
   /** The interface's own icons of milestone M6, indexed with the icons as `icon.<name>`. */
   glyph: Record<GlyphName, Sprite>;
+  /** The citizens' mood as a face, indexed with the icons as `icon.<mood>`. */
+  face: Record<Face, Sprite>;
   wave: Sprite[];
   cloud: Sprite[];
   bird: Sprite[];
@@ -248,8 +253,11 @@ function buildSprites(): SpriteSet {
       wind: bubble('wind', '#e8f6ff', '#a9cfe8'),
       vault: bubble('vault', '#fff3c4', '#f0c860'),
     },
+    // Over a home that can evolve: the reference's bubble with its up arrow, on mint.
+    bubbleNew: { up: bubble('up', '#e4fbf4', '#8fd6c0') },
     icon: record(Object.keys(ICON_MAPS) as IconName[], (k) => spr(icon(k, true))),
     glyph: record(Object.keys(GLYPH_MAPS) as GlyphName[], (k) => spr(glyph(k))),
+    face: record(FACES, (k) => spr(face(k))),
     wave: waveFrames().map(fromPix),
     cloud: [11, 23, 37].map((seed) => spr(cloudShadow(seed))),
     bird: birdFrames().map(fromPix),
@@ -313,6 +321,7 @@ function buildSprites(): SpriteSet {
 function newMinis(decor: readonly [string, Sprite][]): [string, Sprite][] {
   const list: [string, Pix][] = [
     ...villageMinis(),
+    ...tierMinis(),
     ...chainMinis(),
     ...decorMinis(decor),
     ['dirt', wayMini(dirtTrack)],
@@ -377,8 +386,10 @@ function indexSprites(S: SpriteSet): { sprites: Map<string, Sprite>; glows: Map<
   });
 
   for (const [k, s] of Object.entries(S.bubble)) add(`bubble.${k}`, s);
+  for (const [k, s] of Object.entries(S.bubbleNew)) add(`bubble.${k}`, s);
   for (const [k, s] of Object.entries(S.icon)) add(`icon.${k}`, s);
   for (const [k, s] of Object.entries(S.glyph)) add(`icon.${k}`, s);
+  for (const [k, s] of Object.entries(S.face)) add(`icon.${k}`, s);
   for (const [k, s] of Object.entries(S.mini)) add(`mini.${k}`, s);
   for (const [k, s] of S.minis) add(`mini.${k}`, s);
   each('fx.wave.f', S.wave);

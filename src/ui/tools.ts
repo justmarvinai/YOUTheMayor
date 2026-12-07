@@ -3,7 +3,7 @@
 // and shows, before every click, what the click would do. Nothing here touches the DOM.
 import type { Art } from '../art/registry';
 import { CHUNK_TILES, TS } from '../core/units';
-import { BUILDINGS, type BuildingDef } from '../data/buildings';
+import { BUILDINGS, type BuildingDef, EVOLVES_TO } from '../data/buildings';
 import { COVER_NONE, coverDef, coverJoins } from '../data/covers';
 import { LAND } from '../data/land';
 import { type StringKey, t } from '../data/strings';
@@ -17,6 +17,7 @@ import {
   type Change,
   canDemolish,
   coverProblem,
+  evolve,
   History,
   isProblem,
   lay,
@@ -28,6 +29,7 @@ import {
   placeProblem,
 } from '../sim/actions';
 import type { City } from '../sim/city';
+import type { Bill } from '../sim/economy';
 import { plotOf, plotStart } from '../sim/land';
 import { NATURE_NONE } from '../sim/world/terrain';
 import { fmt, listOf, materialNamed, price } from './fmt';
@@ -360,6 +362,21 @@ export class Tools {
     }
   }
 
+  /**
+   * Evolve a home into its next tier, from its card or its bubble in the city (undoable). A selected home stays
+   * selected as what it became.
+   */
+  evolve(id: number): void {
+    const city = this.city;
+    const e = city.world.entities;
+    if (!e.alive(id)) return;
+    const [x, y] = [e.x[id] as number, e.y[id] as number];
+    const to = EVOLVES_TO[e.def[id] as number] as number;
+    const was = this.selected;
+    if (this.record(evolve(city, id), to >= 0 ? city.economy.evolveBill(to) : undefined) && was === id)
+      this.selected = city.world.occupant(x, y);
+  }
+
   undo(): void {
     const city = this.city;
     const r = this.history.undo(city);
@@ -373,11 +390,14 @@ export class Tools {
     else this.host.say(t(`done.undo.${r}`), 'problem');
   }
 
-  /** Keep an action for undo, or say why it could not be done. True if it was done. */
-  private record(r: Change | Problem): boolean {
+  /**
+   * Keep an action for undo, or say why it could not be done. True if it was done. `bill` is what the action takes
+   * from the stockpile, when that is not the price of the building in hand.
+   */
+  private record(r: Change | Problem, bill?: Bill): boolean {
     this.hint();
     if (isProblem(r)) {
-      this.host.say(this.problemText(r), 'problem');
+      this.host.say(this.problemText(r, bill), 'problem');
       return false;
     }
     this.history.push(r);
@@ -386,11 +406,12 @@ export class Tools {
   }
 
   /** Why an action could not be done, in words: for missing materials, which and how many it takes. */
-  private problemText(r: Problem): string {
+  private problemText(r: Problem, bill?: Bill): string {
     const tool = this.tool;
-    if (r === 'materials' && tool.kind === 'build') {
-      const eco = this.city.economy;
-      const short = eco.materialPrice(tool.def).filter(([m, a]) => eco.stockpile.get(m).lt(a));
+    const eco = this.city.economy;
+    const takes = bill ?? (tool.kind === 'build' ? eco.materialPrice(tool.def) : null);
+    if (r === 'materials' && takes) {
+      const short = takes.filter(([m, a]) => eco.stockpile.get(m).lt(a));
       if (short.length)
         return t('problem.materials.short', {
           list: listOf(

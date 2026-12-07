@@ -2,8 +2,9 @@
 // to the counter, a ripe field harvested by its bubble, the upgrades panel, the celebration of a new rank,
 // the City Ledger, power (its plate, a Wind Turbine from the Power tab, its card and its Ledger line), decorations
 // (the Decor tab's sub-categories, a chosen look that stays, and Beauty on the card of a home nearby), the needs of
-// a home on its card and a Well that brings one, and a citizen who stops to tell the mayor their name and what they
-// think.
+// a home on its card and a Well that brings one, happiness and the evolution of homes (the plate with its face, the
+// Evolve button and the arrow over a home that can evolve), and a citizen who stops to tell the mayor their name
+// and what they think.
 import { expect, type Page, test } from '@playwright/test';
 import { BUILDINGS, buildingIndex } from '../../src/data/buildings';
 import { coverCode } from '../../src/data/covers';
@@ -20,11 +21,13 @@ const CAMP = buildingIndex('industry.lumber-camp');
 const SAWMILL = buildingIndex('industry.sawmill');
 const WORKSHOP = buildingIndex('industry.workshop');
 const BAKERY = buildingIndex('shop.bakery');
+const TOWNHOUSE = buildingIndex('home.townhouse');
+const WELL = buildingIndex('civic.well');
 
 /** What these tests reach besides the world handle: the effects and the economy's bubbles. */
 interface PlayHandle extends WorldHandle {
   juice: {
-    bubbles: readonly { x: number; y: number; w: number; h: number; bubble: number; field: number }[];
+    bubbles: readonly { x: number; y: number; w: number; h: number; bubble: number; field: number; home: number }[];
     inFlight: number;
     held: { eq(n: number): boolean };
   };
@@ -43,17 +46,25 @@ async function build(page: Page, list: [number, number, number][]): Promise<numb
   }, list);
 }
 
-/** The middle of a bubble on screen in CSS pixels: the first coin bubble, or the first wheat bubble. */
-async function bubbleAt(page: Page, kind: 'coin' | 'wheat'): Promise<[number, number]> {
+/**
+ * The middle of a bubble on screen in CSS pixels: the first coin bubble, the first wheat bubble, or the arrow over
+ * the home with the id given as a number.
+ */
+async function bubbleAt(page: Page, kind: 'coin' | 'wheat' | number): Promise<[number, number]> {
   await page.waitForFunction(
-    (k) => (window as unknown as { mm: PlayHandle }).mm.juice.bubbles.some((b) => (k === 'coin') === b.bubble >= 0),
+    (k) =>
+      (window as unknown as { mm: PlayHandle }).mm.juice.bubbles.some((b) =>
+        k === 'coin' ? b.bubble >= 0 : k === 'wheat' ? b.field >= 0 : b.home === k,
+      ),
     kind,
   );
   return page.evaluate((k) => {
     const mm = (window as unknown as { mm: PlayHandle }).mm;
     const canvas = mm.renderer.gl.canvas as HTMLCanvasElement;
     const ratio = canvas.width / canvas.clientWidth;
-    const b = mm.juice.bubbles.find((r) => (k === 'coin') === r.bubble >= 0) as PlayHandle['juice']['bubbles'][number];
+    const b = mm.juice.bubbles.find((r) =>
+      k === 'coin' ? r.bubble >= 0 : k === 'wheat' ? r.field >= 0 : r.home === k,
+    ) as PlayHandle['juice']['bubbles'][number];
     return [(b.x + b.w / 2) / ratio, (b.y + b.h / 2) / ratio] as [number, number];
   }, kind);
 }
@@ -461,6 +472,107 @@ test("needs: from Village a home's card lists them, and a Well from the Civic ta
   await page.mouse.click(...at(5, 2));
   await expect(card.locator('.card-title .head-icon')).toHaveText(t('card.serves.one', { needs: t('need.water') }));
   await expect(card).toContainText(t('card.serves.reach', { radius: 4, citizens: 4 }));
+  expect(errors).toEqual([]);
+});
+
+test('happiness and evolution: a plate with a face from Village; a home with its needs met evolves by its card or its arrow', async ({
+  page,
+}) => {
+  // Bubbles are on, so the economy knows which homes are on screen for the arrows; but no coin bubble comes, so
+  // none can sit over a home in place of its arrow.
+  const { errors } = await openWorld(page, 'day=0.3&t=0&x=12&y=4');
+  await page.locator('.hud-toggle').click();
+  await page.evaluate(() => {
+    (window as unknown as { mm: { city: { economy: { spawn(): null } } } }).mm.city.economy.spawn = () => null;
+  });
+  const at = (tx: number, ty: number): [number, number] => [640 + (tx + 0.5 - 12) * 32, 450 + (ty + 0.5 - 4) * 32];
+  const kind = (tx: number, ty: number): Promise<number> =>
+    page.evaluate(
+      ([x, y]) => {
+        const mm = (window as unknown as { mm: WorldHandle }).mm;
+        return mm.world.entities.def[mm.world.occupant(x as number, y as number)] as number;
+      },
+      [tx, ty],
+    );
+  // The x of each home that carries an arrow, in order.
+  const arrows = (): Promise<number[]> =>
+    handle(page, (mm) =>
+      mm.juice.bubbles
+        .filter((b) => b.home >= 0)
+        .map((b) => mm.world.entities.x[b.home] as number)
+        .sort((a, b) => a - b),
+    );
+  const plate = page.locator('.pill-mood');
+  const value = plate.locator('.topbar-mood');
+  const card = page.locator('.card');
+  const evolve = card.locator('.card-evolve');
+  const button = card.locator('.evolve-btn');
+
+  // Two cottages on either side of the place for a Well, and one far from it. A Hamlet's homes want nothing yet,
+  // so there is no happiness to show.
+  await grant(page, 1e6, 1);
+  const [, second] = await build(page, [
+    [COTTAGE, 2, 2],
+    [COTTAGE, 6, 2],
+    [COTTAGE, 16, 3],
+  ]);
+  await expect(page.locator('.topbar-count').first()).toBeVisible();
+  await expect(plate).toHaveCount(0);
+  await page.mouse.click(...at(2, 2));
+  await expect(card).toBeVisible();
+  await expect(evolve).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // At Village they want Water, Leisure and Food, and have none of them: hungry citizens frown.
+  await grant(page, 0, 2);
+  await expect(value).toHaveText('30');
+  await expect(plate).toHaveClass(/is-unhappy/);
+  await page.mouse.click(...at(2, 2));
+  await expect(card).toContainText(t('card.mood'));
+  await expect(card.locator('.card-face')).toBeVisible();
+  await expect(evolve).toContainText(t('card.evolve.title', { name: t('building.home.townhouse') }));
+  await expect(evolve).toContainText(t('card.evolve.needs', { met: 0, need: 2 }));
+  await expect(button).toBeDisabled();
+  await page.keyboard.press('Escape');
+
+  // Food and Wood in the stockpile, and a Well between the first two: they have two of their three needs, the one
+  // far away only Food, and the citizens smile.
+  await page.evaluate(() => {
+    const st = (window as unknown as { mm: WorldHandle }).mm.city.economy.stockpile as unknown as {
+      get(m: string): { plus(n: number): unknown };
+      set(m: string, v: unknown): void;
+    };
+    st.set('food', st.get('food').plus(200));
+    st.set('wood', st.get('wood').plus(100));
+  });
+  await build(page, [[WELL, 5, 2]]);
+  await expect(value).toHaveText('78');
+  await expect(plate).toHaveClass(/is-happy/);
+  // Both by the Well can evolve now, and each carries an arrow; the one far from it has none.
+  await expect.poll(arrows).toEqual([2, 6]);
+
+  // The first one's card says it can evolve, and its button does it: a Townhouse in its place, the news on the
+  // status line, and the card of the Townhouse, whose own next tier comes with a later rank.
+  await page.mouse.click(...at(2, 2));
+  await expect(evolve).toContainText(t('card.evolve.needs', { met: 2, need: 2 }));
+  await expect(button).toBeEnabled();
+  await button.click();
+  await expect.poll(() => kind(2, 2)).toBe(TOWNHOUSE);
+  await expect(page.locator('.status-text')).toHaveText(
+    t('done.evolve', { name: t('building.home.townhouse'), citizens: '8' }),
+  );
+  await expect(card.locator('.card-title')).toContainText(t('building.home.townhouse'));
+  await expect(evolve).toHaveClass(/is-locked/);
+  await expect(button).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // A click on the arrow of the second one evolves it too. Ctrl+Z takes that back, and its arrow comes again; the
+  // Townhouse has none, as its next tier waits for a later rank.
+  await page.mouse.click(...(await bubbleAt(page, second as number)));
+  await expect.poll(() => kind(6, 2)).toBe(TOWNHOUSE);
+  await page.keyboard.press('Control+z');
+  await expect.poll(() => kind(6, 2)).toBe(COTTAGE);
+  await expect.poll(arrows).toEqual([6]);
   expect(errors).toEqual([]);
 });
 

@@ -118,6 +118,19 @@ rent per second = population × rentPerCitizen(tier) × happinessFactor(this hom
 
 Population never shrinks and homes never devolve.
 
+Evolution as built in M6 (decision 74; the numbers are starting values for M8):
+
+| Into | From | Opens at | Needs met in full | Fee of the first | Rent per citizen |
+|---|---|---|---|---|---|
+| Cottage (bought) | | Hamlet | | 15 coins | 0.02 |
+| Townhouse | Cottage | Village | 2 | 100 coins and 10 Wood | 0.025 |
+| Apartments | Townhouse | Borough | 4 | 2,000 coins and 20 Planks | 0.03 |
+| Glass Tower | Apartments | Big City | 6 | 40,000 coins and 30 Bricks | 0.035 |
+
+- A need counts when it is met in full: a cover need the home has, or a supply need the city meets entirely.
+- The fee grows like a price with how many of the tier the city owns: coins × 1.07 ^ owned, materials × 1.07 ^ (owned ÷ 2) (section 2).
+- Demolishing an evolved home gives back the last fee into its tier and what one more of the tier below costs now, down to the Cottage, so building, evolving and demolishing again is neutral. Undo takes an evolution back.
+
 **Happiness of a home**, 0 to 100:
 
 ```
@@ -127,6 +140,7 @@ trouble   = hunger (up to 20) + brownout (up to 10) + 10 for each local trouble 
             (crime wave, flu, recent disaster) + unrest
 ```
 
+- As built in M6 (decision 73): a supply need counts as far as it is met, a share between 0 and 1, so `needs` = 50 × (cover needs the home has + the supply shares) ÷ the needs open at the city's rank. Local troubles and unrest come with M7.
 - Hunger is proportional to the Food shortfall: 0 when supply covers demand, 20 when there is no Food at all.
 - Brownout applies when Power supply is below 50% of demand. Its depth runs from 0 at half covered to 1 with nothing covered; a city with no power plant has no brownout (decision 69).
 

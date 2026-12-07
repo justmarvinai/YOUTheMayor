@@ -1,12 +1,14 @@
 // What the HUD shows, worked out from the city a few times a second. It only reads the city and the tool in hand
 // and returns plain data, so the components just lay it out and tests can check it without a browser. Nothing
 // here goes through all buildings: it reads the economy's totals, the list of building types and one building.
+import type { Face } from '../../art/sprites/glyphs';
 import { type Decimal, ZERO } from '../../core/decimal';
 import {
   BUILDINGS,
   type BuildingDef,
   buildingIndex,
   type DecorGroup,
+  EVOLVES_TO,
   FAMILIES,
   type Family,
   mainOutput,
@@ -18,13 +20,15 @@ import { coverBit, meets, NEEDS, type NeedDef, needDef } from '../../data/needs'
 import { rankDef } from '../../data/ranks';
 import { hasText, t } from '../../data/strings';
 import { upgradeDef } from '../../data/upgrades';
-import { canBuild, canDemolish, opened } from '../../sim/actions';
+import { canBuild, canDemolish, evolveProblem, opened } from '../../sim/actions';
 import type { City } from '../../sim/city';
 import {
   type AwayEarnings,
   BEAUTY_RADIUS,
   coinBase,
   type Economy,
+  type HomeMood,
+  type Mood,
   milestonesAt,
   nextMilestone,
 } from '../../sim/economy';
@@ -117,6 +121,8 @@ export interface HudModel {
   readonly materials: readonly MaterialModel[];
   /** The city's power, from Town; null before the grid opens. */
   readonly power: PowerModel | null;
+  /** The citizens' happiness, from the rank where homes have needs; null before. */
+  readonly mood: MoodModel | null;
   readonly goal: Goal | null;
   readonly tabs: readonly { readonly tab: Tab; readonly slots: readonly Slot[] }[];
   /** Whether the Land tool is open yet. */
@@ -142,6 +148,14 @@ export interface PowerModel {
   /** The supply covers less than the demand. */
   readonly short: boolean;
   readonly brownout: boolean;
+  readonly tip: string;
+}
+
+/** The citizens' happiness in the top bar: their average, as a number and a face. */
+export interface MoodModel {
+  /** 0 to 100, rounded: "72". */
+  readonly value: string;
+  readonly face: Face;
   readonly tip: string;
 }
 
@@ -173,6 +187,7 @@ export function hudModel(city: City, tool: Tool, canUndo: boolean, held: Decimal
   const upgrades = offersOf(eco);
   const materials = materialsOf(eco);
   const power = opened(city, 'power') ? powerOf(eco) : null;
+  const mood = eco.happiness();
   return {
     title: t('hud.city', { city: city.name, rank: rankName(eco.rank) }),
     city: city.name,
@@ -183,6 +198,7 @@ export function hudModel(city: City, tool: Tool, canUndo: boolean, held: Decimal
     population: fmt(eco.population),
     materials,
     power,
+    mood: mood.open ? moodOf(mood) : null,
     goal: goalOf(eco),
     tabs,
     land: opened(city, 'land'),
@@ -205,6 +221,33 @@ function powerOf(eco: Economy): PowerModel {
   if (p.brownout > 0) tip.push(t('hud.power.brownout'));
   if (short) tip.push(powerHint(eco));
   return { supply: fmt(p.supply), demand: fmt(p.demand), short, brownout: p.brownout > 0, tip: tip.join(' ') };
+}
+
+/**
+ * Happiness from which the face smiles (more than half of the needs met), and below which it frowns (a hungry home
+ * with almost nothing met); between them it is content. Only the face: happiness itself counts in every point.
+ */
+const HAPPY_AT = 75;
+const UNHAPPY_BELOW = 40;
+
+/** The face for a happiness of 0 to 100. */
+export const faceOf = (h: number): Face => (h >= HAPPY_AT ? 'happy' : h < UNHAPPY_BELOW ? 'unhappy' : 'content');
+
+/** Where a happiness comes from, from neutral: "needs met +33, hunger −20". */
+function moodParts(m: Pick<Mood, 'needs' | 'hunger' | 'brownout'>): string {
+  const parts = [t('mood.needs', { value: Math.round(m.needs) })];
+  if (Math.round(m.hunger) > 0) parts.push(t('mood.hunger', { value: Math.round(m.hunger) }));
+  if (Math.round(m.brownout) > 0) parts.push(t('mood.brownout', { value: Math.round(m.brownout) }));
+  return parts.join(t('list.comma'));
+}
+
+function moodOf(m: Mood): MoodModel {
+  const tip = [
+    t('hud.mood', { value: Math.round(m.value), factor: small(m.factor) }),
+    t('hud.mood.parts', { neutral: ECONOMY.happiness.neutral, list: moodParts(m) }),
+  ];
+  if (m.needs < ECONOMY.happiness.needs) tip.push(t('hud.mood.hint'));
+  return { value: String(Math.round(m.value)), face: faceOf(m.value), tip: tip.join(' ') };
 }
 
 /** The materials the city has, makes or uses, with their room and what flows through them (docs/UI_UX.md). */
@@ -521,6 +564,36 @@ export interface NeedsModel {
   readonly chips: readonly NeedChip[];
   /** "2 of 3 met". */
   readonly count: string;
+  /** How happy the home is, as a face, and its tip. */
+  readonly face: Face;
+  readonly mood: string;
+}
+
+/**
+ * A home's next tier on its card (docs/GDD.md section 6.6): what it would become, how many of its needs that takes,
+ * the fee, and what is missing. A tier of a later rank shows only when it comes.
+ */
+export interface EvolveModel {
+  /** The next tier's name and miniature. */
+  readonly name: string;
+  readonly mini: string | null;
+  /** "Evolves into a Townhouse", or when it comes: "Becomes a Townhouse at Village". */
+  readonly title: string;
+  /** What it gains: "12 citizens instead of 4". */
+  readonly gain: string;
+  /** The rank that opens the tier is still to come: the card shows the title and the gain, and no button. */
+  readonly locked: boolean;
+  /** Its needs met in full, of those the tier takes: "1 of 2 needs met in full". */
+  readonly needs: string;
+  readonly needsDone: boolean;
+  /** The fee in coins, rounded up, and the materials it takes. */
+  readonly price: string;
+  readonly coinsShort: boolean;
+  readonly materials: readonly MaterialPrice[];
+  /** It can evolve now. */
+  readonly ready: boolean;
+  /** Why not, in words; '' when it can. */
+  readonly why: string;
 }
 
 export interface CardModel {
@@ -538,6 +611,8 @@ export interface CardModel {
   readonly notes: readonly string[];
   /** A home's needs, from Village on; null for other buildings and before. */
   readonly needs: NeedsModel | null;
+  /** A home's next tier, once homes evolve; null for the top tier, other buildings and before. */
+  readonly evolve: EvolveModel | null;
   /** Where that number comes from: the base, then each multiplier layer. */
   readonly lines: readonly CardLine[];
   /** For a field: how far it has grown. */
@@ -554,6 +629,7 @@ export function cardModel(city: City, id: number): CardModel | null {
   const def = BUILDINGS[d] as BuildingDef;
   const name = BUILDING_NAMES[d] as string;
   const lines: CardLine[] = [];
+  const mood = eco.happiness();
   const base = coinBase(def);
   const out = mainOutput(def);
   const grows = out?.perSecond ?? 0;
@@ -570,6 +646,8 @@ export function cardModel(city: City, id: number): CardModel | null {
     lines.push(spotLine(city, def, id));
     if (def.power?.use && opened(city, 'power')) lines.push(powerLine(eco, d));
     if (base <= 0 && def.recipe?.takes) lines.push(suppliedLine(eco, def, d));
+    const home = def.home ? eco.homeMood(id) : null;
+    if (home && mood.open) lines.push(moodLine(home));
     if (def.stock) {
       const stocked = eco.supplied(def.stock.material);
       lines.push({
@@ -582,7 +660,10 @@ export function cardModel(city: City, id: number): CardModel | null {
     lines.push({
       label: t('card.city'),
       value: t('number.times', { value: fmt(eco.globalFactor(), 'rate') }),
-      note: rankName(eco.rank),
+      note:
+        mood.open && mood.factor !== 1
+          ? t('card.city.mood', { rank: rankName(eco.rank), value: small(mood.factor) })
+          : rankName(eco.rank),
       factor: eco.globalFactor().toNumber(),
     });
     const made = small(eco.outputOf(id));
@@ -636,6 +717,7 @@ export function cardModel(city: City, id: number): CardModel | null {
     lit: lines.length > 0 || notes.length > 0,
     notes,
     needs: def.home ? needsOf(eco, id) : null,
+    evolve: evolveOf(city, id, d),
     lines,
     field,
     looks: def.variants.length > 1,
@@ -649,7 +731,72 @@ function needsOf(eco: Economy, id: number): NeedsModel | null {
   if (!open.length) return null;
   const bits = eco.coverOf(id);
   const chips = open.map((n) => needChip(eco, n, bits));
-  return { chips, count: t('card.needs.count', { met: chips.filter((c) => c.met >= 1).length, total: chips.length }) };
+  const home = eco.homeMood(id);
+  const value = home?.value ?? ECONOMY.happiness.neutral;
+  return {
+    chips,
+    count: t('card.needs.count', { met: chips.filter((c) => c.met >= 1).length, total: chips.length }),
+    face: faceOf(value),
+    mood: t('card.mood.tip', { value: Math.round(value) }),
+  };
+}
+
+/** How the home's happiness changes its rent. */
+function moodLine(home: HomeMood): CardLine {
+  return {
+    label: t('card.mood'),
+    value: t('number.times', { value: small(home.factor) }),
+    note: t('card.mood.note', { value: Math.round(home.value), list: moodParts(home) }),
+    factor: home.factor,
+  };
+}
+
+/** The lowest rank at which any home evolves: before it, cards say nothing of evolution. */
+const EVOLVE_RANK = Math.min(...BUILDINGS.flatMap((d) => (d.evolve ? [d.rank] : [])));
+
+function evolveOf(city: City, id: number, d: number): EvolveModel | null {
+  const eco = city.economy;
+  const to = EVOLVES_TO[d] as number;
+  const next = BUILDINGS[to];
+  if (!next?.evolve || eco.rank < EVOLVE_RANK) return null;
+  const name = BUILDING_NAMES[to] as string;
+  const gain = t('card.evolve.gain', {
+    citizens: fmt(next.home?.citizens ?? 0),
+    now: fmt((BUILDINGS[d] as BuildingDef).home?.citizens ?? 0),
+  });
+  const need = next.evolve.needs;
+  const met = eco.needsMet(id);
+  const fee = eco.evolveFee(to);
+  const bill = eco.evolveBill(to);
+  const materials = bill.map(([m, a]) => ({
+    id: m,
+    icon: MATERIAL_DEFS[m].icon,
+    amount: price(a),
+    short: eco.stockpile.get(m).lt(a),
+  }));
+  const locked = next.rank > eco.rank;
+  const problem = locked ? 'locked' : evolveProblem(city, id);
+  let why = '';
+  if (problem === 'needs') why = t('card.evolve.why.needs', { need, met });
+  else if (problem === 'materials')
+    why = t('problem.materials.short', {
+      list: listOf(materials.filter((x) => x.short).map((x) => amountOf(x.id, x.amount))),
+    });
+  else if (problem) why = t(`problem.${problem}`);
+  return {
+    name,
+    mini: next.mini ?? null,
+    title: locked ? t('card.evolve.later', { name, rank: rankName(next.rank) }) : t('card.evolve.title', { name }),
+    gain,
+    locked,
+    needs: t('card.evolve.needs', { met: Math.min(met, need), need }),
+    needsDone: met >= need,
+    price: price(fee),
+    coinsShort: !eco.canAfford(fee),
+    materials,
+    ready: problem === null,
+    why,
+  };
 }
 
 function needChip(eco: Economy, n: NeedDef, bits: number): NeedChip {

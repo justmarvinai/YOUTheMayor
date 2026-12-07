@@ -22,11 +22,15 @@ describe('the sprite registry', () => {
     // game look (M6): 15 icons, the tall button in 5 ramps up and pressed, 3 ribbons, the medal, the plinth of a
     // build-bar card, 2 badges and the plate of a number; then the first production chain: the Lumber Camp, the
     // Sawmill and its blade in 3 frames, their 2 miniatures, and 7 icons (five materials, the Ledger, Industry); then
-    // the icons of 2 needs (Water and Leisure).
-    expect(all.length).toBe(
-      224 + 16 + 3 + 8 + 34 + 16 + 26 + 2 + 48 + 6 + 57 + 36 + 15 + 10 + 3 + 1 + 1 + 2 + 1 + 2 + 3 + 2 + 7 + 2,
-    );
+    // the icons of 2 needs (Water and Leisure); then happiness and evolution: 3 faces, the arrow's bubble and the
+    // miniatures of the 3 tiers a cottage evolves into.
+    const m4 = 8 + 34 + 16 + 26;
+    const m5 = 2 + 48 + 6 + 57 + 36;
+    const m6 = 15 + 10 + 3 + 1 + 1 + 2 + 1 + (2 + 3 + 2 + 7) + 2 + (3 + 1 + 3);
+    expect(all.length).toBe(224 + 16 + 3 + m4 + m5 + m6);
     for (const id of ['icon.road', 'icon.gear', 'ui.tall.gold.pressed', 'ui.ribbon.big', 'ui.medal', 'ui.pill'])
+      expect(art.sprites.has(id), id).toBe(true);
+    for (const id of ['icon.happy', 'icon.content', 'icon.unhappy', 'bubble.up', 'mini.glass-tower'])
       expect(art.sprites.has(id), id).toBe(true);
     for (const [id] of all) expect(id).toMatch(SPRITE_ID);
     for (const id of ['home.cottage.v0', 'home.glass-tower.v2', 'industry.farm-field.lavender.s3', 'civic.town-hall'])

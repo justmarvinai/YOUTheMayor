@@ -198,7 +198,9 @@ export type EconomyEvent =
   | { readonly kind: 'rank'; readonly rank: number }
   | { readonly kind: 'brownout'; readonly on: boolean }
   /** Citizens went short of a supply need that hurts when it is short (Food), or have enough again. */
-  | { readonly kind: 'short'; readonly need: string; readonly on: boolean };
+  | { readonly kind: 'short'; readonly need: string; readonly on: boolean }
+  /** A home evolved in place: `entity` is the home as it is now, `from` and `to` its types before and after. */
+  | { readonly kind: 'evolve'; readonly entity: number; readonly from: number; readonly to: number };
 
 /** The city's power (docs/GDD.md section 6.10): one number for the whole city, worked out per type. */
 export interface PowerState {

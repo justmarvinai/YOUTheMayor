@@ -21,6 +21,7 @@ export const HOMES: readonly BuildingDef[] = [
   },
   {
     id: 'home.townhouse',
+    mini: 'townhouse',
     family: 'home',
     theme: 'classic',
     rank: 2,
@@ -34,6 +35,7 @@ export const HOMES: readonly BuildingDef[] = [
   },
   {
     id: 'home.apartments',
+    mini: 'apartments',
     family: 'home',
     theme: 'classic',
     rank: 4,
@@ -46,6 +48,7 @@ export const HOMES: readonly BuildingDef[] = [
   },
   {
     id: 'home.glass-tower',
+    mini: 'glass-tower',
     family: 'home',
     theme: 'classic',
     rank: 6,

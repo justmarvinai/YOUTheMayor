@@ -22,6 +22,7 @@ import { type LedgerModel, ledgerModel, powerHint, shortHint } from './ledger';
 import {
   type CardModel,
   cardModel,
+  type EvolveModel,
   type Goal,
   type HudModel,
   hudModel,
@@ -208,7 +209,11 @@ export class Hud {
       this.say(t(def.recipe ? 'news.milestone.makes' : 'news.milestone', { name, count: e.count }), 'done');
     } else if (e.kind === 'rank') this.say(t('news.rank', { city: city.name, rank: rankName(e.rank) }), 'done');
     else if (e.kind === 'upgrade') this.say(t('news.upgrade', { name: upgradeName(e.upgrade) }), 'done');
-    else if (e.kind === 'brownout')
+    else if (e.kind === 'evolve') {
+      const to = BUILDINGS[e.to] as (typeof BUILDINGS)[number];
+      const gain = (to.home?.citizens ?? 0) - ((BUILDINGS[e.from] as (typeof BUILDINGS)[number]).home?.citizens ?? 0);
+      this.say(t('done.evolve', { name: named(`building.${to.id}`), citizens: fmt(gain) }), 'done');
+    } else if (e.kind === 'brownout')
       this.say(
         e.on ? t('news.brownout', { hint: powerHint(city.economy) }) : t('news.brownout.over'),
         e.on ? 'problem' : 'done',
@@ -451,7 +456,7 @@ export class Hud {
     );
   };
 
-  /** Coins with the income, citizens and Food, each on its plate. */
+  /** Coins with the income, citizens, their happiness, power and the materials, each on its plate. */
   private Counters = ({ m }: { m: HudModel }) => {
     const Icon = this.Icon;
     const Tip = this.Tip;
@@ -468,6 +473,12 @@ export class Hud {
           <Icon name="pop" />
           <span class="topbar-count">{m.population}</span>
         </Tip>
+        {m.mood && (
+          <Tip cls={`pill pill-mood is-${m.mood.face}`} tip={m.mood.tip}>
+            <Icon name={m.mood.face} />
+            <span class="topbar-count topbar-mood">{m.mood.value}</span>
+          </Tip>
+        )}
         {m.power && (
           <Tip cls={`pill pill-power${m.ledgerShown ? ' opens' : ''}`} tip={m.power.tip}>
             <button
@@ -870,6 +881,35 @@ export class Hud {
           ))}
         </div>
         <span class="dim">{needs.count}</span>
+        <Tip cls="card-face" tip={needs.mood}>
+          <Icon name={needs.face} />
+        </Tip>
+      </div>
+    );
+  };
+
+  /**
+   * A home's next tier: its miniature, what it gains, and how many of its needs that takes, with a tick or an alert;
+   * what else is missing (coins, materials) comes under it. A tier of a later rank only says when it comes.
+   */
+  private Evolve = ({ ev }: { ev: EvolveModel }) => {
+    const Icon = this.Icon;
+    return (
+      <div class={`card-evolve${ev.ready ? ' is-ready' : ''}${ev.locked ? ' is-locked' : ''}`}>
+        <span class="evolve-art">
+          <this.Mini mini={ev.mini} cls="evolve-mini" />
+        </span>
+        <div class="evolve-text">
+          <span class="title">{ev.title}</span>
+          <span class="dim">{ev.gain}</span>
+          {!ev.locked && (
+            <span class={`head-icon ${ev.needsDone ? 'good' : 'bad'}`}>
+              <Icon name={ev.needsDone ? 'check' : 'alert'} />
+              {ev.needs}
+            </span>
+          )}
+          {ev.why && ev.needsDone && <span class="bad">{ev.why}</span>}
+        </div>
       </div>
     );
   };
@@ -885,6 +925,10 @@ export class Hud {
     };
     const harvest = (): void => {
       this.host.city().economy.harvest(c.id);
+      this.refresh();
+    };
+    const evolve = (): void => {
+      tools.evolve(c.id);
       this.refresh();
     };
     return (
@@ -919,8 +963,23 @@ export class Hud {
           </div>
         ))}
         {c.needs && <this.Needs needs={c.needs} />}
+        {c.evolve && <this.Evolve ev={c.evolve} />}
         {c.field && <div class={c.field.ripe ? 'accent' : 'dim'}>{c.field.text}</div>}
         <div class="card-actions">
+          {c.evolve && !c.evolve.locked && (
+            <button type="button" class="btn gold evolve-btn" disabled={!c.evolve.ready} onClick={evolve}>
+              <Icon name="up" />
+              <span>{t('card.evolve')}</span>
+              <Icon name="coin" cls="evolve-price" />
+              <span class={c.evolve.coinsShort ? 'short' : ''}>{c.evolve.price}</span>
+              {c.evolve.materials.flatMap((x) => [
+                <Icon key={`${x.id}-icon`} name={x.icon} cls="evolve-price" />,
+                <span key={x.id} class={x.short ? 'short' : ''}>
+                  {x.amount}
+                </span>,
+              ])}
+            </button>
+          )}
           {c.field?.ripe && (
             <button type="button" class="btn gold" onClick={harvest}>
               <Icon name="wheat" />
