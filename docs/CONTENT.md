@@ -43,7 +43,7 @@ Totals: about 115 functional buildings, 17 landmarks, 250+ decorations, 10 road 
 
 ## 2. Shops
 
-Earn coins. More residents nearby means more customers.
+Earn coins. More residents nearby means more customers. A Bakery earns more near Farm Fields (decision 76).
 
 | Name | Size | Rank | Look |
 |---|---|---|---|
@@ -83,9 +83,9 @@ Produce and process materials.
 | Farm Field ✔ | 3×2 | 1 | Food. Four growth stages, several crops. | Fenced soil rows, scarecrow |
 | Lumber Camp ✔ M6 | 3×2 | 2 | Wood. Stronger near trees. | Log piles, saw horse, small hut |
 | Quarry | 3×3 | 2 | Stone. Stronger on a deposit. | Stepped pit, wooden crane |
-| Sawmill ✔ M6 | 3×2 | 2 | Wood → Planks | Open shed, spinning blade, plank stack |
+| Sawmill ✔ M6 | 3×2 | 2 | Wood → Planks. Faster near Lumber Camps. | Open shed, spinning blade, plank stack |
 | Fishing Hut | 2×2 | 2 | Food. Needs a coast. | Pier, drying nets, rowing boat |
-| Workshop ✔ | 3×2 | 3 | Planks → Goods | Sawtooth roof, striped chimney |
+| Workshop ✔ | 3×2 | 3 | Planks → Goods. Faster near Sawmills. | Sawtooth roof, striped chimney |
 | Windmill | 2×2 | 3 | Boosts farms nearby | Turning sails |
 | Orchard | 3×3 | 3 | Food and Beauty | Rows of fruit trees, ladder, baskets |
 | Dairy Ranch | 4×3 | 3 | Food | Red barn, paddock with cows |

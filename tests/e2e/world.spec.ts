@@ -242,6 +242,15 @@ test('the build bar builds, lays roads, bulldozes, undoes and buys land; wheel a
   await page.locator('.hud-toggle').click();
   await expect(page.locator('.hud-controls')).toBeHidden();
   await grant(page, 100_000, 2);
+  // Food in the stockpile: a Village's citizens eat, and news of their hunger on the tick after the first cottage
+  // would take the status line from the answers this test reads.
+  await page.evaluate(() => {
+    const st = (window as unknown as { mm: WorldHandle }).mm.city.economy.stockpile as unknown as {
+      get(m: string): { plus(n: number): unknown };
+      set(m: string, v: unknown): void;
+    };
+    st.set('food', st.get('food').plus(200));
+  });
 
   // A cottage with a click.
   await bar(t('building.home.cottage'));

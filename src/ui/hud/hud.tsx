@@ -1,9 +1,9 @@
 // The HUD (docs/UI_UX.md section 3) in its game look of milestone M6: the city's plate at the top left (the medal
 // of its rank, its name on a ribbon, the next City Rank under them), the numbers on their plates at the top, the
 // build bar with its tabs, tools and picture cards at the bottom, the panel buttons with their badges at the bottom
-// right, the status line, the card of the selected building, the upgrades panel, the City Ledger, the banner of a
-// new rank and the "Welcome back" panel. Preact lays out the plain data that ./model.ts works out a few times a second; the frame
-// loop only moves the card.
+// right, the status line, the card of the selected building, the plate beside the ghost, the upgrades panel, the
+// City Ledger, the banner of a new rank and the "Welcome back" panel. Preact lays out the plain data that ./model.ts
+// works out a few times a second; the frame loop only moves the card and the plate.
 import { signal } from '@preact/signals';
 import { type ComponentChildren, render } from 'preact';
 import type { Art } from '../../art/registry';
@@ -17,7 +17,7 @@ import type { AwayEarnings, EconomyEvent } from '../../sim/economy';
 import { fmt, materialNamed, named } from '../fmt';
 import { UI_SCALE } from '../theme';
 import { logo } from '../title';
-import type { Tone, Tools } from '../tools';
+import type { GhostSpot, Tone, Tools } from '../tools';
 import { type LedgerModel, ledgerModel, powerHint, shortHint } from './ledger';
 import {
   type CardModel,
@@ -27,6 +27,8 @@ import {
   type HudModel,
   hudModel,
   type NeedsModel,
+  type PreviewModel,
+  previewModel,
   type RankBanner,
   rankBanner,
   rankName,
@@ -92,6 +94,8 @@ export class Hud {
   private readonly host: HudHost;
   private readonly model = signal<HudModel | null>(null);
   private readonly card = signal<CardModel | null>(null);
+  /** The plate beside the ghost: what the building in hand would do where the ghost is. */
+  private readonly preview = signal<PreviewModel | null>(null);
   private readonly status = signal<{ text: string; tone: Tone }>({ text: '', tone: 'hint' });
   private readonly tab = signal<Tab>('home');
   /** The sub-category shown on the Decor tab. */
@@ -115,6 +119,11 @@ export class Hud {
   private cardEl: HTMLElement | null = null;
   /** Where the card was put last, so that a still card costs no style changes. */
   private cardAt = '';
+  /** The spot the plate beside the ghost speaks of, and its key: the plate is worked out again when it changes. */
+  private spot: GhostSpot | null = null;
+  private spotKey = '';
+  private previewEl: HTMLElement | null = null;
+  private previewAt = '';
   private plateEl: HTMLElement | null = null;
   private topEl: HTMLElement | null = null;
   private bottomEl: HTMLElement | null = null;
@@ -146,6 +155,7 @@ export class Hud {
     this.ledger.value = this.panel.value === 'ledger' ? ledgerModel(city.economy, m.power !== null) : null;
     const id = tools.selected;
     this.card.value = id >= 0 && tools.holding < 0 ? cardModel(city, id) : null;
+    this.preview.value = this.spot ? previewModel(city, this.spot) : null;
     const vh = this.element.clientHeight;
     const below = (e: HTMLElement | null): number => (e ? e.getBoundingClientRect().bottom + MARGIN : MARGIN);
     this.band = {
@@ -174,28 +184,49 @@ export class Hud {
    * is not on screen. Runs every frame, so it only moves the card and never lays out the HUD again.
    */
   placeCard(box: ScreenBox | null): void {
-    const el = this.cardEl;
-    if (!el) return;
+    this.cardAt = this.beside(this.cardEl, box, this.cardAt);
+  }
+
+  /**
+   * Put the plate beside the ghost: what the building in hand would do at `spot`, whose footprint is `box` on
+   * screen. Runs every frame; the plate is worked out again only when the ghost goes to another tile (or becomes
+   * placeable there, or not), and with the rest of the HUD.
+   */
+  placePreview(spot: GhostSpot | null, box: ScreenBox | null): void {
+    const key = spot ? `${spot.def},${spot.tx},${spot.ty},${spot.moving},${spot.problem}` : '';
+    if (key !== this.spotKey) {
+      this.spotKey = key;
+      this.spot = spot;
+      this.preview.value = spot ? previewModel(this.host.city(), spot) : null;
+    }
+    this.previewAt = this.beside(this.previewEl, box, this.previewAt);
+  }
+
+  /**
+   * Put `el` beside `box`: to its right, else to its left, else as far to the side as the screen allows, and in
+   * the band between the top of the HUD and the build bar; hidden when `box` is not on screen. `at` is where it was
+   * put last, so that a still element costs no style changes; returns where it is now.
+   */
+  private beside(el: HTMLElement | null, box: ScreenBox | null, at: string): string {
+    if (!el) return at;
     const vw = this.element.clientWidth;
     const vh = this.element.clientHeight;
     if (!box || box.x1 < 0 || box.y1 < 0 || box.x0 > vw || box.y0 > vh) {
-      if (this.cardAt !== 'hidden') el.style.visibility = 'hidden';
-      this.cardAt = 'hidden';
-      return;
+      if (at !== 'hidden') el.style.visibility = 'hidden';
+      return 'hidden';
     }
     const w = el.offsetWidth;
     const h = el.offsetHeight;
-    // To the right of the building, else to its left, else as far to the side as the screen allows.
     let x = box.x1 + CARD_GAP;
     if (x + w > vw - MARGIN) x = box.x0 - CARD_GAP - w;
     x = Math.max(MARGIN, Math.min(vw - MARGIN - w, x));
     const y = Math.max(this.band.top, Math.min(this.band.bottom - h, (box.y0 + box.y1) / 2 - h / 2));
-    const at = `${Math.round(x)},${Math.round(y)}`;
-    if (at === this.cardAt) return;
-    this.cardAt = at;
+    const now = `${Math.round(x)},${Math.round(y)}`;
+    if (now === at) return at;
     el.style.left = `${Math.round(x)}px`;
     el.style.top = `${Math.round(y)}px`;
     el.style.visibility = 'visible';
+    return now;
   }
 
   /** Tell in the status line what the economy did. */
@@ -366,6 +397,7 @@ export class Hud {
           <this.BuildBar m={m} />
         </div>
         <this.Card />
+        <this.Preview />
       </>
     );
   };
@@ -859,6 +891,12 @@ export class Hud {
     this.cardAt = '';
   };
 
+  /** So does a new plate beside the ghost. */
+  private previewRef = (el: HTMLDivElement | null): void => {
+    this.previewEl = el;
+    this.previewAt = '';
+  };
+
   /**
    * A home's needs on its card: one plate for each need homes want, with its icon and a mark, a tick while it is met
    * and an alert while it is not; its tip says what would bring it. An unmet need's icon is faded as well, so the
@@ -1018,6 +1056,51 @@ export class Hud {
             </button>
           )}
         </div>
+      </div>
+    );
+  };
+
+  /**
+   * The plate beside the ghost: what the building in hand would do there, each bonus the spot gives with a tick and
+   * those it could have, dim; a home's needs there with its face. It never takes the pointer: the click goes to the
+   * city.
+   */
+  private Preview = () => {
+    const p = this.preview.value;
+    const Icon = this.Icon;
+    if (!p) return null;
+    return (
+      <div class="panel preview" ref={this.previewRef} style={{ visibility: 'hidden' }}>
+        {p.headline && (
+          <div class={`head-icon ${p.problem ? 'bad' : 'title'}`}>
+            <Icon name={p.icon} />
+            {p.headline}
+          </div>
+        )}
+        {p.now && <div class="dim preview-now">{p.now}</div>}
+        {p.lines.map((l) => (
+          <div class={`preview-line ${l.good ? 'good' : 'dim'}`} key={l.text}>
+            <Icon name={l.good ? 'check' : 'up'} cls={l.good ? undefined : 'preview-hint'} />
+            <span>{l.text}</span>
+          </div>
+        ))}
+        {p.needs && (
+          <div class="preview-needs">
+            {p.needs.chips.map((n) => (
+              <span key={n.id} class={`need-chip ${n.met >= 1 ? 'is-met' : n.met > 0 ? 'is-part' : 'is-unmet'}`}>
+                <Icon name={n.icon} cls="need-icon" />
+                <span class="need-mark">
+                  <Icon name={n.met >= 1 ? 'check' : 'alert'} scale={2} />
+                </span>
+              </span>
+            ))}
+            <span class="dim">{p.needs.count}</span>
+            <span class="preview-face">
+              <Icon name={p.needs.face} />
+              <span class="dim">{p.needs.mood}</span>
+            </span>
+          </div>
+        )}
       </div>
     );
   };

@@ -3,13 +3,14 @@
 // the City Ledger, power (its plate, a Wind Turbine from the Power tab, its card and its Ledger line), decorations
 // (the Decor tab's sub-categories, a chosen look that stays, and Beauty on the card of a home nearby), the needs of
 // a home on its card and a Well that brings one, happiness and the evolution of homes (the plate with its face, the
-// Evolve button and the arrow over a home that can evolve), and a citizen who stops to tell the mayor their name
-// and what they think.
+// Evolve button and the arrow over a home that can evolve), the plate beside the ghost that says what a building
+// would earn at a spot before the click, and a citizen who stops to tell the mayor their name and what they think.
 import { expect, type Page, test } from '@playwright/test';
 import { BUILDINGS, buildingIndex } from '../../src/data/buildings';
 import { coverCode } from '../../src/data/covers';
 import { t } from '../../src/data/strings';
-import { grant, openWorld, type WorldHandle } from './helpers';
+import { small } from '../../src/ui/fmt';
+import { grant, openWorld, pick, type WorldHandle } from './helpers';
 
 test.describe.configure({ timeout: 120_000 });
 
@@ -193,13 +194,14 @@ test('the City Ledger: it opens at Village, amber lines say what to build, and t
   await expect(panel).toBeHidden();
 
   // A Town with one camp for two sawmills: the sawmills get half the Wood they want, the workshop half its Planks.
-  // No power plant yet either: the badge counts the Wood, the Planks and the power.
+  // No power plant yet either: the badge counts the Wood, the Planks and the power. None of the chain stands near
+  // the link before it, so no synergy changes what they want.
   await grant(page, 1e6, 3);
   await build(page, [
     [CAMP, 2, 2],
-    [SAWMILL, 6, 2],
-    [SAWMILL, 10, 2],
-    [WORKSHOP, 14, 2],
+    [SAWMILL, 9, 2],
+    [SAWMILL, 13, 2],
+    [WORKSHOP, 13, 8],
   ]);
   await expect(button.locator('.badge')).toHaveText('3');
   await page.keyboard.press('l');
@@ -584,6 +586,77 @@ interface LifeHandle extends WorldHandle {
     each(fn: (a: { kind: number; x: number; y: number; ty: number; seed: number }) => void): void;
   };
 }
+
+test('the plate beside the ghost says what a building would earn there before the click, and gives way', async ({
+  page,
+}) => {
+  const { errors } = await openWorld(page, 'day=0.3&t=0&x=12&y=4&bubbles=0');
+  await page.locator('.hud-toggle').click();
+  await grant(page, 1e6, 2);
+  // Two fields and two cottages along a road on the city's own land.
+  await build(page, [
+    [FARM, 2, 5],
+    [FARM, 2, 7],
+    [COTTAGE, 6, 2],
+    [COTTAGE, 9, 2],
+  ]);
+  // A bakery also takes Wood to build.
+  await page.evaluate((road) => {
+    const mm = (window as unknown as { mm: WorldHandle }).mm;
+    for (let tx = 0; tx <= 20; tx++) mm.world.setCover(tx, 4, road);
+    const st = mm.city.economy.stockpile as unknown as {
+      get(m: string): { plus(n: number): unknown };
+      set(m: string, v: unknown): void;
+    };
+    st.set('wood', st.get('wood').plus(100));
+  }, coverCode('road.asphalt'));
+  expect(await handle(page, (mm) => [mm.city.land.owns(6, 5), mm.city.land.owns(15, 10)])).toEqual([true, true]);
+  // The middle of the tile (tx, ty) on screen; a 2×2 ghost has the pointer on the corner its four tiles share.
+  const at = (tx: number, ty: number): [number, number] => [640 + (tx + 0.5 - 12) * 32, 450 + (ty + 0.5 - 4) * 32];
+  const plate = page.locator('.preview');
+  const lines = plate.locator('.preview-line');
+
+  // The Bakery's ghost below the road, beside the fields and near the cottages.
+  await pick(page, t('building.shop.bakery'));
+  await page.mouse.move(...at(6.5, 5.5));
+  await expect(plate).toBeVisible();
+  const coins = await page.evaluate(
+    (d) =>
+      (
+        window as unknown as {
+          mm: { city: { economy: { preview(d: number, x: number, y: number): { coins: { toNumber(): number } } } } };
+        }
+      ).mm.city.economy
+        .preview(d, 6, 5)
+        .coins.toNumber(),
+    BAKERY,
+  );
+  await expect(plate.locator('.head-icon')).toHaveText(t('preview.earns', { value: small(coins) }));
+  await expect(lines.nth(0)).toHaveText(
+    t('card.spot.synergy', { things: t('tag.farm.count', { count: '2' }), value: '32' }),
+  );
+  await expect(lines.nth(0)).toHaveClass(/good/);
+  await expect(lines.nth(1)).toHaveText(t('preview.road', { value: '25' }));
+  await expect(lines.nth(2)).toContainText('Customers +');
+  // Beside the ghost, never over it: the ghost is the tiles from x 6 to 7.
+  const box = (await plate.boundingBox()) as { x: number; y: number; width: number; height: number };
+  const left = at(6, 5)[0] - 16;
+  const right = at(7, 5)[0] + 16;
+  expect(box.x >= right || box.x + box.width <= left).toBe(true);
+  await page.screenshot({ path: 'test-results/preview-plate.png' });
+
+  // Placed, the spot is taken: the red ghost says so and the plate gives way.
+  await page.mouse.click(...at(6.5, 5.5));
+  await expect(plate).toBeHidden();
+  // Away from everything, it says what the Bakery could have, dim.
+  await page.mouse.move(...at(15.5, 9.5));
+  await expect(lines.nth(0)).toHaveText(t('preview.hint.synergy', { things: t('tag.farm'), radius: 4, cap: '50' }));
+  await expect(lines.nth(0)).toHaveClass(/dim/);
+  // With the tool put away, there is no ghost and no plate.
+  await page.keyboard.press('Escape');
+  await expect(plate).toBeHidden();
+  expect(errors).toEqual([]);
+});
 
 test('a click on a citizen shows their name and a thought; Escape, or a click elsewhere, lets them walk on', async ({
   page,

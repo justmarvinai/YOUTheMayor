@@ -51,6 +51,8 @@ export const SHOPS: readonly BuildingDef[] = [
     coins: 1.25,
     customers: { radius: 6, per: 4, step: 0.05, cap: 1 },
     stock: { material: 'food', use: 0.2 },
+    // Fresh from the fields: about +32% with two Farm Fields near it.
+    synergies: [{ from: 'farm', radius: 4, each: 0.25, cap: 0.5 }],
   },
   {
     id: 'shop.general-store',

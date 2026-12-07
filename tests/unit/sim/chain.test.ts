@@ -133,7 +133,7 @@ describe('the tree bonus of a lumber camp', () => {
     city.economy.stockpile.set('wood', D(100));
     ok(place(city, SAWMILL, 10, 10, 0));
     for (let x = 8; x <= 14; x++) city.world.setNature(x, 8, NATURE_TREE_FIRST);
-    expect(eco.terms(def(SAWMILL), 10, 10).synergies).toEqual([]);
+    expect(eco.terms(def(SAWMILL), 10, 10).synergies).toEqual([{ from: 'lumber', count: 0, bonus: 0 }]);
     // The trees are only Beauty to it, like to any building near them; so are bushes, and rocks are not.
     expect(eco.local[city.world.occupant(10, 10)]).toBeCloseTo(1 + beautyBonus(7 * ECONOMY.beauty.nature), 12);
     for (let x = 8; x <= 14; x++) city.world.setNature(x, 8, NATURE_BUSH_FIRST);
@@ -214,12 +214,13 @@ describe('the chain', () => {
     const eco = city.economy;
     eco.stockpile.set('wood', D(20));
     eco.stockpile.set('planks', D(35));
-    // In the middle of the cleared square, where no wild tree is in a camp's reach.
-    ok(place(city, CAMP, 6, 10, 0));
-    ok(place(city, CAMP, 10, 10, 0));
-    ok(place(city, SAWMILL, 14, 10, 0));
-    ok(place(city, WORKSHOP, 18, 10, 0));
-    ok(place(city, STORE, 22, 10, 0));
+    // In the middle of the cleared square, where no wild tree is in a camp's reach, and none of the chain near the
+    // one before it: those synergies have a test of their own.
+    ok(place(city, CAMP, 5, 10, 0));
+    ok(place(city, CAMP, 9, 10, 0));
+    ok(place(city, SAWMILL, 15, 10, 0));
+    ok(place(city, WORKSHOP, 21, 10, 0));
+    ok(place(city, STORE, 25, 10, 0));
     expect([stock(city, 'wood'), stock(city, 'planks')]).toEqual([0, 0]);
     const g = eco.globalFactor().toNumber();
     // Two camps fell 0.5 Wood a second each; the sawmill takes 0.5 of it and saws 0.25 Planks; the workshop wants
@@ -233,14 +234,14 @@ describe('the chain', () => {
     expect(eco.supplied('goods')).toBe(1);
     expect(eco.demand('wood').toNumber()).toBeCloseTo(0.5 * g, 9);
     expect(eco.demand('goods').toNumber()).toBeCloseTo(0.1, 9);
-    const workshop = city.world.occupant(18, 10);
+    const workshop = city.world.occupant(21, 10);
     expect(eco.outputOf(workshop).toNumber()).toBeCloseTo(0.2 * g * 0.5, 9);
     expect(stock(city, 'wood')).toBeCloseTo(0.5 * g * 10, 6);
     expect(stock(city, 'planks')).toBeCloseTo(0, 6);
     expect(stock(city, 'goods')).toBeCloseTo((0.1 * g - 0.1) * 10, 6);
     // A second sawmill doubles the Planks: the workshop runs at full pace, and the Wood is all used.
     eco.stockpile.set('wood', D(100));
-    ok(place(city, SAWMILL, 25, 10, 0));
+    ok(place(city, SAWMILL, 15, 18, 0));
     city.advance(1000);
     expect(eco.paceOf(WORKSHOP)).toBe(1);
     expect(eco.supplied('wood')).toBe(1);

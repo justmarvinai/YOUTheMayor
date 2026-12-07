@@ -217,6 +217,21 @@ Milestone M6, "Management layer" (in progress):
   - New art: miniatures of the Townhouse, the Apartments and the Glass Tower, three faces and the arrow bubble. No existing sprite changed.
 - Fixed: the pictures in a building's card and in the upgrades panel were drawn at one and a half times their size, which smudges pixels. They are at twice their size now, like every other picture in the interface.
 - One new question for the owner: 66, how homes evolve (which needs count, the fee, the arrow bubbles and the faces). The defaults are applied.
+- **Synergies** (review sheet `docs/art/review/m6-preview.png`). Some buildings work better near others, always as a bonus, never as a rule:
+  - A **Bakery** near Farm Fields: fresh from the fields, about +20% with one field within 4 tiles and +32% with two, never quite +50%.
+  - Each link of the chain near the one before it, a short haul: a **Sawmill** near Lumber Camps and a **Workshop** near Sawmills, the same amounts. A faster Sawmill also takes more Wood, as power already does.
+  - A Lumber Camp near trees, as before.
+  - All of a building's synergies together are at most +150%, so a tuned city does better than a messy one but never runaway better.
+- **The plate beside the ghost.** While you place or move a building, a small plate beside its ghost says what it would do at that exact spot, before you click:
+  - what it would earn or make there ("Earns 12 a second here");
+  - each bonus the spot gives it with a green tick ("2 Farm Fields +32%", "Road +25%", "Customers +10%", "Beauty +16%"), and dimmed with an arrow the ones it could have and has not ("Beside a road: +25%", "Farm Fields within 4 tiles: up to +50%");
+  - for a home from Village, its needs there with ticks and badges and how happy it would be;
+  - for a Well, how many homes and citizens it would reach; for a decoration, how many buildings it would make prettier; for a Farm Field, Lumber Camp or Sawmill, how many buildings near it it would help;
+  - for a building being moved, what it does where it stands now, to compare;
+  - off your land or on water, why it cannot go there. On a spot that is taken it steps aside: the red ghost says enough.
+  - It never takes a click: the click goes to the city.
+- A building's card notes when its synergies reach their limit together.
+- One new question for the owner: 67, the new synergies and the plate beside the ghost. The defaults are applied.
 
 ### Changed
 

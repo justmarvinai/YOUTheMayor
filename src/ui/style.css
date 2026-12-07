@@ -500,6 +500,7 @@ canvas,
 .hud-bottom > *,
 .hud-right > *,
 .card,
+.preview,
 .title-menu {
   filter: drop-shadow(4px 4px 0 rgb(16 20 46 / 45%));
 }
@@ -1109,6 +1110,53 @@ canvas,
   position: absolute;
   right: -12px;
   bottom: -12px;
+}
+
+/* The plate beside the ghost (docs/UI_UX.md principle 4): what the building in hand would do at that spot, before
+   the click. The frame loop sets its place. Nothing of it takes the pointer: the click goes to the city. */
+.preview {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-width: 360px;
+  pointer-events: none;
+}
+
+.preview-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* For a building being moved, what it does where it stands now: under the headline's words, past its icon. */
+.preview-now {
+  padding-left: 26px;
+}
+
+/* A bonus the spot could give and does not: its arrow is faded, as its words are. */
+.preview-hint {
+  opacity: 0.5;
+}
+
+.preview-needs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin: 6px 0 4px;
+}
+
+.preview-needs .need-chip {
+  position: relative;
+  display: block;
+}
+
+.preview-face {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
 }
 
 /* The thought of a citizen the mayor clicked (src/ui/thought.ts): a panel over their head (or under their feet) and

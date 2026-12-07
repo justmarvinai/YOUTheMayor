@@ -33,7 +33,7 @@ import { Saving } from './saving';
 import { UI_SCALE } from './theme';
 import { ThoughtBubble } from './thought';
 import { TitleScreen } from './title';
-import { Tools } from './tools';
+import { type GhostSpot, Tools } from './tools';
 import { WheelZoom } from './wheel';
 
 /** Seconds of real time for one day while the clock runs (docs/GDD.md: a day lasts 12 real minutes). */
@@ -614,6 +614,7 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
   let quiet = 0;
   let shownAt = 0;
   const cardBox: ScreenBox = { x0: 0, y0: 0, x1: 0, y1: 0 };
+  const ghostAt: ScreenBox = { x0: 0, y0: 0, x1: 0, y1: 0 };
   /** Where the selected building's footprint is on screen, in CSS pixels, or null. */
   const selectedBox = (c: City, cv: HTMLCanvasElement): ScreenBox | null => {
     const id = tools.selected;
@@ -630,6 +631,18 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
     cardBox.x1 = x1 / k;
     cardBox.y1 = y1 / k;
     return cardBox;
+  };
+  /** Where the ghost's footprint is on screen, in CSS pixels, for the plate beside it. */
+  const ghostBox = (spot: GhostSpot, cv: HTMLCanvasElement): ScreenBox => {
+    const def = BUILDINGS[spot.def] as BuildingDef;
+    const k = ratio();
+    const [x0, y0] = worldToScreen(camera, cv.width, cv.height, spot.tx * TS, spot.ty * TS);
+    const [x1, y1] = worldToScreen(camera, cv.width, cv.height, (spot.tx + def.fw) * TS, (spot.ty + def.fh) * TS);
+    ghostAt.x0 = x0 / k;
+    ghostAt.y0 = y0 / k;
+    ghostAt.x1 = x1 / k;
+    ghostAt.y1 = y1 / k;
+    return ghostAt;
   };
   /**
    * A new City Rank: the camera glides to the Town Hall, fireworks go up over it, confetti falls and the banner
@@ -796,6 +809,8 @@ export async function mountWorldPage(root: HTMLElement, art: Art): Promise<void>
       hud?.refresh();
     }
     hud?.placeCard(selectedBox(c, cv));
+    const spot = tools.ghostSpot();
+    hud?.placePreview(spot, spot ? ghostBox(spot, cv) : null);
     if (now - shownAt > 250) {
       shownAt = now;
       showCity();

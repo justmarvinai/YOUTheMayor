@@ -28,12 +28,14 @@ import {
   coinBase,
   type Economy,
   type HomeMood,
+  type LocalTerms,
   type Mood,
   milestonesAt,
   nextMilestone,
+  type SpotPreview,
 } from '../../sim/economy';
 import { fmt, listOf, materialNamed, named, pct, perSecond, price, small } from '../fmt';
-import type { Tool } from '../tools';
+import type { GhostSpot, Tool } from '../tools';
 import { buildingsNamed, powerHint, shortHint } from './ledger';
 
 /** The build bar's tabs: roads and paths, then one per family of buildings. */
@@ -727,12 +729,14 @@ export function cardModel(city: City, id: number): CardModel | null {
 
 /** A home's needs: every need homes want at the city's rank, met or not; null before the first opens. */
 function needsOf(eco: Economy, id: number): NeedsModel | null {
+  return needsWith(eco, eco.coverOf(id), eco.homeMood(id)?.value ?? ECONOMY.happiness.neutral);
+}
+
+/** The needs of a home with the cover needs `bits` and the happiness `value`, standing or not yet. */
+function needsWith(eco: Economy, bits: number, value: number): NeedsModel | null {
   const open = NEEDS.filter((n) => eco.needOpen(n));
   if (!open.length) return null;
-  const bits = eco.coverOf(id);
   const chips = open.map((n) => needChip(eco, n, bits));
-  const home = eco.homeMood(id);
-  const value = home?.value ?? ECONOMY.happiness.neutral;
   return {
     chips,
     count: t('card.needs.count', { met: chips.filter((c) => c.met >= 1).length, total: chips.length }),
@@ -880,11 +884,169 @@ function spotLine(city: City, def: BuildingDef, id: number): CardLine {
   if (terms.road > 0) notes.push(t('card.spot.road', { value: pct(terms.road) }));
   if (terms.beauty > 0) notes.push(t('card.spot.beauty', { value: pct(terms.beauty) }));
   if (def.customers) notes.push(t('card.spot.customers', { value: pct(terms.customers) }));
+  if (capped(terms)) notes.push(t('card.spot.capped', { cap: pct(ECONOMY.synergy.cap) }));
   const local = (1 + terms.synergy) * (1 + terms.road) * (1 + terms.beauty) * (1 + terms.customers);
   return {
     label: t('card.spot'),
     value: t('number.times', { value: small(local) }),
     note: notes.length ? notes.join(t('list.comma')) : t('card.spot.none'),
     factor: local,
+  };
+}
+
+/** Whether a building's synergies add up to more than the cap of them all, which then holds them. */
+const capped = (terms: LocalTerms): boolean =>
+  terms.synergies.reduce((sum, s) => sum + s.bonus, 0) > terms.synergy + 1e-9;
+
+// ── the plate beside the ghost ─────────────────────────────────────────────────────────────
+
+/** A line of the plate beside the ghost: a bonus the spot gives, with a tick, or one it could give, dim. */
+export interface PreviewLine {
+  readonly text: string;
+  readonly good: boolean;
+}
+
+/**
+ * What a building would do at the spot under the ghost, before the click (docs/GDD.md section 6.2, docs/UI_UX.md
+ * principle 4): its yield there and each bonus the spot gives it, the bonuses it could have and has not, a home's
+ * needs and happiness there, whom it would serve or make prettier, and whom it would help. For a building being
+ * moved, also what it does where it stands now.
+ */
+export interface PreviewModel {
+  /** "Earns 1.20 a second here", or why it cannot go there. */
+  readonly headline: string;
+  /** The `icon.*` sprite beside the headline. */
+  readonly icon: string;
+  /** It cannot go there: the headline says why, in the colour of a problem, and there is nothing else. */
+  readonly problem: boolean;
+  /** For a building being moved, the same number where it stands now: "1.10 where it stands now"; else ''. */
+  readonly now: string;
+  readonly lines: readonly PreviewLine[];
+  /** A home's needs there and how happy it would be, from Village on. */
+  readonly needs: NeedsModel | null;
+}
+
+/** The best road bonus of the roads open at the city's rank: what a spot beside one would add. */
+function bestRoad(eco: Economy): number {
+  return COVERS.reduce((best, c) => (c.rank <= eco.rank ? Math.max(best, c.road) : best), 0);
+}
+
+/** What a building does with the spot `p`, as the plate's headline with its icon, and the number in it alone. */
+function doesAt(eco: Economy, def: BuildingDef, p: SpotPreview): { text: string; value: string; icon: string } | null {
+  const out = mainOutput(def);
+  if (p.terms && coinBase(def) > 0) {
+    const value = small(p.coins);
+    return { text: t('preview.earns', { value }), value, icon: 'coin' };
+  }
+  if (p.terms && out && p.makes) {
+    const value = small(p.makes.amount);
+    const key = def.grow ? 'preview.grows' : def.recipe?.takes ? 'preview.makes.up' : 'preview.makes';
+    const material = materialNamed(out.material, value);
+    return { text: t(key, { value, material }), value, icon: MATERIAL_DEFS[out.material].icon };
+  }
+  const serving = servedNeeds(eco, def);
+  if (serving.length && p.reach) {
+    const homes = fmt(p.reach.homes);
+    const key = p.reach.homes === 1 ? 'preview.serves.one' : 'preview.serves';
+    const icon = needDef(def.serves?.needs[0] ?? '')?.icon ?? 'civic';
+    return { text: t(key, { needs: listOf(serving), homes }), value: homes, icon };
+  }
+  if (def.beauty) {
+    const count = fmt(p.pretty);
+    return {
+      text: t(p.pretty === 1 ? 'preview.pretty.one' : 'preview.pretty', { count }),
+      value: count,
+      icon: 'decor',
+    };
+  }
+  return null;
+}
+
+/**
+ * The plate beside the ghost, or null when there is nothing to say: a building whose spot changes nothing (a Wind
+ * Turbine), or a spot taken by something else, where the red ghost says it all. Off its land or on water, it says
+ * why it cannot go there.
+ */
+export function previewModel(city: City, spot: GhostSpot): PreviewModel | null {
+  if (spot.problem === 'blocked') return null;
+  if (spot.problem)
+    return { headline: t(`problem.${spot.problem}`), icon: 'alert', problem: true, now: '', lines: [], needs: null };
+  const eco = city.economy;
+  const def = BUILDINGS[spot.def] as BuildingDef;
+  const p = eco.preview(spot.def, spot.tx, spot.ty, spot.moving);
+  const does = doesAt(eco, def, p);
+  const lines: PreviewLine[] = [];
+  const terms = p.terms;
+  if (terms) {
+    terms.synergies.forEach((s, i) => {
+      const syn = def.synergies?.[i];
+      if (s.count > 0)
+        lines.push({
+          text: t('card.spot.synergy', { things: thingsOf(s.from, s.count), value: pct(s.bonus) }),
+          good: true,
+        });
+      else if (syn)
+        lines.push({
+          text: t('preview.hint.synergy', { things: named(`tag.${syn.from}`), radius: syn.radius, cap: pct(syn.cap) }),
+          good: false,
+        });
+    });
+    if (capped(terms)) lines.push({ text: t('preview.capped', { cap: pct(ECONOMY.synergy.cap) }), good: false });
+    const road = bestRoad(eco);
+    if (terms.road > 0) lines.push({ text: t('preview.road', { value: pct(terms.road) }), good: true });
+    else if (road > 0) lines.push({ text: t('preview.hint.road', { value: pct(road) }), good: false });
+    const c = def.customers;
+    if (c && terms.customers > 0)
+      lines.push({ text: t('preview.customers', { value: pct(terms.customers) }), good: true });
+    else if (c) lines.push({ text: t('preview.hint.customers', { radius: c.radius, cap: pct(c.cap) }), good: false });
+    if (terms.beauty > 0) lines.push({ text: t('preview.beauty', { value: pct(terms.beauty) }), good: true });
+  }
+  // A building that serves needs reaches its citizens; one that earns as well keeps its Beauty as a line.
+  if (p.reach && does && !terms && servedNeeds(eco, def).length)
+    lines.push({
+      text: t('preview.reach', { citizens: fmt(p.reach.citizens), radius: def.serves?.radius ?? 0 }),
+      good: p.reach.citizens > 0,
+    });
+  if (def.beauty && does?.icon !== 'decor') {
+    const key = p.pretty === 1 ? 'preview.pretty.one' : 'preview.pretty';
+    lines.push({ text: t(key, { count: fmt(p.pretty) }), good: p.pretty > 0 });
+  }
+  if (p.boosts > 0)
+    lines.push({
+      text: t(p.boosts === 1 ? 'preview.boosts.one' : 'preview.boosts', { count: fmt(p.boosts) }),
+      good: true,
+    });
+  else if (def.tags?.length) {
+    // Those that would count it, if any are open, with how far they look.
+    const users = BUILDINGS.filter(
+      (b) => b.rank <= eco.rank && b.cost && b.synergies?.some((s) => def.tags?.includes(s.from)),
+    );
+    const first = users[0];
+    if (first) {
+      const radius = Math.max(
+        ...(first.synergies ?? []).filter((s) => def.tags?.includes(s.from)).map((s) => s.radius),
+      );
+      lines.push({ text: t('preview.hint.boosts', { names: buildingsNamed(first, 2), radius }), good: false });
+    }
+  }
+  const home = def.home && p.home ? needsWith(eco, p.home.bits, p.home.value) : null;
+  if (!does && !lines.length && !home) return null;
+  let now = '';
+  const e = city.world.entities;
+  if (does && spot.moving >= 0) {
+    const was = doesAt(
+      eco,
+      def,
+      eco.preview(spot.def, e.x[spot.moving] as number, e.y[spot.moving] as number, spot.moving),
+    );
+    if (was) now = t('preview.now', { value: was.value });
+  }
+  return {
+    headline: does?.text ?? '',
+    icon: does?.icon ?? 'info',
+    problem: false,
+    now,
+    lines,
+    needs: home,
   };
 }

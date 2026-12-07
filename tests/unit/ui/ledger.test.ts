@@ -33,13 +33,14 @@ function ok(r: Change | Problem): Change {
   return r;
 }
 
-/** Places buildings in a row along y = 10 from x = 6, inside the square, where no wild tree is in a camp's reach. */
+/**
+ * Places buildings in rows of three from (5, 6), 9 tiles apart: inside the square, where no wild tree is in a camp's
+ * reach, and none is near another for a synergy (the chain's synergies have tests of their own).
+ */
 function row(city: City, defs: readonly number[]): void {
-  let x = 6;
-  for (const d of defs) {
-    ok(place(city, d, x, 10, 0));
-    x += 4;
-  }
+  defs.forEach((d, k) => {
+    ok(place(city, d, 5 + 9 * (k % 3), 6 + 9 * Math.floor(k / 3), 0));
+  });
 }
 
 const line = (city: City, id: MaterialId) => ledgerModel(city.economy).lines.find((l) => l.id === id);
@@ -82,12 +83,12 @@ describe('the City Ledger', () => {
     expect(hudModel(city, SELECT, false)).toMatchObject({ ledgerShown: true, ledgerShort: 3 });
     // A third sawmill wants half again as much Wood: now it takes two more camps, in the plural.
     eco.stockpile.set('wood', D(23));
-    ok(place(city, SAWMILL, 22, 10, 0));
+    ok(place(city, SAWMILL, 14, 15, 0));
     city.advance(1000);
     expect(line(city, 'wood')?.hint).toBe('Build 2 more Lumber Camps.');
     // With three camps the Wood is enough; the Planks are not, and now the sawmills are the ones to build.
-    ok(place(city, CAMP, 6, 14, 0));
-    ok(place(city, CAMP, 10, 14, 0));
+    ok(place(city, CAMP, 23, 15, 0));
+    ok(place(city, CAMP, 23, 24, 0));
     city.advance(1000);
     expect(line(city, 'wood')).toMatchObject({ short: false, hint: t('ledger.note.good') });
     expect(line(city, 'planks')).toMatchObject({ short: false });
@@ -101,9 +102,9 @@ describe('the City Ledger', () => {
     city.advance(1000);
     expect(line(city, 'wood')?.hint).toBe('Build 2 more Lumber Camps.');
     // In a wood a camp fells more, so one more would do.
-    for (let x = 4; x <= 11; x++) for (const y of [7, 8]) city.world.setNature(x, y, NATURE_TREE_FIRST);
+    for (let x = 2; x <= 9; x++) for (const y of [3, 4]) city.world.setNature(x, y, NATURE_TREE_FIRST);
     city.advance(1000);
-    expect(eco.local[city.world.occupant(6, 10)]).toBeGreaterThan(1.5);
+    expect(eco.local[city.world.occupant(5, 6)]).toBeGreaterThan(1.5);
     expect(line(city, 'wood')?.hint).toBe('Build 1 more Lumber Camp.');
   });
 
@@ -173,14 +174,14 @@ describe('materials in the build bar and on the card', () => {
     const eco = city.economy;
     eco.stockpile.set('wood', D(42));
     row(city, [CAMP, SAWMILL, SAWMILL]);
-    for (let x = 4; x <= 11; x++) city.world.setNature(x, 7, NATURE_TREE_FIRST);
+    for (let x = 2; x <= 9; x++) city.world.setNature(x, 3, NATURE_TREE_FIRST);
     city.advance(1000);
-    const camp = cardModel(city, city.world.occupant(6, 10));
+    const camp = cardModel(city, city.world.occupant(5, 6));
     expect(camp?.headline).toBe(
-      t('card.makes', { value: small(eco.outputOf(city.world.occupant(6, 10))), material: 'Wood' }),
+      t('card.makes', { value: small(eco.outputOf(city.world.occupant(5, 6))), material: 'Wood' }),
     );
     expect(camp?.lines.find((l) => l.label === 'This spot')?.note).toMatch(/^\d+ trees \+\d+%/);
-    const saw = cardModel(city, city.world.occupant(10, 10));
+    const saw = cardModel(city, city.world.occupant(14, 6));
     const supplied = saw?.lines.find((l) => l.label === 'Supplied');
     expect(supplied?.factor).toBeCloseTo(eco.paceOf(SAWMILL), 9);
     expect(supplied?.note).toMatch(/^Wood \d+%$/);

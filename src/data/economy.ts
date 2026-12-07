@@ -14,6 +14,12 @@ export const ECONOMY = {
    */
   beauty: { cap: 0.5, scale: 8, nature: 0.5, natureMax: 4 },
 
+  /**
+   * Synergies (docs/ECONOMY.md section 3): each of a building's neighbour bonuses has a cap of its own, and all of
+   * them together are at most +`cap`, so a tuned spot is better than a messy one but never ten times better.
+   */
+  synergy: { cap: 1.5 },
+
   /** Count milestones: ×factor at each of these counts of one type, then at every `every` after the last. */
   milestones: { at: [10, 25, 50, 100, 150, 200, 300, 400, 500], every: 250, factor: 2 },
 

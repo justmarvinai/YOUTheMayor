@@ -174,12 +174,44 @@ export interface LocalTerms {
   customers: number;
   /** Residents within the shop's reach. */
   residents: number;
-  /** All its synergies together, and each of them. */
+  /** All its synergies together (at most the cap of them all, `ECONOMY.synergy.cap`), and each of them. */
   synergy: number;
   synergies: readonly SynergyTerm[];
 }
 
 const NO_SYNERGIES: readonly SynergyTerm[] = [];
+
+/**
+ * What a building of a type would get at a spot before it stands there, for the plate beside the ghost (docs/GDD.md
+ * section 6.2): its own yield there, and what it would do for the buildings around it.
+ */
+export interface SpotPreview {
+  /** What the spot gives it, for a building that earns or makes something; null for any other. */
+  readonly terms: LocalTerms | null;
+  /** The local multiplier those terms make: (1 + synergies) × (1 + road) × (1 + Beauty) × (1 + customers). */
+  readonly local: number;
+  /** Coins a second it would earn there, with the city's multipliers as they are now. */
+  readonly coins: Decimal;
+  /** What it would make of its main material a second there, at full pace; null if it makes nothing. */
+  readonly makes: { readonly material: MaterialId; readonly amount: Decimal } | null;
+  /**
+   * A home: the cover needs it would have there (bits), its happiness and the factor of its rent, how many of its
+   * open needs would be met in full, and how many are open; null for any other building.
+   */
+  readonly home: {
+    readonly bits: number;
+    readonly value: number;
+    readonly factor: number;
+    readonly met: number;
+    readonly open: number;
+  } | null;
+  /** A building that serves needs: the homes it would reach there, and their citizens; null for any other. */
+  readonly reach: { readonly homes: number; readonly citizens: number } | null;
+  /** A building with Beauty: how many buildings that earn or make something it would make prettier. */
+  readonly pretty: number;
+  /** How many buildings would count it for a synergy of theirs: the bakeries near a farm field. */
+  readonly boosts: number;
+}
 
 export interface Bubble {
   readonly key: number;
@@ -796,14 +828,98 @@ export class Economy implements WorldListener {
     const e = this.world.entities;
     if (!e.alive(id)) return ZERO;
     const d = e.def[id] as number;
+    const mood = (BUILDINGS[d] as BuildingDef).home ? (this.homeMood(id)?.factor ?? 1) : 1;
+    return this.coinsWith(d, this.local[id] as number, mood);
+  }
+
+  /** Coins per second of a building of a type with a local multiplier and, for a home, the factor of its rent. */
+  private coinsWith(d: number, local: number, mood: number): Decimal {
     const def = BUILDINGS[d] as BuildingDef;
     const base = coinBase(def);
     if (base <= 0) return ZERO;
     const stock = def.stock ? 1 + this.supplied(def.stock.material) : 1;
-    const mood = def.home ? (this.homeMood(id)?.factor ?? 1) : 1;
     return this.typeFactor(d)
       .times(this.global)
-      .times(base * (this.local[id] as number) * stock * mood * this.powerFactor(d));
+      .times(base * local * stock * mood * this.powerFactor(d));
+  }
+
+  /**
+   * What a building of type `d` would get with its top-left tile at (x, y), and what it would do for its neighbours,
+   * without placing it. `moving` is a building being moved there, which does not count for itself. Costs the size
+   * of the reaches it looks at, never the size of the city.
+   */
+  preview(d: number, x: number, y: number, moving = -1): SpotPreview {
+    this.refresh();
+    const def = BUILDINGS[d] as BuildingDef;
+    const terms = produces(def) ? this.terms(def, x, y) : null;
+    const local = terms ? localFrom(terms) : 0;
+    let home: SpotPreview['home'] = null;
+    if (def.home) {
+      const bits = this.coverAt(def, x, y);
+      const c = SIZE[bits & this.openSet] as number;
+      home = {
+        bits,
+        value: this.moodBy[c] as number,
+        factor: this.rentBy[c] as number,
+        met: c + this.supplyFull,
+        open: this.openNeeds,
+      };
+    }
+    const coins = terms ? this.coinsWith(d, local, home?.factor ?? 1) : ZERO;
+    const out = mainOutput(def);
+    const makes =
+      out && terms
+        ? {
+            material: out.material,
+            amount: this.typeFactor(d)
+              .times(this.global)
+              .times(out.perSecond * local * this.powerFactor(d)),
+          }
+        : null;
+    const e = this.world.entities;
+    let reach: SpotPreview['reach'] = null;
+    if (def.serves) {
+      const r = def.serves.radius;
+      let homes = 0;
+      let citizens = 0;
+      this.visit(x - r, y - r, x + def.fw - 1 + r, y + def.fh - 1 + r, moving, HOME_TYPES, (h) => {
+        homes++;
+        citizens += (BUILDINGS[e.def[h] as number] as BuildingDef).home?.citizens ?? 0;
+      });
+      reach = { homes, citizens };
+    }
+    // Its Beauty and its tags count on the middle tile of its footprint, as they will once it stands there.
+    const cx = x + (def.fw >> 1);
+    const cy = y + (def.fh >> 1);
+    let pretty = 0;
+    if (def.beauty) {
+      const R = BEAUTY_RADIUS;
+      this.visit(cx - R, cy - R, cx + R, cy + R, moving, null, (id) => {
+        if (produces(BUILDINGS[e.def[id] as number] as BuildingDef)) pretty++;
+      });
+    }
+    let boosts = 0;
+    for (const tag of def.tags ?? []) {
+      const info = TAGS.get(tag);
+      if (!info) continue;
+      const r = info.reach;
+      this.visit(cx - r, cy - r, cx + r, cy + r, moving, info.users, (id) => {
+        const other = BUILDINGS[e.def[id] as number] as BuildingDef;
+        const bx = e.x[id] as number;
+        const by = e.y[id] as number;
+        // It counts the middle tile when that lies within its own footprint widened by its radius for the tag.
+        const near = (other.synergies ?? []).some(
+          (sy) =>
+            sy.from === tag &&
+            cx >= bx - sy.radius &&
+            cx <= bx + other.fw - 1 + sy.radius &&
+            cy >= by - sy.radius &&
+            cy <= by + other.fh - 1 + sy.radius,
+        );
+        if (near) boosts++;
+      });
+    }
+    return { terms, local, coins, makes, home, reach, pretty, boosts };
   }
 
   /** Food one field gives per growth cycle, as it stands now. */
@@ -872,6 +988,7 @@ export class Economy implements WorldListener {
         synergy += bonus;
         return { from: s.from, count, bonus };
       });
+      synergy = Math.min(synergy, ECONOMY.synergy.cap);
     }
     return {
       road,

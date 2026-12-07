@@ -60,6 +60,18 @@ export interface ToolHost {
   readonly citizens?: { tap(wx: number, wy: number, building: number): boolean; drop(): boolean };
 }
 
+/** The building the next click would put down, and where: what the plate beside the ghost speaks of. */
+export interface GhostSpot {
+  /** Its type, and the tile of its top-left corner. */
+  readonly def: number;
+  readonly tx: number;
+  readonly ty: number;
+  /** The building being moved, or -1 for a new one. */
+  readonly moving: number;
+  /** Why it cannot go there, or null. */
+  readonly problem: Problem | null;
+}
+
 /** The part of the world on screen, in art pixels. */
 export interface Box {
   x0: number;
@@ -425,6 +437,24 @@ export class Tools {
   /** Where a building goes with the pointer at (wx, wy): the pointer is in the middle of its footprint. */
   private ghostTile(def: BuildingDef, wx: number, wy: number): [number, number] {
     return [Math.floor(wx / TS - (def.fw - 1) / 2), Math.floor(wy / TS - (def.fh - 1) / 2)];
+  }
+
+  /** The building the next click would put down and where, as the ghost shows it; null when there is no ghost. */
+  ghostSpot(): GhostSpot | null {
+    const hover = this.hover;
+    const tool = this.tool;
+    if (!hover) return null;
+    const e = this.city.world.entities;
+    let d: number;
+    let moving = -1;
+    if (tool.kind === 'build') d = tool.def;
+    else if (tool.kind === 'move' && this.lifted >= 0 && e.alive(this.lifted)) {
+      moving = this.lifted;
+      d = e.def[moving] as number;
+    } else return null;
+    const def = BUILDINGS[d] as BuildingDef;
+    const [tx, ty] = this.ghostTile(def, hover[0], hover[1]);
+    return { def: d, tx, ty, moving, problem: placeProblem(this.city, def, tx, ty, moving) };
   }
 
   // ── what the next click would do ────────────────────────────────────────────────────────

@@ -61,7 +61,7 @@ localMult = (1 + synergies) × (1 + road) × (1 + power) × (1 + beauty) × over
 
 | Term | Value |
 |---|---|
-| Synergies | Sum of the building's neighbour bonuses, each capped. Typical total cap +150%. Each is cap × (1 − e^(−count × each ÷ cap)): about +each for the first, never quite the cap (decision 67). |
+| Synergies | Sum of the building's neighbour bonuses, each capped, and at most +150% together (`ECONOMY.synergy.cap`, decision 76). Each is cap × (1 − e^(−count × each ÷ cap)): about +each for the first, never quite the cap (decision 67). Now: a Lumber Camp counts trees within 3 tiles (+8% each, at most +100%); a Bakery counts Farm Fields, a Sawmill Lumber Camps and a Workshop Sawmills, each within 4 tiles (+25% each, at most +50%: about +20% for one, +32% for two). A works' synergies scale what it takes as well as what it makes. |
 | Road | +25% if a road or lane touches the footprint |
 | Power | +100% × (supply ÷ demand, at most 1) for buildings that use power. Worked out for the whole city when something changes; a works also takes that much more of its inputs (decision 69). Now: a Wind Turbine supplies 10; the Bakery and the General Store use 1, the Sawmill 2, the Workshop 3, the Bank 4. |
 | Beauty | Up to +50%: 50% × (1 − e^(−points ÷ 8)). Points come from decorations within 3 tiles (a Flower Bed 2, a Well 3, a Fountain 6) and from nature: half a point for each tree or bush within 3 tiles, at most 4 (decision 72). |
