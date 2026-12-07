@@ -7,7 +7,14 @@ import { ECONOMY } from '../../../src/data/economy';
 import { bulldoze, type Change, isProblem, lay, type Problem, place } from '../../../src/sim/actions';
 import { PointGrid } from '../../../src/sim/auras';
 import { City } from '../../../src/sim/city';
-import { beautyBonus, type EconomyEvent, growthStage, milestonesAt, nextMilestone } from '../../../src/sim/economy';
+import {
+  beautyBonus,
+  coinBase,
+  type EconomyEvent,
+  growthStage,
+  milestonesAt,
+  nextMilestone,
+} from '../../../src/sim/economy';
 import { Modifiers } from '../../../src/sim/modifiers';
 import { Scheduler } from '../../../src/sim/scheduler';
 
@@ -32,6 +39,10 @@ function ok(r: Change | Problem): Change {
 }
 
 const def = (index: number): BuildingDef => BUILDINGS[index] as BuildingDef;
+// What one Cottage and one Market Stall earn a second before any multiplier, read from the data, so that these
+// tests check the rules and balancing the numbers does not move them.
+const RENT = coinBase(def(COTTAGE));
+const TAKINGS = coinBase(def(STALL));
 const kinds = (events: readonly EconomyEvent[]): string[] => events.map((e) => e.kind);
 
 describe('the curves', () => {
@@ -79,18 +90,18 @@ describe('the economy', () => {
     ok(place(city, COTTAGE, 4, 4, 0));
     const id = city.world.occupant(4, 4);
     expect(eco.population).toBe(4);
-    expect(eco.income().toNumber()).toBeCloseTo(0.16, 12);
+    expect(eco.income().toNumber()).toBeCloseTo(RENT, 12);
     ok(lay(city, ROAD, [[6, 5]]));
     expect(eco.terms(def(COTTAGE), 4, 4).road).toBe(0.25);
-    expect(eco.incomeOf(id).toNumber()).toBeCloseTo(0.2, 12);
-    expect(eco.income().toNumber()).toBeCloseTo(0.2, 12);
+    expect(eco.incomeOf(id).toNumber()).toBeCloseTo(RENT * 1.25, 12);
+    expect(eco.income().toNumber()).toBeCloseTo(RENT * 1.25, 12);
     const before = eco.coins;
     city.advance(10_000);
-    expect(eco.coins.minus(before).toNumber()).toBeCloseTo(2, 9);
-    expect(eco.earned.toNumber()).toBeCloseTo(2, 9);
+    expect(eco.coins.minus(before).toNumber()).toBeCloseTo(10 * RENT * 1.25, 9);
+    expect(eco.earned.toNumber()).toBeCloseTo(10 * RENT * 1.25, 9);
     // A road that goes again takes its bonus with it.
     ok(bulldoze(city, 6, 5));
-    expect(eco.incomeOf(id).toNumber()).toBeCloseTo(0.16, 12);
+    expect(eco.incomeOf(id).toNumber()).toBeCloseTo(RENT, 12);
   });
 
   it('doubles a type at its count milestones and takes it back below them', () => {
@@ -102,10 +113,10 @@ describe('the economy', () => {
     ok(place(city, COTTAGE, 14, 6, 0));
     expect(eco.typeFactor(COTTAGE).toNumber()).toBe(2);
     expect(eco.events).toEqual([{ kind: 'milestone', def: COTTAGE, count: 10, entity: expect.any(Number) }]);
-    expect(eco.income().toNumber()).toBeCloseTo(10 * 0.16 * 2, 12);
+    expect(eco.income().toNumber()).toBeCloseTo(10 * RENT * 2, 12);
     ok(bulldoze(city, 4, 4));
     expect(eco.typeFactor(COTTAGE).toNumber()).toBe(1);
-    expect(eco.income().toNumber()).toBeCloseTo(9 * 0.16, 12);
+    expect(eco.income().toNumber()).toBeCloseTo(9 * RENT, 12);
   });
 
   it('a market stall gains customers from homes in reach, up to its cap, and doubles while it has Food', () => {
@@ -123,16 +134,16 @@ describe('the economy', () => {
     // No Food in the city: the stall earns its base.
     city.advance(100);
     expect(eco.stocked).toBe(0);
-    expect(eco.incomeOf(stall).toNumber()).toBeCloseTo(0.8 * 1.1, 12);
+    expect(eco.incomeOf(stall).toNumber()).toBeCloseTo(TAKINGS * 1.1, 12);
     // A field makes more than one stall sells: fully stocked from the next tick on.
     ok(place(city, FARM, 4, 28, 0));
     city.advance(100);
     expect(eco.stocked).toBe(1);
-    expect(eco.incomeOf(stall).toNumber()).toBeCloseTo(0.8 * 1.1 * 2, 12);
+    expect(eco.incomeOf(stall).toNumber()).toBeCloseTo(TAKINGS * 1.1 * 2, 12);
     // A tower of 150 is more customers than the cap allows.
     city.world.place(TOWER, 22, 14, 0);
     expect(eco.terms(def(STALL), 20, 20).customers).toBe(1);
-    expect(eco.incomeOf(stall).toNumber()).toBeCloseTo(0.8 * 2 * 2, 12);
+    expect(eco.incomeOf(stall).toNumber()).toBeCloseTo(TAKINGS * 2 * 2, 12);
   });
 
   it('shares out Food that runs short, and a stall sells only what there is', () => {
@@ -144,7 +155,7 @@ describe('the economy', () => {
     city.advance(1000);
     expect(eco.stocked).toBeCloseTo(0.5, 12);
     expect(eco.food.toNumber()).toBe(0);
-    expect(eco.income().toNumber()).toBeCloseTo(5 * 0.8 * 1.5, 12);
+    expect(eco.income().toNumber()).toBeCloseTo(5 * TAKINGS * 1.5, 12);
   });
 
   it('keeps every sum as a full count would, whatever is built and taken away', () => {
@@ -189,7 +200,7 @@ describe('the economy', () => {
     eco.coins = D(150);
     expect(eco.buyUpgrade('home.cottage.1')).toBeNull();
     expect(eco.coins.toNumber()).toBe(0);
-    expect(eco.income().toNumber()).toBeCloseTo(0.32, 12);
+    expect(eco.income().toNumber()).toBeCloseTo(RENT * 2, 12);
     expect(eco.offered()).toEqual([]);
     expect(kinds(eco.events)).toContain('upgrade');
   });
@@ -200,7 +211,7 @@ describe('the economy', () => {
     ok(place(city, COTTAGE, 4, 4, 0));
     eco.setRank(3);
     expect(eco.globalFactor().toNumber()).toBe(4);
-    expect(eco.income().toNumber()).toBeCloseTo(0.64, 12);
+    expect(eco.income().toNumber()).toBeCloseTo(RENT * 4, 12);
   });
 });
 
@@ -213,11 +224,11 @@ describe('time', () => {
     city.advance(2 * HOUR);
     let before = eco.coins;
     city.advance(1000);
-    expect(eco.coins.minus(before).toNumber()).toBeCloseTo(0.16 * ECONOMY.idle.rate, 9);
+    expect(eco.coins.minus(before).toNumber()).toBeCloseTo(RENT * ECONOMY.idle.rate, 9);
     eco.attend(city.world.now);
     before = eco.coins;
     city.advance(1000);
-    expect(eco.coins.minus(before).toNumber()).toBeCloseTo(0.16, 9);
+    expect(eco.coins.minus(before).toNumber()).toBeCloseTo(RENT, 9);
   });
 
   it('time away pays nothing for two hours, then the idle share, for at most seven days', () => {
@@ -227,10 +238,10 @@ describe('time', () => {
     expect(eco.away(2 * HOUR).coins.toNumber()).toBe(0);
     const hour = eco.away(3 * HOUR);
     expect(hour.countedMs).toBe(HOUR);
-    expect(hour.coins.toNumber()).toBeCloseTo(3600 * 0.01 * 0.16, 9);
+    expect(hour.coins.toNumber()).toBeCloseTo(3600 * 0.01 * RENT, 9);
     const month = eco.away(30 * 24 * HOUR);
     expect(month.countedMs).toBe(7 * 24 * HOUR);
-    expect(month.coins.toNumber()).toBeCloseTo(7 * 24 * 3600 * 0.01 * 0.16, 6);
+    expect(month.coins.toNumber()).toBeCloseTo(7 * 24 * 3600 * 0.01 * RENT, 6);
   });
 
   it('Food made while away stocks the stalls as ticks would, and the rest is stored', () => {
@@ -242,7 +253,7 @@ describe('time', () => {
     const seconds = 3600 * 0.01;
     expect(eco.stocked).toBe(1);
     expect(r.food.toNumber()).toBeCloseTo((0.25 - 0.1) * seconds, 9);
-    expect(r.coins.toNumber()).toBeCloseTo(0.8 * 2 * seconds, 9);
+    expect(r.coins.toNumber()).toBeCloseTo(TAKINGS * 2 * seconds, 9);
   });
 });
 
@@ -259,13 +270,13 @@ describe('bubbles', () => {
     const b = [...eco.bubbles.values()][0];
     if (!b) throw new Error('no bubble');
     expect(b.entity).toBe(id);
-    expect(b.value.toNumber()).toBeCloseTo(0.16 * ECONOMY.bubbles.seconds, 12);
+    expect(b.value.toNumber()).toBeCloseTo(RENT * ECONOMY.bubbles.seconds, 12);
     // One bubble per building.
     city.advance(ECONOMY.bubbles.every * 1000);
     expect(eco.bubbles.size).toBe(1);
     const coins = eco.coins;
-    expect(eco.pop(b.key)?.toNumber()).toBeCloseTo(4.8, 12);
-    expect(eco.coins.minus(coins).toNumber()).toBeCloseTo(4.8, 9);
+    expect(eco.pop(b.key)?.toNumber()).toBeCloseTo(RENT * ECONOMY.bubbles.seconds, 12);
+    expect(eco.coins.minus(coins).toNumber()).toBeCloseTo(RENT * ECONOMY.bubbles.seconds, 9);
     expect(eco.pop(b.key)).toBeNull();
     // The next one is left alone and bursts by itself.
     city.advance(ECONOMY.bubbles.every * 1000);
@@ -274,7 +285,10 @@ describe('bubbles', () => {
     eco.attend(city.world.now);
     city.advance(ECONOMY.bubbles.life * 1000);
     const burst = eco.events.find((e) => e.kind === 'burst');
-    expect(burst && 'coins' in burst ? burst.coins.toNumber() : 0).toBeCloseTo(4.8 * ECONOMY.bubbles.burst, 12);
+    expect(burst && 'coins' in burst ? burst.coins.toNumber() : 0).toBeCloseTo(
+      RENT * ECONOMY.bubbles.seconds * ECONOMY.bubbles.burst,
+      12,
+    );
   });
 
   it('never come while nobody is at the game, nor over buildings that earn nothing', () => {

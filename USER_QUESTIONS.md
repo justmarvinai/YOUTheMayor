@@ -2,7 +2,7 @@
 
 ## Status
 
-**One question is new: 61, the art of M4.** Its recommended default is already in the game, as you asked for new questions; it stays here so you can still change it after seeing the sheets. Milestone M4 (first playable loop) is in development.
+**Milestone M4 (first playable loop) is finished; M5 waits for your permission.** One question is new: 61, the art of M4. Its recommended default is already in the game, as you asked for new questions; it stays here so you can still change it after seeing the sheets.
 
 - 2026-12-06: you answered questions 2, 3, 4 and 5 and accepted the recommended default (★) for everything else.
 - 2026-12-06: you accepted the defaults for all six follow-up questions (5a and 53 to 57) and gave permission to start coding milestone M1.
@@ -12,6 +12,7 @@
 - 2026-12-06: milestone M3 is finished. Question 60 is still open. M4 waits for your permission.
 - 2026-12-06: you confirmed the 2× zoom step and that the frame rate is fine on your machine, even with "Build 100,000", took the recommended default for every open question (60: the gravel path stays as it is), and gave permission to start milestone M4.
 - 2026-12-07: the new art of M4 is in the game (question 61): four buildings, 34 decorations, the Dirt Track, and a miniature for every item of the build bar.
+- 2026-12-07: milestone M4 is finished. To bring the first rank to about ten minutes, every income was halved (decision 56). M5 waits for your permission.
 
 Your answers changed the plan in three big ways:
 

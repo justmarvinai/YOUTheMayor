@@ -8,7 +8,7 @@ You inherit a sleepy hamlet from the eccentric former mayor, Dindelflute, and gr
 
 ## Status
 
-**Milestone M3 is finished: building and saving. M4, the first playable loop, is in development.** The page opens your own city on an endless generated landscape, with fourteen zoom steps, day and night, drawn by a WebGL2 renderer that keeps every art pixel a whole number of screen pixels. A temporary build bar places buildings, roads and paths, bulldozes, moves, undoes and buys land; the city saves itself and comes back on the next visit, and the Saves panel has three slots with export and import. There are no coins or goals yet: those come with M4, which is in development. The debug panel (the Debug button or F3) has a "Build 100,000" button that opens a test city to prove the scale. See `ROADMAP.md` for the path to version 0.0.1 (the first full release) and `USER_QUESTIONS.md` for the answers so far.
+**Milestone M4 is finished: the first playable loop. M5, life in the streets, waits for the owner's permission.** After a temporary title screen the page opens your own city on an endless generated landscape, with fourteen zoom steps, day and night, drawn by a WebGL2 renderer that keeps every art pixel a whole number of screen pixels. Homes pay rent, shops earn more with customers and Food, fields grow Food, and bubbles over buildings pay for a click; count milestones and upgrades double what a type earns, and fifty citizens with a Market Stall make the Hamlet a Village, with fireworks. The build bar places buildings, 34 decorations, roads and paths, and bulldozes, moves, undoes and buys land; a click on a building explains everything it earns. The city saves itself, earns a little while you are away and welcomes you back. The debug panel (the Debug button or F3) has a "Build 100,000" button that opens a test city to prove the scale. See `ROADMAP.md` for the path to version 0.0.1 (the first full release) and `USER_QUESTIONS.md` for the answers so far.
 
 The sprite sheets and the interface kit of M1 are at `?view=art`.
 
@@ -56,4 +56,4 @@ npm run dev
 
 ## Technology
 
-TypeScript and Vite today; a custom WebGL2 renderer and Preact for the interface from the next milestones. No image assets: every sprite is drawn by code when the game starts. Hosted on Vercel as a static site. Electron and Steam follow after 0.0.1.
+TypeScript and Vite, a custom WebGL2 renderer, and Preact with signals for the interface. No image assets: every sprite is drawn by code when the game starts. Hosted on Vercel as a static site. Electron and Steam follow after 0.0.1.

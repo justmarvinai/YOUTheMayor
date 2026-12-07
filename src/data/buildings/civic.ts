@@ -15,7 +15,7 @@ export const CIVIC: readonly BuildingDef[] = [
     permanent: true,
     variants: ['civic.town-hall'],
     attach: [{ sprite: 'civic.town-hall.flag.f0', frames: 4, fps: 6, point: 'flag', dx: 0, dy: -1 }],
-    coins: 0.2,
+    coins: 0.1,
   },
   {
     id: 'civic.well',

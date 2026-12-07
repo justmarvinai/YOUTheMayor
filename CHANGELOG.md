@@ -77,7 +77,7 @@ After M3 (2026-12-06):
 - The owner confirmed the 2× zoom step and that the frame rate is fine on a real machine, even in the 100,000-building test city, and took the recommended default for every open question: the gravel path stays as it is (question 60).
 - The owner gave permission to start milestone M4 (first playable loop). `AGENTS.md` now says "IN DEVELOPMENT, milestone M4".
 
-Milestone M4, "First playable loop" (in progress):
+Milestone M4, "First playable loop" (2026-12-07):
 
 - **Coins.** Everything now costs coins and a new city starts with 60. A building's price grows by 7% with each one of its type, and the bulldozer gives back exactly what the last one cost, so building and removing again never loses anything. Roads and paths have a flat price per tile; moving is free. Undo puts the coins back too. Coins are stored as very large numbers, so a city can earn without limit.
 - **Numbers that stay readable.** 1,234 becomes 1.23K, then M, B, T and on to Dc; beyond that the game writes 1.23e36.
@@ -112,6 +112,8 @@ Milestone M4, "First playable loop" (in progress):
 - **R keeps the look you choose.** While building, R steps to the next look, and everything placed after it keeps that look until you pick another item. Without R each new building gets a look at random, as before.
 - The next City Rank names the buildings it opens and counts its decorations: "Opens Bakery, General Store, Fountain, 9 new decorations, …".
 - Review sheets of the new art are in `docs/art/review/`: the four buildings by day and by night, every decoration, and the Dirt Track joining roads and paths. A browser test checks the Decor tab, a look chosen with R, and Beauty on a home's card.
+- **Half the income, for a first rank in about ten minutes.** Every building now earns half what it did: a Cottage 0.08 coins a second instead of 0.16, a Market Stall 0.4 instead of 0.8, the Town Hall's tax 0.1. Prices stay. Scripted players on the real game reached Village in 2.5 to 5 minutes before; they take 4.5 to 8 now, so a first-timer should arrive in about ten. On the way there the next purchase is never more than about a minute away.
+- M4 is finished. M5 waits for the owner's permission; `AGENTS.md` now says "WAITING FOR THE OWNER".
 
 ### Changed
 

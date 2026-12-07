@@ -15,7 +15,7 @@ export const HOMES: readonly BuildingDef[] = [
     fh: 2,
     variants: ids('home.cottage.v', 5),
     cost: { base: 15, growth: 1.07 },
-    home: { citizens: 4, rent: 0.04 },
+    home: { citizens: 4, rent: 0.02 },
   },
   {
     id: 'home.townhouse',
@@ -25,7 +25,7 @@ export const HOMES: readonly BuildingDef[] = [
     fw: 2,
     fh: 2,
     variants: ids('home.townhouse.v', 4),
-    home: { citizens: 12, rent: 0.05 },
+    home: { citizens: 12, rent: 0.025 },
   },
   {
     id: 'home.apartments',
@@ -35,7 +35,7 @@ export const HOMES: readonly BuildingDef[] = [
     fw: 2,
     fh: 2,
     variants: ids('home.apartments.v', 4),
-    home: { citizens: 40, rent: 0.06 },
+    home: { citizens: 40, rent: 0.03 },
   },
   {
     id: 'home.glass-tower',
@@ -45,6 +45,6 @@ export const HOMES: readonly BuildingDef[] = [
     fw: 2,
     fh: 2,
     variants: ids('home.glass-tower.v', 3),
-    home: { citizens: 150, rent: 0.07 },
+    home: { citizens: 150, rent: 0.035 },
   },
 ];

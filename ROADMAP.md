@@ -6,10 +6,10 @@ Version **0.0.1 is the first full release.** Everything before it is a developme
 
 | | |
 |---|---|
-| **Current milestone** | M4 First playable loop: in development (allowed 2026-12-06). |
-| **Status** | M3 is finished and confirmed by the owner (2× zoom, frame rate on a real machine, the gravel path). M4 is under way: the economy (coins, rent, Food, shops, milestones, upgrades, ranks), the HUD, the build bar, the selection card, bubbles with flying coins and floating numbers, the upgrades panel, the rank-up celebration, idle income with "Welcome back", the temporary title screen and the art of M4 (Lemonade Stand, Bakery, General Store, Well, Dirt Track, 34 decorations with miniatures) are in. Next: the pacing check, then the report. |
-| **Open with the owner** | Nothing. |
-| **Next action** | Build M4 item by item, in the order of the list below. When M4 is finished, stop and ask before M5. |
+| **Current milestone** | M4 First playable loop: finished (2026-12-07). M5 waits for the owner's permission. |
+| **Status** | M4 is finished. Coins and an economy without a ceiling: rent, Food, shops with customers, count milestones, nine type upgrades and the rank Village with its celebration; the HUD, the build bar with miniatures, prices and counts, and the selection card that explains every number; bonus bubbles, harvests, idle income with "Welcome back", and a temporary title screen; the first new art (four buildings, 34 decorations, the Dirt Track). The pacing check halved every income: scripted players now reach Village in 4.5 to 8 minutes (decision 56). |
+| **Open with the owner** | 1. Question 61, the art of M4 (its default is applied). 2. Play a new city for ten minutes: does it reach Village in about that time, and does it make you want to go on? 3. Permission to start M5. |
+| **Next action** | Wait for the owner. Until M5 is allowed, only documents, answers and fixes the owner asks for. |
 
 Permission is given milestone by milestone. M5 does not start until the owner says so.
 
@@ -134,6 +134,8 @@ Acceptance: build a small town, reload the page, everything is where it was; exp
 - [x] Art: Lemonade Stand, Bakery, General Store, Well, Dirt Track, first 30 decorations
 
 Acceptance: a new player reaches Village in about 10 minutes without instructions, and wants to keep going.
+
+Checked on 2026-12-07 with scripted players on the real simulation: 4.5 to 8 minutes to Village, after every income was halved (decision 56). Whether it makes a person want to keep going is for the owner to judge.
 
 ## M5. Life
 
