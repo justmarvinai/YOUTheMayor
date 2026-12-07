@@ -1,6 +1,7 @@
 // Civic buildings (docs/CONTENT.md section 4). The Town Hall comes with every city and collects a small tax, so
-// a city always has some income. Needs and protection arrive with milestones M6 and M7; until then the Well and
-// the Fountain give Beauty, which they keep afterwards (docs/DECISIONS.md).
+// a city always has some income. The others meet a need of the homes around them (milestone M6) and later protect
+// them from the matching trouble (M7). The Well and the Fountain gave Beauty before needs existed, and keep it
+// (docs/DECISIONS.md, decision 51).
 import type { BuildingDef } from '.';
 import { ids } from './homes';
 
@@ -29,6 +30,7 @@ export const CIVIC: readonly BuildingDef[] = [
     variants: ids('civic.well.v', 2),
     cost: { base: 40, growth: 1.12 },
     beauty: { points: 3, radius: 3 },
+    serves: { needs: ['water'], radius: 4 },
   },
   {
     id: 'civic.fountain',
@@ -42,5 +44,6 @@ export const CIVIC: readonly BuildingDef[] = [
     anim: { frames: 3, fps: 5 },
     cost: { base: 300, growth: 1.12 },
     beauty: { points: 6, radius: 3 },
+    serves: { needs: ['leisure'], radius: 6 },
   },
 ];

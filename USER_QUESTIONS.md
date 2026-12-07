@@ -2,7 +2,7 @@
 
 ## Status
 
-**Two questions are open: 63**, when the interface gets its game look, **and 64**, when the City Ledger opens. Their recommended defaults are applied until you say otherwise. Milestone M6 (management layer) is in development.
+**Three questions are open: 63**, when the interface gets its game look, **64**, when the City Ledger opens, **and 65**, the first needs. Their recommended defaults are applied until you say otherwise. Milestone M6 (management layer) is in development.
 
 - 2026-12-06: you answered questions 2, 3, 4 and 5 and accepted the recommended default (★) for everything else.
 - 2026-12-06: you accepted the defaults for all six follow-up questions (5a and 53 to 57) and gave permission to start coding milestone M1.
@@ -17,6 +17,7 @@
 - 2026-12-07: milestone M5 is finished, with question 62 about its new art and how busy the city is. M6 waits for your permission.
 - 2026-12-07: you answered question 62 ("all your recommendation": the art and the life of M5 stay as they are), said that everything feels good but the interface is still very bare-bones and does not look like a fun game, and gave permission to start milestone M6. Question 63 answers how the interface was planned and when it gets its look.
 - 2026-12-07: the first production chain and the City Ledger are in the game (review sheet `docs/art/review/m6-chain.png`). Question 64: when the Ledger opens.
+- 2026-12-07: power and brownouts are in the game (review sheet `docs/art/review/m6-power.png`), then the citizens' needs (review sheet `docs/art/review/m6-needs.png`). Question 65: the first needs.
 
 Your answers changed the plan in three big ways:
 
@@ -29,6 +30,20 @@ New questions that come up during development are added at the top of this file,
 ---
 
 # Part 0. Questions from development
+
+### 65. The first needs: which come when, how far they reach, how much citizens eat
+From Village a home has needs. Its card shows them in a row, met with a green tick or faded with a red badge, and each one's tip says what would bring it. Happiness, the next item of M6, will turn them into income. These are the choices made, all of them numbers that M8's balancing can still move:
+
+- **When.** Water, Leisure and Food at Village; Power and Goods at Town. Education, Health and Transit come with the School, the Clinic and the Bus Stop later in M6; Safety, Culture and Shopping later still.
+- **How far.** A Well reaches the homes within 4 tiles, a Fountain within 6, counted as a square around the building, the way Beauty counts.
+- **How much.** Each citizen wants 0.005 Food and 0.002 Goods a second. A Village of 50 citizens wants half of what one Farm Field makes there. Running out of Food is hunger (the Ledger says so, the news says so once, and later it costs some happiness); running out of Goods is only a need that is not met. Nobody eats while you are away.
+- **Nature is pretty.** Every tree or bush within 3 tiles of a building adds half a point of Beauty, at most 4 points (about +20%, as much as two Flower Beds).
+- **The icons.** A drop of water for Water and a purple balloon for Leisure (review sheet `docs/art/review/m6-needs.png`).
+
+- ★ **A.** As built and shown on the review sheet.
+- **B.** Change any of it: say which.
+
+**Answer:** none yet; the default (A) is applied, as you asked for new questions.
 
 ### 64. When the City Ledger opens
 The content bible opens the City Ledger at Borough (rank 4), together with policies and the first disasters. But the stockpile's room and the first production chain (Lumber Camp, Sawmill) already arrive at Village (rank 2). From then on a building can run short of what it takes, and the Ledger is the screen that says why a line is short and what to build.

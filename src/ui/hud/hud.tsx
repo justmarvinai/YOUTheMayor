@@ -10,20 +10,22 @@ import type { Art } from '../../art/registry';
 import type { Decimal } from '../../core/decimal';
 import { BUILDINGS, DECOR_GROUPS, type DecorGroup } from '../../data/buildings';
 import { ECONOMY } from '../../data/economy';
-import { type StringKey, t } from '../../data/strings';
+import { needDef } from '../../data/needs';
+import { hasText, type StringKey, t } from '../../data/strings';
 import type { City } from '../../sim/city';
 import type { AwayEarnings, EconomyEvent } from '../../sim/economy';
 import { fmt, materialNamed, named } from '../fmt';
 import { UI_SCALE } from '../theme';
 import { logo } from '../title';
 import type { Tone, Tools } from '../tools';
-import { type LedgerModel, ledgerModel, powerHint } from './ledger';
+import { type LedgerModel, ledgerModel, powerHint, shortHint } from './ledger';
 import {
   type CardModel,
   cardModel,
   type Goal,
   type HudModel,
   hudModel,
+  type NeedsModel,
   type RankBanner,
   rankBanner,
   rankName,
@@ -211,6 +213,16 @@ export class Hud {
         e.on ? t('news.brownout', { hint: powerHint(city.economy) }) : t('news.brownout.over'),
         e.on ? 'problem' : 'done',
       );
+    else if (e.kind === 'short') {
+      // The citizens went short of a need that hurts (Food), or have enough again.
+      const m = needDef(e.need)?.eats?.material;
+      const key = `news.short.${e.need}`;
+      if (!m || !hasText(key)) return;
+      this.say(
+        e.on ? t(key as StringKey, { hint: shortHint(city.economy, m) }) : t(`${key}.over` as StringKey),
+        e.on ? 'problem' : 'done',
+      );
+    }
   }
 
   /** Show the banner of a new City Rank for a while. */
@@ -292,11 +304,17 @@ export class Hud {
     return this.nameArt;
   }
 
-  private Icon = ({ name, scale = UI_SCALE }: { name: string; scale?: number }) => {
+  private Icon = ({ name, scale = UI_SCALE, cls }: { name: string; scale?: number; cls?: string }) => {
     const s = this.host.art.sprites.get(`icon.${name}`);
     if (!s) return null;
     return (
-      <img class="icon" src={this.url(`icon.${name}`, scale)} width={s.p.w * scale} height={s.p.h * scale} alt="" />
+      <img
+        class={cls ? `icon ${cls}` : 'icon'}
+        src={this.url(`icon.${name}`, scale)}
+        width={s.p.w * scale}
+        height={s.p.h * scale}
+        alt=""
+      />
     );
   };
 
@@ -709,6 +727,7 @@ export class Hud {
                 <span class={`ledger-hint ${x.short ? 'accent' : 'dim'}`}>
                   {x.short && <Icon name="alert" />}
                   {x.hint}
+                  {x.eaten && <span class="dim">{x.eaten}</span>}
                 </span>
               </div>
             ))}
@@ -829,6 +848,32 @@ export class Hud {
     this.cardAt = '';
   };
 
+  /**
+   * A home's needs on its card: one plate for each need homes want, with its icon and a mark, a tick while it is met
+   * and an alert while it is not; its tip says what would bring it. An unmet need's icon is faded as well, so the
+   * mark is never the only sign.
+   */
+  private Needs = ({ needs }: { needs: NeedsModel }) => {
+    const Icon = this.Icon;
+    const Tip = this.Tip;
+    return (
+      <div class="card-needs">
+        <span class="dim">{t('card.needs')}</span>
+        <div class="needs">
+          {needs.chips.map((n) => (
+            <Tip key={n.id} cls={`need-chip ${n.met >= 1 ? 'is-met' : n.met > 0 ? 'is-part' : 'is-unmet'}`} tip={n.tip}>
+              <Icon name={n.icon} cls="need-icon" />
+              <span class="need-mark">
+                <Icon name={n.met >= 1 ? 'check' : 'alert'} scale={2} />
+              </span>
+            </Tip>
+          ))}
+        </div>
+        <span class="dim">{needs.count}</span>
+      </div>
+    );
+  };
+
   private Card = () => {
     const c = this.card.value;
     const Icon = this.Icon;
@@ -850,8 +895,8 @@ export class Hud {
           </span>
           <div class="card-title">
             <h3>{c.name}</h3>
-            <div class={`head-icon ${c.lines.length ? 'good' : 'dim'}`}>
-              {c.lines.length > 0 && <Icon name={c.icon} />}
+            <div class={`head-icon ${c.lit ? 'good' : 'dim'}`}>
+              {c.lit && <Icon name={c.icon} />}
               {c.headline}
             </div>
           </div>
@@ -868,6 +913,12 @@ export class Hud {
             ))}
           </div>
         )}
+        {c.notes.map((n) => (
+          <div class="dim" key={n}>
+            {n}
+          </div>
+        ))}
+        {c.needs && <this.Needs needs={c.needs} />}
         {c.field && <div class={c.field.ripe ? 'accent' : 'dim'}>{c.field.text}</div>}
         <div class="card-actions">
           {c.field?.ripe && (

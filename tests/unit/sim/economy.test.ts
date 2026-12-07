@@ -25,10 +25,13 @@ const TOWER = buildingIndex('home.glass-tower');
 const ROAD = coverCode('road.asphalt');
 const HOUR = 3_600_000;
 
-/** A test city: all its land is open, and the dry square from (2, 2) to (31, 31) is cleared to build on. */
+/**
+ * A test city: all its land is open, and the dry square from (2, 2) to (31, 31) is cleared to build on, with a
+ * border around it, so that no tree makes a spot prettier than its decorations do.
+ */
 function field(): City {
   const city = new City({ seed: 4242, test: true });
-  for (let y = 2; y < 32; y++) for (let x = 2; x < 32; x++) city.world.setNature(x, y, 0);
+  for (let y = -2; y < 36; y++) for (let x = -2; x < 36; x++) city.world.setNature(x, y, 0);
   city.economy.coins = D(1e6);
   return city;
 }

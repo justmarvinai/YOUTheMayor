@@ -12,6 +12,8 @@ const BAKERY = buildingIndex('shop.bakery');
 const WORKSHOP = buildingIndex('industry.workshop');
 const HALL = buildingIndex('civic.town-hall');
 const FLOWERS = buildingIndex('decor.flower-bed');
+const WELL = buildingIndex('civic.well');
+const FOUNTAIN = buildingIndex('civic.fountain');
 const ROAD = coverCode('road.asphalt');
 const PATH = coverCode('path.gravel');
 
@@ -90,6 +92,18 @@ describe('a citizen', () => {
     expect(wants(city, someone({ home }))).toEqual(['thought.hint.road']);
     for (let x = 6; x <= 16; x++) expect(city.world.setCover(x, 12, ROAD)).toBe(true);
     expect(wants(city, someone({ home }))).toEqual([]);
+  });
+
+  it('from Village, wants Water and Leisure while nothing near the home brings them', () => {
+    const { city, home } = pleasant();
+    const needs = () => wants(city, someone({ home })).filter((k) => k.startsWith('thought.hint.need.'));
+    expect(needs()).toEqual([]);
+    city.economy.setRank(2);
+    expect(needs()).toEqual(['thought.hint.need.water', 'thought.hint.need.leisure']);
+    expect(city.world.place(WELL, 14, 8)).toBeGreaterThanOrEqual(0);
+    expect(needs()).toEqual(['thought.hint.need.leisure']);
+    expect(city.world.place(FOUNTAIN, 6, 8)).toBeGreaterThanOrEqual(0);
+    expect(needs()).toEqual([]);
   });
 
   it('is hungry when the market stalls run short of Food', () => {

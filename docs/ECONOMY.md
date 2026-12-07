@@ -64,7 +64,7 @@ localMult = (1 + synergies) × (1 + road) × (1 + power) × (1 + beauty) × over
 | Synergies | Sum of the building's neighbour bonuses, each capped. Typical total cap +150%. Each is cap × (1 − e^(−count × each ÷ cap)): about +each for the first, never quite the cap (decision 67). |
 | Road | +25% if a road or lane touches the footprint |
 | Power | +100% × (supply ÷ demand, at most 1) for buildings that use power. Worked out for the whole city when something changes; a works also takes that much more of its inputs (decision 69). Now: a Wind Turbine supplies 10; the Bakery and the General Store use 1, the Sawmill 2, the Workshop 3, the Bank 4. |
-| Beauty | Up to +50% from decorations nearby, with diminishing returns |
+| Beauty | Up to +50%: 50% × (1 − e^(−points ÷ 8)). Points come from decorations within 3 tiles (a Flower Bed 2, a Well 3, a Fountain 6) and from nature: half a point for each tree or bush within 3 tiles, at most 4 (decision 72). |
 | Overclock | ×3 for 60 s after a manual repair, otherwise ×1 |
 
 **state** (what is wrong with it right now):
@@ -130,6 +130,20 @@ trouble   = hunger (up to 20) + brownout (up to 10) + 10 for each local trouble 
 - Hunger is proportional to the Food shortfall: 0 when supply covers demand, 20 when there is no Food at all.
 - Brownout applies when Power supply is below 50% of demand. Its depth runs from 0 at half covered to 1 with nothing covered; a city with no power plant has no brownout (decision 69).
 
+Needs as built in M6 (decisions 70 and 71; the numbers are starting values for M8):
+
+| Need | Kind | Opens at | Met by |
+|---|---|---|---|
+| Water | cover | Village | a Well within 4 tiles |
+| Leisure | cover | Village | a Fountain within 6 tiles |
+| Food | supply | Village | the stockpile: 0.005 a citizen a second; going short is hunger |
+| Power | supply | Town | the grid: the share of the demand it covers, 0 without a plant |
+| Goods | supply | Town | the stockpile: 0.002 a citizen a second |
+
+- A cover need is met when any tile of the home lies within the building's footprint widened by its radius (a square).
+- A supply need is met as far as the citizens had what they wanted in the last tick: between 0 and 1.
+- Education, Health and Transit come with the School, the Clinic and the Bus Stop later in M6; Safety, Culture and Shopping later.
+
 **From happiness to a factor** (for a home's rent, and for the city-wide multiplier using the population-weighted average):
 
 ```
@@ -156,7 +170,7 @@ The customers term is the main reason to mix shops into residential areas. It is
 - Every producer and processor has a recipe: inputs and outputs per second.
 - Each tick, a type's activity is limited by the scarcest input in the stockpile. Missing input slows it; it never stops other types.
 - Storage per material = base + warehouses. When full, the surplus is sold at 50% of market value (100% with a Trading Post, more with upgrades).
-- Citizens consume Food and Goods in proportion to population. A Food shortfall causes hunger (section 4). A Goods shortfall only removes the shop bonus.
+- Citizens consume Food and Goods in proportion to population, from the rank each need opens (section 4): one more user in the run at the stage of the material's tier, sharing with the shops in proportion. Nothing is used while the player is away. A Food shortfall causes hunger (section 4). A Goods shortfall leaves the Goods need unmet and lowers the shops' stock bonus.
 - Repairs after disasters cost a small amount of coins or basic materials.
 - The City Ledger shows production, consumption and net for each material.
 

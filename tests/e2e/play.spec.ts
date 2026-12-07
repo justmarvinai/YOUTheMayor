@@ -1,8 +1,9 @@
 // The feel of play in a real browser, against the production build: bubbles that a click pops and whose coins fly
 // to the counter, a ripe field harvested by its bubble, the upgrades panel, the celebration of a new rank,
 // the City Ledger, power (its plate, a Wind Turbine from the Power tab, its card and its Ledger line), decorations
-// (the Decor tab's sub-categories, a chosen look that stays, and Beauty on the card of a home nearby), and a citizen
-// who stops to tell the mayor their name and what they think.
+// (the Decor tab's sub-categories, a chosen look that stays, and Beauty on the card of a home nearby), the needs of
+// a home on its card and a Well that brings one, and a citizen who stops to tell the mayor their name and what they
+// think.
 import { expect, type Page, test } from '@playwright/test';
 import { BUILDINGS, buildingIndex } from '../../src/data/buildings';
 import { coverCode } from '../../src/data/covers';
@@ -406,6 +407,60 @@ test('decorations: the Decor tab sorts by kind, R chooses a look that stays, and
   await page.mouse.click(...at(2, 2));
   expect(await handle(page, (mm) => mm.tools.selected)).toBe(home);
   await expect(card).toContainText(beauty as string);
+  expect(errors).toEqual([]);
+});
+
+test("needs: from Village a home's card lists them, and a Well from the Civic tab brings Water to it", async ({
+  page,
+}) => {
+  const { errors } = await openWorld(page, 'day=0.3&t=0&x=12&y=4&bubbles=0');
+  await page.locator('.hud-toggle').click();
+  await grant(page, 1e6, 1);
+  await build(page, [[COTTAGE, 2, 2]]);
+  const at = (tx: number, ty: number): [number, number] => [640 + (tx + 0.5 - 12) * 32, 450 + (ty + 0.5 - 4) * 32];
+  const card = page.locator('.card');
+  const row = card.locator('.card-needs');
+  const chips = row.locator('.need-chip');
+
+  // A Hamlet's homes want nothing yet.
+  await page.mouse.click(...at(2, 2));
+  await expect(card).toBeVisible();
+  await expect(row).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // At Village they want Water, Leisure and Food, and nothing brings Water or Leisure yet.
+  await grant(page, 0, 2);
+  await page.mouse.click(...at(2, 2));
+  await expect(chips).toHaveCount(3);
+  await expect(chips.nth(0)).toHaveClass(/is-unmet/);
+  await expect(chips.nth(1)).toHaveClass(/is-unmet/);
+  await chips.nth(0).hover();
+  await expect(chips.nth(0).locator('.tip')).toBeVisible();
+  await expect(chips.nth(0).locator('.tip')).toHaveText(
+    t('need.tip.cover', {
+      need: t('need.water'),
+      list: t('need.tip.server', { names: t('building.civic.well.many'), radius: 4 }),
+    }),
+  );
+  await page.keyboard.press('Escape');
+
+  // A Well from the Civic tab, three tiles to the right: the cottage has Water.
+  await page.locator('.buildbar .bar-tabs > .btn', { hasText: t('tab.civic') }).click();
+  await page
+    .locator('.buildbar')
+    .getByRole('button', { name: t('building.civic.well'), exact: true })
+    .click();
+  await page.mouse.click(...at(5, 2));
+  await page.keyboard.press('Escape');
+  await page.mouse.click(...at(2, 2));
+  await expect(chips.nth(0)).toHaveClass(/is-met/);
+  await expect(chips.nth(1)).toHaveClass(/is-unmet/);
+  await page.keyboard.press('Escape');
+
+  // The Well's own card says whom it reaches.
+  await page.mouse.click(...at(5, 2));
+  await expect(card.locator('.card-title .head-icon')).toHaveText(t('card.serves.one', { needs: t('need.water') }));
+  await expect(card).toContainText(t('card.serves.reach', { radius: 4, citizens: 4 }));
   expect(errors).toEqual([]);
 });
 

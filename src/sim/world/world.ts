@@ -138,6 +138,28 @@ export class World {
     return this.at(tx, ty).nature[mod(ty, CHUNK_TILES) * CHUNK_TILES + mod(tx, CHUNK_TILES)] as number;
   }
 
+  /**
+   * How many tiles of a rectangle (corners included) hold a natural object with a code from `first` to `last`: the
+   * trees near a lumber camp, the trees and bushes that make a spot pretty. Reads each chunk once.
+   */
+  countNature(x0: number, y0: number, x1: number, y1: number, first: number, last: number): number {
+    let n = 0;
+    for (let cy = cell(y0, CHUNK_TILES); cy <= cell(y1, CHUNK_TILES); cy++)
+      for (let cx = cell(x0, CHUNK_TILES); cx <= cell(x1, CHUNK_TILES); cx++) {
+        const a = this.chunk(cx, cy).nature;
+        const ox = cx * CHUNK_TILES;
+        const oy = cy * CHUNK_TILES;
+        const i0 = Math.max(x0, ox) - ox;
+        const i1 = Math.min(x1, ox + CHUNK_TILES - 1) - ox;
+        for (let j = Math.max(y0, oy) - oy; j <= Math.min(y1, oy + CHUNK_TILES - 1) - oy; j++)
+          for (let i = i0; i <= i1; i++) {
+            const code = a[j * CHUNK_TILES + i] as number;
+            if (code >= first && code <= last) n++;
+          }
+      }
+    return n;
+  }
+
   cover(tx: number, ty: number): number {
     return this.at(tx, ty).cover[mod(ty, CHUNK_TILES) * CHUNK_TILES + mod(tx, CHUNK_TILES)] as number;
   }

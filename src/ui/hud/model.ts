@@ -14,6 +14,7 @@ import {
 import { COVERS, type CoverDef, coverCode } from '../../data/covers';
 import { ECONOMY } from '../../data/economy';
 import { MATERIAL_DEFS, MATERIALS, type MaterialId } from '../../data/materials';
+import { coverBit, meets, NEEDS, type NeedDef, needDef } from '../../data/needs';
 import { rankDef } from '../../data/ranks';
 import { hasText, t } from '../../data/strings';
 import { upgradeDef } from '../../data/upgrades';
@@ -29,7 +30,7 @@ import {
 } from '../../sim/economy';
 import { fmt, listOf, materialNamed, named, pct, perSecond, price, small } from '../fmt';
 import type { Tool } from '../tools';
-import { powerHint } from './ledger';
+import { buildingsNamed, powerHint, shortHint } from './ledger';
 
 /** The build bar's tabs: roads and paths, then one per family of buildings. */
 export type Tab = 'roads' | Family;
@@ -479,8 +480,18 @@ function describe(eco: Economy, d: BuildingDef, i: number): string[] {
   }
   for (const syn of d.synergies ?? [])
     out.push(t('desc.synergy', { cap: pct(syn.cap), things: named(`tag.${syn.from}`), radius: syn.radius }));
+  const serving = servedNeeds(eco, d);
+  if (serving.length) out.push(t('desc.serves', { needs: listOf(serving), radius: d.serves?.radius ?? 0 }));
   if (d.beauty) out.push(t('desc.beauty', { points: d.beauty.points, radius: BEAUTY_RADIUS }));
   return out;
+}
+
+/** The names of the needs a building serves that homes want already: none before Village. */
+function servedNeeds(eco: Economy, d: BuildingDef): string[] {
+  return (d.serves?.needs ?? []).flatMap((id) => {
+    const n = needDef(id);
+    return n && eco.needOpen(n) ? [named(`need.${id}`)] : [];
+  });
 }
 
 // ── the selection card ─────────────────────────────────────────────────────────────────────
@@ -493,15 +504,40 @@ export interface CardLine {
   readonly factor: number;
 }
 
+/** One need of a home, on its card. */
+export interface NeedChip {
+  readonly id: string;
+  /** The name of its `icon.*` sprite. */
+  readonly icon: string;
+  readonly name: string;
+  /** 1 when it is met, 0 when not, and between for a supply need the city meets in part. */
+  readonly met: number;
+  /** Its tip: met, or what would bring it. */
+  readonly tip: string;
+}
+
+/** A home's needs on its card: every need homes want at the city's rank. */
+export interface NeedsModel {
+  readonly chips: readonly NeedChip[];
+  /** "2 of 3 met". */
+  readonly count: string;
+}
+
 export interface CardModel {
   readonly id: number;
   readonly name: string;
   /** The `mini.*` sprite of its type, if it has one. */
   readonly mini: string | null;
-  /** What it earns or grows now, as a sentence. */
+  /** What it earns, grows or brings now, as a sentence. */
   readonly headline: string;
-  /** The `icon.*` sprite beside the headline: the coin, or the material it makes. */
+  /** The `icon.*` sprite beside the headline: the coin, the material it makes, the need it serves. */
   readonly icon: string;
+  /** Whether it does something now, so that the headline shows its icon and the colour of a good thing. */
+  readonly lit: boolean;
+  /** Lines of text under the headline: how far a building that serves needs reaches, and its Beauty. */
+  readonly notes: readonly string[];
+  /** A home's needs, from Village on; null for other buildings and before. */
+  readonly needs: NeedsModel | null;
   /** Where that number comes from: the base, then each multiplier layer. */
   readonly lines: readonly CardLine[];
   /** For a field: how far it has grown. */
@@ -571,6 +607,18 @@ export function cardModel(city: City, id: number): CardModel | null {
     });
     headline = t('card.supplies', { value: fmt(eco.typeFactor(d).times(def.power.supply)) });
   }
+  // A building that serves needs: whom it reaches now. It keeps the Beauty it has always given.
+  let icon = def.power?.supply ? 'bolt' : base <= 0 && out ? MATERIAL_DEFS[out.material].icon : 'coin';
+  const notes: string[] = [];
+  const serving = servedNeeds(eco, def);
+  if (serving.length && def.serves && !lines.length) {
+    const reach = eco.reached(id);
+    const needs = listOf(serving);
+    headline = t(reach.homes === 1 ? 'card.serves.one' : 'card.serves', { needs, homes: fmt(reach.homes) });
+    icon = needDef(def.serves.needs[0] as string)?.icon ?? icon;
+    notes.push(t('card.serves.reach', { radius: def.serves.radius, citizens: fmt(reach.citizens) }));
+    if (def.beauty) notes.push(t('card.beauty', { points: def.beauty.points, radius: BEAUTY_RADIUS }));
+  }
   let field: CardModel['field'] = null;
   if (def.grow) {
     const { stage, ripe } = eco.stage(id);
@@ -584,12 +632,53 @@ export function cardModel(city: City, id: number): CardModel | null {
     name,
     mini: def.mini ?? null,
     headline,
-    icon: def.power?.supply ? 'bolt' : base <= 0 && out ? MATERIAL_DEFS[out.material].icon : 'coin',
+    icon,
+    lit: lines.length > 0 || notes.length > 0,
+    notes,
+    needs: def.home ? needsOf(eco, id) : null,
     lines,
     field,
     looks: def.variants.length > 1,
     demolish: canDemolish(city, id) ? t('card.demolish', { coins: fmt(eco.refund(d)) }) : null,
   };
+}
+
+/** A home's needs: every need homes want at the city's rank, met or not; null before the first opens. */
+function needsOf(eco: Economy, id: number): NeedsModel | null {
+  const open = NEEDS.filter((n) => eco.needOpen(n));
+  if (!open.length) return null;
+  const bits = eco.coverOf(id);
+  const chips = open.map((n) => needChip(eco, n, bits));
+  return { chips, count: t('card.needs.count', { met: chips.filter((c) => c.met >= 1).length, total: chips.length }) };
+}
+
+function needChip(eco: Economy, n: NeedDef, bits: number): NeedChip {
+  const need = named(`need.${n.id}`);
+  let met: number;
+  let tip: string;
+  if (n.kind === 'cover') {
+    met = bits & (1 << coverBit(n.id)) ? 1 : 0;
+    tip = met ? t('need.tip.met', { need }) : coverTip(eco, n, need);
+  } else {
+    met = eco.supplyShare(n);
+    if (met >= 1) tip = t('need.tip.met', { need });
+    else if (n.eats) tip = t('need.tip.supply', { need, share: pct(met), hint: shortHint(eco, n.eats.material) });
+    else
+      tip = t(eco.power().supply > 0 ? 'need.tip.power' : 'need.tip.power.none', {
+        need,
+        share: pct(met),
+        hint: powerHint(eco),
+      });
+  }
+  return { id: n.id, icon: n.icon, name: need, met, tip };
+}
+
+/** What would bring a cover need to a home: the types that serve it at the city's rank, and how far each reaches. */
+function coverTip(eco: Economy, n: NeedDef, need: string): string {
+  const servers = BUILDINGS.filter((d) => d.cost && d.rank <= eco.rank && meets(n, d));
+  if (!servers.length) return t('need.tip.cover.none', { need });
+  const list = servers.map((d) => t('need.tip.server', { names: buildingsNamed(d, 2), radius: d.serves?.radius ?? 0 }));
+  return t('need.tip.cover', { need, list: list.join(t('list.or')) });
 }
 
 /** A building that uses power makes as much more as the supply covers of the city's demand. */

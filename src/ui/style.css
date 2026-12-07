@@ -1028,6 +1028,39 @@ canvas,
   margin-top: 4px;
 }
 
+/* A home's needs: a plate for each need homes want, with a tick or an alert in its corner. An unmet need's icon is
+   faded too, so the mark is never the only sign. */
+.card-needs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 2px;
+}
+
+.needs {
+  display: flex;
+  gap: 8px;
+}
+
+.need-chip {
+  padding: 0;
+  border: 6px solid transparent;
+  border-image: var(--slot) 6 fill / 6px;
+  image-rendering: pixelated;
+}
+
+/* A need that is not met keeps its colour, so it is still plain which it is, but fades; its badge says the rest. */
+.need-chip.is-unmet .need-icon {
+  opacity: 0.5;
+}
+
+.need-mark {
+  position: absolute;
+  right: -12px;
+  bottom: -12px;
+}
+
 /* The thought of a citizen the mayor clicked (src/ui/thought.ts): a panel over their head (or under their feet) and
    a trail of two puffs to it. The frame loop sets their places. Nothing of it takes the pointer: the next click goes
    to the city. */
@@ -1133,9 +1166,10 @@ canvas,
 
 .ledger-hint {
   display: flex;
+  flex-wrap: wrap;
   grid-column: 1 / -1;
   align-items: center;
-  gap: 6px;
+  gap: 0 6px;
   margin: 0 0 6px 30px;
 }
 

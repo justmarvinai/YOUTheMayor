@@ -2,6 +2,14 @@
 
 One set of sheets per batch of art, for the owner to look at. Sprites are shown enlarged on the grass colour, the way they are judged while drawing. Newest batch first.
 
+## M6: the citizens' needs (2026-12-07)
+
+Two new icons in the style of the others, for the row of needs on a home's card: a drop of water and a purple balloon for Leisure. First passes: a drop of seven rows looked small beside the wheat and the bolt, so the drop is eight rows tall; a balloon on a brown stick read as a lollipop and a kite as a flag, and a pale string under a one-pixel knot made it a balloon. In the game a need that is not met was first shown grey and darkened, which turned the balloon into a bomb; now it keeps its colour and fades, and its red badge says the rest. No other sprite was drawn or changed.
+
+| Sheet | Shows |
+|---|---|
+| `m6-needs.png` | The two icons at 8× on the grass colour, beside the icons the row also uses (Food, Power, Goods, met, not met). A village at zoom 2 by day with a Well and a Fountain, at twice the pixel density. The cards of cottages with all, some and none of their needs, each with the tip of one need, and one at Town with five needs. The cards of the Well and the Fountain: whom they reach and their Beauty. The City Ledger with the citizens' share of Food, then while they go hungry, the news of it, and a home's card at that moment. |
+
 ## M6: power and brownouts (2026-12-07)
 
 No sprite was drawn or changed. Power arrives at Town with the Wind Turbine, and in a brownout (less than half of the demand covered) the lights of the buildings that use power flicker by night. Up close each building's windows and glows drop for a moment on a clock of their own; far out, where a part of the city is one picture, its lights dip together now and then. Homes do not use power and stay lit.

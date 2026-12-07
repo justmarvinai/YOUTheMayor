@@ -7,9 +7,9 @@ Version **0.0.1 is the first full release.** Everything before it is a developme
 | | |
 |---|---|
 | **Current milestone** | M6 Management layer: in development (allowed 2026-12-07). |
-| **Status** | M5 is finished and the owner kept its art (question 62). M6's first four items are done: the interface's look as a game (question 63; review sheet `docs/art/review/m6-interface.png`), the stockpile of materials with room and the sale of surplus, the first production chain (Lumber Camp, Sawmill, Workshop, General Store) with the City Ledger (review sheet `docs/art/review/m6-chain.png`), and power with brownouts (review sheet `docs/art/review/m6-power.png`). |
-| **Open with the owner** | Question 63, when the interface gets its look, and question 64, when the City Ledger opens. Both defaults are applied. |
-| **Next action** | Aura grids, coverage needs, supply needs and Beauty (the fifth item of M6), then the rest of the list in order. When M6 is finished, stop and ask before M7. |
+| **Status** | M5 is finished and the owner kept its art (question 62). M6's first five items are done: the interface's look as a game (question 63; review sheet `docs/art/review/m6-interface.png`), the stockpile of materials with room and the sale of surplus, the first production chain (Lumber Camp, Sawmill, Workshop, General Store) with the City Ledger (review sheet `docs/art/review/m6-chain.png`), power with brownouts (review sheet `docs/art/review/m6-power.png`), and the citizens' needs with Beauty from nature (review sheet `docs/art/review/m6-needs.png`). |
+| **Open with the owner** | Question 63, when the interface gets its look; question 64, when the City Ledger opens; question 65, the first needs. All three defaults are applied. |
+| **Next action** | Two-sided happiness of homes, the city's happiness factor and the evolution of homes (the sixth item of M6), then the rest of the list in order. When M6 is finished, stop and ask before M7. |
 
 Permission is given milestone by milestone. M7 does not start until the owner says so.
 
@@ -159,7 +159,7 @@ Checked on 2026-12-07 in the built game, in a town of 1,500 buildings with the c
 - [x] Materials, recipes, stockpile, storage, auto-sale of surplus
 - [x] Production chain to Planks and Goods; City Ledger panel
 - [x] Power supply and demand; brownouts when power is short
-- [ ] Aura grids; coverage needs; supply needs (a Food shortage hurts); Beauty
+- [x] Aura grids; coverage needs; supply needs (a Food shortage hurts); Beauty
 - [ ] Two-sided home happiness (needs raise it, trouble lowers it); city happiness factor from ×0.6 to ×2; evolution of homes
 - [ ] Synergy system with caps; ghost preview of the placement's yield
 - [ ] Overlays: needs, synergy, beauty, power, productivity

@@ -7,8 +7,12 @@ export const ECONOMY = {
   /** Simulation ticks per second. */
   ticksPerSecond: 10,
 
-  /** Beauty: +cap × (1 − e^(−points ÷ scale)), so the first decorations count most and the total stays below cap. */
-  beauty: { cap: 0.5, scale: 8 },
+  /**
+   * Beauty: +cap × (1 − e^(−points ÷ scale)), so the first decorations count most and the total stays below cap.
+   * Every tree or bush that grows by itself near a building is `nature` points, at most `natureMax` in all: a spot
+   * in the woods is pretty, and decorations still make it prettier.
+   */
+  beauty: { cap: 0.5, scale: 8, nature: 0.5, natureMax: 4 },
 
   /** Count milestones: ×factor at each of these counts of one type, then at every `every` after the last. */
   milestones: { at: [10, 25, 50, 100, 150, 200, 300, 400, 500], every: 250, factor: 2 },

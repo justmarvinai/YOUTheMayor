@@ -190,6 +190,18 @@ Milestone M6, "Management layer" (in progress):
   - A city with no power plant has no brownout: power is a bonus to grow into, so reaching Town never brings trouble before there was a chance to build a turbine. Homes will also lose a little happiness in a brownout once happiness arrives, later in M6.
   - The build bar says what a building supplies or uses, and its card has a Power line ("×2, 100% of what it wants"). A turbine's card says what it supplies and how the grid stands.
 - The Ledger's hints say "Build 1 Wind Turbine" (or Lumber Camp, and so on) while the city has none, and "1 more" once it has some.
+- **The citizens' needs** arrive at Village (review sheet `docs/art/review/m6-needs.png`).
+  - From Village homes want Water, Leisure and Food; from Town also Power and Goods. More needs come with the School, the Clinic and the Bus Stop later in M6.
+  - A **Well** brings Water to the homes within 4 tiles of it, a **Fountain** brings Leisure to the homes within 6. Both are as pretty as before.
+  - A home's card has a row of its needs: a green tick when met, faded with a red badge when not, and "2 of 3 met". Each one's tip says what would bring it, such as "Water: not met. Wells within 4 tiles bring it."
+  - The card of a Well or a Fountain says how many homes and citizens it reaches. The build bar says what each brings, once homes want it.
+  - Citizens use Food (from Village) and Goods (from Town) from the stockpile: a cottage of four wants 0.02 Food a second. The City Ledger says how much the citizens want.
+  - When the Food runs short the citizens go **hungry**: the Ledger's Food line turns amber and says what to build, and the city is told once when it starts and once when it is over. Homes will lose some happiness while hungry once happiness arrives, the next item of M6. Running out of Goods only leaves that need unmet.
+  - Nobody eats while you are away, so nothing runs short while nobody plays.
+  - A citizen whose home has no Water or Leisure nearby may say so when you click them.
+  - Two new icons: a drop of water and a balloon for Leisure.
+- **Trees and bushes are pretty.** Every tree or bush within 3 tiles of a building that earns or makes something adds a little Beauty: half a point each, at most 4 points (about +20%). A cottage at the edge of the wood earns a little more; clearing the trees is always allowed and only gives up that bonus.
+- One new question for the owner: 65, the first needs (which come when, how far a Well and a Fountain reach, how much citizens eat, and Beauty from nature). The defaults are applied.
 
 ### Changed
 

@@ -57,9 +57,9 @@ describe('the HUD model', () => {
       needs: [{ text: 'Market Stall: 0 of 1', done: false }],
       opens:
         'Opens Bakery, General Store, Lumber Camp, Sawmill, Fountain, 9 new decorations, Gravel Path, the stockpile, ' +
-        'the City Ledger and land plots',
+        "the City Ledger, land plots and the citizens' needs",
       // The plate shows the first three and counts the rest; the whole list is in its tip.
-      opensShort: 'Opens Bakery, General Store, Lumber Camp and 7 more',
+      opensShort: 'Opens Bakery, General Store, Lumber Camp and 8 more',
       progress: 0,
       ready: false,
     });
@@ -200,7 +200,7 @@ describe('the HUD model', () => {
     const b = rankBanner(city, 2);
     expect(b.title).toBe(`${city.name} is now a Village!`);
     expect(b.boost).toBe('Everything the city earns and grows is now multiplied by 2.');
-    expect(b.opens).toMatch(/^New: .*Gravel Path.* and land plots\.$/);
+    expect(b.opens).toMatch(/^New: .*Gravel Path.*, land plots and the citizens' needs\.$/);
     // A rank that opens nothing new says nothing about it.
     expect(rankBanner(city, 4).opens).toBe('');
   });

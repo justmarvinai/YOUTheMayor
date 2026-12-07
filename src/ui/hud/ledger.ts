@@ -6,6 +6,7 @@
 // per building type, never the buildings themselves.
 import { BUILDINGS, type BuildingDef } from '../../data/buildings';
 import { MATERIAL_DEFS, MATERIALS, type MaterialId } from '../../data/materials';
+import { EATEN_NEEDS } from '../../data/needs';
 import { hasText, t } from '../../data/strings';
 import type { Economy } from '../../sim/economy';
 import { fmt, named, pct, perSecond, small } from '../fmt';
@@ -31,6 +32,8 @@ export interface LedgerLine {
   readonly short: boolean;
   /** One line under it: what to build when it is short, else how it stands. */
   readonly hint: string;
+  /** What the citizens want of it a second, as a sentence, or '' while they want none. */
+  readonly eaten: string;
 }
 
 /** The city's power in the Ledger, from Town: one number for the whole city, not a material. */
@@ -77,6 +80,11 @@ export function ledgerModel(eco: Economy, grid = false): LedgerModel {
     const room = eco.roomFor(id);
     const short = eco.supplied(id) < 1;
     const net = flow.made.minus(flow.used);
+    // The citizens' meals: how much, and whether going short of it makes them hungry.
+    const need = EATEN_NEEDS.find((n) => n.eats?.material === id && eco.needOpen(n));
+    const eats = need ? eco.eaten(need) : null;
+    let hint = short ? shortHint(eco, id) : standing(eco, id, i);
+    if (short && need?.eats?.hurts && eco.supplyShare(need) < 1) hint = t('ledger.hungry', { hint });
     lines.push({
       id,
       icon: MATERIAL_DEFS[id].icon,
@@ -89,7 +97,8 @@ export function ledgerModel(eco: Economy, grid = false): LedgerModel {
       net: net.lt(0) ? t('number.loss', { value: perSecond(net.neg()) }) : t('number.gain', { value: perSecond(net) }),
       gaining: !net.lt(0),
       short,
-      hint: short ? shortHint(eco, id) : standing(eco, id, i),
+      hint,
+      eaten: eats?.gt(0) ? t('ledger.eaten', { amount: perSecond(eats) }) : '',
     });
   });
   const sales = eco.stockpile.sales;

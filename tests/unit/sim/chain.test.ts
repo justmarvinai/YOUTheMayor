@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { D } from '../../../src/core/decimal';
 import { BUILDINGS, type BuildingDef, buildingIndex } from '../../../src/data/buildings';
 import { coverCode } from '../../../src/data/covers';
+import { ECONOMY } from '../../../src/data/economy';
 import type { MaterialId } from '../../../src/data/materials';
 import { hasText } from '../../../src/data/strings';
 import {
@@ -18,8 +19,8 @@ import {
   place,
 } from '../../../src/sim/actions';
 import { City } from '../../../src/sim/city';
-import { addBills, type Bill, negate, synergyBonus } from '../../../src/sim/economy';
-import { NATURE_TREE_FIRST, NATURE_TREE_LAST } from '../../../src/sim/world/terrain';
+import { addBills, type Bill, beautyBonus, negate, synergyBonus } from '../../../src/sim/economy';
+import { NATURE_BUSH_FIRST, NATURE_ROCK, NATURE_TREE_FIRST, NATURE_TREE_LAST } from '../../../src/sim/world/terrain';
 
 const CAMP = buildingIndex('industry.lumber-camp');
 const SAWMILL = buildingIndex('industry.sawmill');
@@ -69,9 +70,13 @@ describe('the tree bonus of a lumber camp', () => {
     ] as const)
       city.world.setNature(x, y, NATURE_TREE_FIRST);
     const bonus = synergyBonus(TREE_SYNERGY, 12);
-    expect(eco.terms(def(CAMP), 10, 10).synergies[0]).toEqual({ from: 'tree', count: 12, bonus });
+    const t = eco.terms(def(CAMP), 10, 10);
+    expect(t.synergies[0]).toEqual({ from: 'tree', count: 12, bonus });
+    // The trees make the spot pretty as well: half a point of Beauty each, at most four points from nature.
+    expect(t.naturePoints).toBe(ECONOMY.beauty.natureMax);
+    expect(t.beauty).toBeCloseTo(beautyBonus(ECONOMY.beauty.natureMax), 12);
     // The world told the economy: the camp's multiplier is up already, without a full count.
-    expect(eco.local[id]).toBeCloseTo(1 + bonus, 12);
+    expect(eco.local[id]).toBeCloseTo((1 + bonus) * (1 + t.beauty), 12);
     // The first trees count most, and a whole forest stops short of the cap: twice the Wood, never more.
     expect(synergyBonus(TREE_SYNERGY, 1)).toBeCloseTo(TREE_SYNERGY.each, 2);
     expect(synergyBonus(TREE_SYNERGY, 12)).toBeLessThan(12 * TREE_SYNERGY.each);
@@ -86,22 +91,28 @@ describe('the tree bonus of a lumber camp', () => {
     const id = city.world.occupant(10, 10);
     for (let x = 8; x <= 14; x++) city.world.setNature(x, 8, NATURE_TREE_FIRST);
     const local = (): number => eco.local[id] as number;
-    expect(local()).toBeCloseTo(1 + synergyBonus(TREE_SYNERGY, 7), 12);
+    // Seven trees: the synergy, and 3.5 points of Beauty from nature.
+    const nature = (n: number): number =>
+      1 + beautyBonus(Math.min(ECONOMY.beauty.natureMax, n * ECONOMY.beauty.nature));
+    expect(local()).toBeCloseTo((1 + synergyBonus(TREE_SYNERGY, 7)) * nature(7), 12);
     // Felling one with the bulldozer leaves six.
     const felled = ok(bulldoze(city, 9, 8));
-    expect(local()).toBeCloseTo(1 + synergyBonus(TREE_SYNERGY, 6), 12);
-    // A Garden Tree counts as one of the forest, and its Beauty counts as well.
+    expect(local()).toBeCloseTo((1 + synergyBonus(TREE_SYNERGY, 6)) * nature(6), 12);
+    // A Garden Tree counts as one of the forest, and its Beauty as a decoration counts on top of nature's.
     ok(place(city, GARDEN_TREE, 13, 12, 0));
     const t = eco.terms(def(CAMP), 10, 10);
     expect(t.synergies[0]?.count).toBe(7);
-    expect(t.beauty).toBeGreaterThan(0);
+    expect(t.naturePoints).toBe(3);
+    expect(t.beautyPoints).toBeGreaterThan(t.naturePoints);
     expect(local()).toBeCloseTo((1 + synergyBonus(TREE_SYNERGY, 7)) * (1 + t.beauty), 12);
-    // Undoing the felling puts the tree back, and the camp counts it.
+    // Undoing the felling puts the tree back, and the camp counts it, as a tree and as Beauty.
     const history = new History();
     history.push(felled);
     expect(history.undo(city)).toBeNull();
-    expect(eco.terms(def(CAMP), 10, 10).synergies[0]?.count).toBe(8);
-    expect(local()).toBeCloseTo((1 + synergyBonus(TREE_SYNERGY, 8)) * (1 + t.beauty), 12);
+    const back = eco.terms(def(CAMP), 10, 10);
+    expect(back.synergies[0]?.count).toBe(8);
+    expect(back.naturePoints).toBe(3.5);
+    expect(local()).toBeCloseTo((1 + synergyBonus(TREE_SYNERGY, 8)) * (1 + back.beauty), 12);
     // A road beside it multiplies on top.
     ok(lay(city, ROAD, [[10, 12]]));
     const r = eco.terms(def(CAMP), 10, 10);
@@ -123,6 +134,12 @@ describe('the tree bonus of a lumber camp', () => {
     ok(place(city, SAWMILL, 10, 10, 0));
     for (let x = 8; x <= 14; x++) city.world.setNature(x, 8, NATURE_TREE_FIRST);
     expect(eco.terms(def(SAWMILL), 10, 10).synergies).toEqual([]);
+    // The trees are only Beauty to it, like to any building near them; so are bushes, and rocks are not.
+    expect(eco.local[city.world.occupant(10, 10)]).toBeCloseTo(1 + beautyBonus(7 * ECONOMY.beauty.nature), 12);
+    for (let x = 8; x <= 14; x++) city.world.setNature(x, 8, NATURE_BUSH_FIRST);
+    expect(eco.terms(def(SAWMILL), 10, 10).naturePoints).toBe(3.5);
+    for (let x = 8; x <= 14; x++) city.world.setNature(x, 8, NATURE_ROCK);
+    expect(eco.terms(def(SAWMILL), 10, 10).naturePoints).toBe(0);
     expect(eco.local[city.world.occupant(10, 10)]).toBe(1);
   });
 });

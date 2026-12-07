@@ -5,6 +5,7 @@
 import { hash2 } from '../core/rng';
 import { BUILDINGS, type BuildingDef, buyable } from '../data/buildings';
 import { COVERS } from '../data/covers';
+import { COVER_NEEDS, coverBit, meets } from '../data/needs';
 import { hasText, type StringKey, t } from '../data/strings';
 import type { City } from '../sim/city';
 
@@ -69,7 +70,7 @@ export function wants(city: City, who: Thinker): StringKey[] {
   const rank = eco.rank;
   const offered = (test: (d: BuildingDef) => unknown): boolean =>
     BUILDINGS.some((d) => buyable(d) && d.rank <= rank && test(d));
-  // The market stalls went short of Food.
+  // The market stalls, or from Village the citizens themselves, went short of Food.
   if (eco.supplied('food') < 1 && offered((d) => !!d.recipe?.gives.food)) out.push('thought.hint.food');
   if (who.strolling && COVERS.some((c) => c.rank <= rank)) out.push('thought.hint.way');
   const e = city.world.entities;
@@ -81,6 +82,13 @@ export function wants(city: City, who: Thinker): StringKey[] {
     out.push('thought.hint.road');
   if (spot.beautyPoints === 0 && offered((d) => d.beauty)) out.push('thought.hint.beauty');
   if (!eco.nearShop(who.home) && offered((d) => d.customers)) out.push('thought.hint.shop');
+  // A need their home wants that nothing near it brings, when the city can build what would.
+  const bits = eco.coverOf(who.home);
+  for (const need of COVER_NEEDS) {
+    const key = `thought.hint.need.${need.id}`;
+    if (!eco.needOpen(need) || bits & (1 << coverBit(need.id)) || !hasText(key)) continue;
+    if (offered((d) => meets(need, d))) out.push(key as StringKey);
+  }
   return out;
 }
 

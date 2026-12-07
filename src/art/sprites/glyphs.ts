@@ -212,6 +212,25 @@ export const GLYPH_MAPS = {
     'pppRpppp',
     'pppRpppp',
     '        '],
+  // milestone M6's needs: a drop of water, and a balloon for Leisure
+  water: [
+    '   55   ',
+    '   w5   ',
+    '  w556  ',
+    '  4556  ',
+    ' w45556 ',
+    ' w55556 ',
+    ' 555566 ',
+    '  6666  '],
+  leisure: [
+    '  7888  ',
+    ' 7W8889 ',
+    ' 7W8889 ',
+    ' 788889 ',
+    '  8899  ',
+    '   9    ',
+    '   V    ',
+    '    V   '],
 };
 export type GlyphName = keyof typeof GLYPH_MAPS;
 
@@ -234,6 +253,9 @@ export const GLYPH_PAL: Readonly<Record<string, string>> = {
   O: PAL.wood[5], h: PAL.wood[3],
   i: PAL.stone[5], l: PAL.stone[3], v: PAL.stone[1],
   1: PAL.brick[4], 2: PAL.brick[3], 3: PAL.brick[1],
+  // milestone M6's needs: water, and the purple of a balloon
+  4: PAL.water[5], 5: PAL.water[3], 6: PAL.water[2],
+  7: PAL.purple[4], 8: PAL.purple[3], 9: PAL.purple[2],
 };
 
 export function glyph(name: GlyphName): Pix {

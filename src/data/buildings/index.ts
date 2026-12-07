@@ -134,6 +134,11 @@ export interface BuildingDef {
   readonly grow?: { readonly frames: number; readonly stageSeconds: number };
   /** Beauty for the buildings within `radius` tiles of it. */
   readonly beauty?: { readonly points: number; readonly radius: number };
+  /**
+   * Cover needs it meets (docs/GDD.md section 6.6, src/data/needs.ts): every home with a tile within `radius` tiles
+   * of its footprint has them. A Well brings Water to the homes around it.
+   */
+  readonly serves?: { readonly needs: readonly string[]; readonly radius: number };
 }
 
 export const BUILDINGS: readonly BuildingDef[] = [...HOMES, ...SHOPS, ...INDUSTRY, ...CIVIC, ...POWER, ...DECOR];

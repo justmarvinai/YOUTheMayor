@@ -2,23 +2,29 @@
 //
 // Output of a building = base × type multiplier × local multiplier × global multiplier. The economy never adds up
 // buildings one by one: for each type it keeps how many there are and the sum of their local multipliers, and a
-// tick multiplies those sums. A building's local multiplier depends on its spot (a road beside it, decorations and
-// residents nearby). When something is placed or removed, only the buildings within reach of it are looked at
-// again, through the world's listener, so the cost of a change is the size of its neighbourhood and the cost of a
-// tick is the number of building types.
+// tick multiplies those sums. A building's local multiplier depends on its spot (a road beside it, decorations,
+// trees and residents nearby). When something is placed or removed, only the buildings within reach of it are
+// looked at again, through the world's listener, so the cost of a change is the size of its neighbourhood and the
+// cost of a tick is the number of building types.
+//
+// Needs (docs/GDD.md section 6.6) work the same way. A building that serves a cover need stamps its reach into that
+// need's cover grid, and the homes under the stamp are asked again which needs they have; the city keeps, for each
+// need, how many citizens have it. Citizens eat what their supply needs ask of the stockpile as one more piece of
+// work per material, so a tick still costs the number of types.
 import { D, type Decimal, ZERO } from '../core/decimal';
 import { hash2, type Stream } from '../core/rng';
 import { BUILDINGS, type BuildingDef, mainOutput, produces, type Synergy } from '../data/buildings';
 import { ROAD_BONUS } from '../data/covers';
 import { ECONOMY } from '../data/economy';
 import { MATERIAL_DEFS, MATERIALS, type MaterialId } from '../data/materials';
+import { COVER_NEEDS, coverBit, EATEN_NEEDS, type NeedDef } from '../data/needs';
 import { RANKS, type RankDef, rankDef } from '../data/ranks';
 import { UPGRADES, type UpgradeDef, upgradeDef } from '../data/upgrades';
-import { PointGrid } from './auras';
+import { CoverGrid, PointGrid } from './auras';
 import { Modifiers } from './modifiers';
 import { Scheduler, type Timer } from './scheduler';
 import { MATERIAL_INDEX, Stockpile, type Work, whole } from './stockpile';
-import { NATURE_TREE_FIRST, NATURE_TREE_LAST } from './world/terrain';
+import { NATURE_BUSH_LAST, NATURE_TREE_FIRST, NATURE_TREE_LAST } from './world/terrain';
 import type { World, WorldListener } from './world/world';
 
 const N = BUILDINGS.length;
@@ -51,10 +57,24 @@ const TAGS: ReadonlyMap<string, { readonly users: Uint8Array; readonly reach: nu
     return [tag, { users, reach }];
   }),
 );
-/** What grows by itself and counts as a tag: every tree of the forest is a `tree`. */
-const NATURE_TAGS: Readonly<Record<string, (code: number) => boolean>> = {
-  tree: (code) => code >= NATURE_TREE_FIRST && code <= NATURE_TREE_LAST,
+/** What grows by itself and counts as a tag, as a range of nature codes: every tree of the forest is a `tree`. */
+const NATURE_TAGS: Readonly<Record<string, readonly [number, number]>> = {
+  tree: [NATURE_TREE_FIRST, NATURE_TREE_LAST],
 };
+/** The nature codes that make a spot pretty: the trees and the bushes, which follow them. */
+const GREEN_FIRST = NATURE_TREE_FIRST;
+const GREEN_LAST = NATURE_BUSH_LAST;
+/** For each building type, the bits of the cover needs it serves (src/data/needs.ts); 0 for most. */
+const SERVES = Uint32Array.from(BUILDINGS, (d) =>
+  (d.serves?.needs ?? []).reduce((bits, id) => (coverBit(id) >= 0 ? bits | (1 << coverBit(id)) : bits), 0),
+);
+/** The types that are homes: a change of cover asks only them again. */
+const HOME_TYPES = Uint8Array.from(BUILDINGS, (d) => (d.home ? 1 : 0));
+/**
+ * Where the citizens' use of each eaten need keeps its pace in the stockpile: in the slots after the building types,
+ * in the order of EATEN_NEEDS.
+ */
+const EATS_SLOT = N;
 /** Input within this long counts as being at the game: bubbles appear only then. */
 const ATTENDED_MS = 3 * 60_000;
 /** The City Rank from which the stockpile has room and sells what does not fit (docs/CONTENT.md section 10). */
@@ -114,8 +134,10 @@ export interface SynergyTerm {
 export interface LocalTerms {
   road: number;
   beauty: number;
-  /** Beauty points around it, before the diminishing curve. */
+  /** Beauty points around it, before the diminishing curve, nature's included. */
   beautyPoints: number;
+  /** The part of those points that the trees and bushes around it give. */
+  naturePoints: number;
   customers: number;
   /** Residents within the shop's reach. */
   residents: number;
@@ -141,7 +163,9 @@ export type EconomyEvent =
   | { readonly kind: 'milestone'; readonly def: number; readonly count: number; readonly entity: number }
   | { readonly kind: 'upgrade'; readonly upgrade: string }
   | { readonly kind: 'rank'; readonly rank: number }
-  | { readonly kind: 'brownout'; readonly on: boolean };
+  | { readonly kind: 'brownout'; readonly on: boolean }
+  /** Citizens went short of a supply need that hurts when it is short (Food), or have enough again. */
+  | { readonly kind: 'short'; readonly need: string; readonly on: boolean };
 
 /** The city's power (docs/GDD.md section 6.10): one number for the whole city, worked out per type. */
 export interface PowerState {
@@ -178,7 +202,7 @@ export class Economy implements WorldListener {
   /** Coins earned in all, by every means. */
   earned: Decimal = ZERO;
   /** The materials the city holds, and what flowed through them in the last tick. */
-  readonly stockpile = new Stockpile(N);
+  readonly stockpile = new Stockpile(N + EATEN_NEEDS.length);
   /** City Rank, counted from 1 (Hamlet). */
   rank = 1;
   readonly upgrades = new Set<string>();
@@ -195,6 +219,13 @@ export class Economy implements WorldListener {
   readonly residents = new PointGrid();
   /** For each tag that a synergy counts, one point on the middle tile of every building that carries it. */
   private readonly tagged = new Map<string, PointGrid>([...TAGS.keys()].map((tag) => [tag, new PointGrid()]));
+  /** For each cover need, in the order of COVER_NEEDS: how many buildings that serve it reach each tile. */
+  private readonly reach = COVER_NEEDS.map(() => new CoverGrid());
+  /** Per entity: the bits of the cover needs a home has, in the order of COVER_NEEDS (0 for other buildings). */
+  private met = new Uint32Array(256);
+  /** For each cover need: the citizens who have it, and the homes. */
+  readonly coveredCitizens = new Float64Array(COVER_NEEDS.length);
+  readonly coveredHomes = new Int32Array(COVER_NEEDS.length);
   population = 0;
   /** World time of the player's last input. */
   lastInput = 0;
@@ -213,8 +244,9 @@ export class Economy implements WorldListener {
   private global = D(1);
   /** Coins a second that need nothing from the stockpile. */
   private rateCoins = ZERO;
-  /** The work of every type on the stockpile, in the stages of a run. */
+  /** The work of every type on the stockpile, in the stages of a run; and the same without the citizens' meals. */
   private stages: Work[][] = [];
+  private idleStages: Work[][] = [];
   /** Room for each material, or null before the stockpile opens; and what a unit of each sells for. */
   private room: Decimal[] | null = null;
   /** Power supplied and wanted, and the share of the demand covered: 0 without a power plant. */
@@ -223,6 +255,8 @@ export class Economy implements WorldListener {
   private gridShare = 0;
   /** Whether the last tick had a brownout, for the news when it starts or ends. */
   private dark = false;
+  /** For each eaten need: whether the citizens went short of it in the last tick, for the news. */
+  private readonly short = EATEN_NEEDS.map(() => false);
   private unitPrice: Decimal[] = MATERIALS.map(() => ZERO);
   private seenRank = 0;
   private nextBubble = 1;
@@ -367,8 +401,24 @@ export class Economy implements WorldListener {
         stage(tier).push({ def: d, takes, gives: pairs(def.recipe.gives), coins: ZERO });
       }
     }
+    // The citizens eat what their open supply needs ask for, beside the shops that sell the same. Their meals do not
+    // grow with any multiplier: a citizen eats as much in a Megacity as in a Village.
+    if (this.population > 0)
+      EATEN_NEEDS.forEach((need, k) => {
+        const eats = need.eats;
+        if (!eats || need.rank > this.rank) return;
+        stage(MATERIAL_DEFS[eats.material].tier).push({
+          def: EATS_SLOT + k,
+          takes: [[MATERIAL_INDEX.get(eats.material) as number, D(eats.perCitizen * this.population)]],
+          gives: [],
+          coins: ZERO,
+        });
+      });
     this.rateCoins = coins;
     this.stages = stages;
+    // While nobody is at the game nothing bad may happen (docs/GDD.md section 8), so the citizens do not eat then:
+    // a stock cannot run out behind the player's back.
+    this.idleStages = stages.map((st) => st.filter((w) => w.def < EATS_SLOT));
     const room = this.mods.factor('storage').times(1 + storage);
     this.room = this.rank >= STOCKPILE_RANK ? MATERIALS.map((k) => room.times(MATERIAL_DEFS[k].storage)) : null;
   }
@@ -399,6 +449,50 @@ export class Economy implements WorldListener {
       share: s,
       brownout: this.powerSupply > 0 && s < low ? 1 - s / low : 0,
     };
+  }
+
+  // ── needs ────────────────────────────────────────────────────────────────────────────────
+
+  /** Whether homes want a need yet: from its City Rank on (docs/CONTENT.md section 10). */
+  needOpen(need: NeedDef): boolean {
+    return this.rank >= need.rank;
+  }
+
+  /**
+   * How far the city meets a supply need, 0 to 1: of what the citizens wanted of its material in the last tick, the
+   * share they had (all of it while they want none); for power, the share of the demand that the grid covers, 0
+   * without a power plant.
+   */
+  supplyShare(need: NeedDef): number {
+    const k = EATEN_NEEDS.indexOf(need);
+    if (k < 0) return this.power().share;
+    return this.eaten(need).gt(0) ? (this.stockpile.pace[EATS_SLOT + k] as number) : 1;
+  }
+
+  /** What the citizens want of an eaten need's material a second: none before the need opens. */
+  eaten(need: NeedDef): Decimal {
+    return need.eats && this.needOpen(need) ? D(need.eats.perCitizen * this.population) : ZERO;
+  }
+
+  /** The bits of the cover needs a home has, in the order of COVER_NEEDS; 0 for anything else. */
+  coverOf(id: number): number {
+    return this.world.entities.alive(id) ? (this.met[id] as number) : 0;
+  }
+
+  /** The homes a building that serves needs reaches, and their citizens, for its card. Costs the size of its reach. */
+  reached(id: number): { homes: number; citizens: number } {
+    const e = this.world.entities;
+    const def = e.alive(id) ? BUILDINGS[e.def[id] as number] : undefined;
+    let homes = 0;
+    let citizens = 0;
+    if (def?.serves) {
+      const [x0, y0, x1, y1] = this.reachOf(id, def);
+      this.visit(x0, y0, x1, y1, id, HOME_TYPES, (h) => {
+        homes++;
+        citizens += (BUILDINGS[e.def[h] as number] as BuildingDef).home?.citizens ?? 0;
+      });
+    }
+    return { homes, citizens };
   }
 
   /** The global multiplier: City Rank, and later skills, council, policies and the rest. */
@@ -515,8 +609,16 @@ export class Economy implements WorldListener {
         ROAD_BONUS[w.peekCover(x + def.fw, y + j)] ?? 0,
       );
     }
+    // Beauty: decorations near it, and the trees and bushes that grow there by themselves, up to a limit, so that a
+    // spot in the woods is pretty and decorations still make it prettier.
     const R = BEAUTY_RADIUS;
-    const beautyPoints = this.beauty.sum(x - R, y - R, x + def.fw - 1 + R, y + def.fh - 1 + R);
+    const bx0 = x - R;
+    const by0 = y - R;
+    const bx1 = x + def.fw - 1 + R;
+    const by1 = y + def.fh - 1 + R;
+    const green = this.world.countNature(bx0, by0, bx1, by1, GREEN_FIRST, GREEN_LAST);
+    const naturePoints = Math.min(ECONOMY.beauty.natureMax, green * ECONOMY.beauty.nature);
+    const beautyPoints = this.beauty.sum(bx0, by0, bx1, by1) + naturePoints;
     let residents = 0;
     let customers = 0;
     const c = def.customers;
@@ -540,25 +642,28 @@ export class Economy implements WorldListener {
         return { from: s.from, count, bonus };
       });
     }
-    return { road, beauty: beautyBonus(beautyPoints), beautyPoints, customers, residents, synergy, synergies };
+    return {
+      road,
+      beauty: beautyBonus(beautyPoints),
+      beautyPoints,
+      naturePoints,
+      customers,
+      residents,
+      synergy,
+      synergies,
+    };
   }
 
   /** How many things of a tag are in a rectangle of tiles: buildings that carry it, and what grows there by itself. */
   countTag(tag: string, x0: number, y0: number, x1: number, y1: number): number {
-    let n = this.tagged.get(tag)?.sum(x0, y0, x1, y1) ?? 0;
-    const grows = NATURE_TAGS[tag];
-    if (grows) {
-      const w = this.world;
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (grows(w.nature(x, y))) n++;
-    }
-    return n;
+    const n = this.tagged.get(tag)?.sum(x0, y0, x1, y1) ?? 0;
+    const codes = NATURE_TAGS[tag];
+    return codes ? n + this.world.countNature(x0, y0, x1, y1, codes[0], codes[1]) : n;
   }
 
   /** A building's local multiplier at a spot: (1 + synergies) × (1 + road) × (1 + Beauty) × (1 + customers). */
   localAt(def: BuildingDef, x: number, y: number): number {
-    if (!produces(def)) return 0;
-    const t = this.terms(def, x, y);
-    return (1 + t.synergy) * (1 + t.road) * (1 + t.beauty) * (1 + t.customers);
+    return produces(def) ? localFrom(this.terms(def, x, y)) : 0;
   }
 
   private localOf(id: number): number {
@@ -582,6 +687,19 @@ export class Economy implements WorldListener {
 
   /** Look again at every building with a tile in a rectangle, except one; with `only`, at the types it marks. */
   private around(x0: number, y0: number, x1: number, y1: number, except: number, only: Uint8Array | null): void {
+    this.visit(x0, y0, x1, y1, except, only, (id) => this.recompute(id));
+  }
+
+  /** Call `fn` once for every building with a tile in a rectangle, except one; with `only`, of the types it marks. */
+  private visit(
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    except: number,
+    only: Uint8Array | null,
+    fn: (id: number) => void,
+  ): void {
     const w = this.world;
     const e = w.entities;
     const seen = this.seen;
@@ -592,8 +710,50 @@ export class Economy implements WorldListener {
         if (id < 0 || id === except || seen.has(id)) continue;
         seen.add(id);
         if (only && !only[e.def[id] as number]) continue;
-        this.recompute(id);
+        fn(id);
       }
+  }
+
+  /** The cover needs a home at a spot has: those whose grid reaches one of its tiles, as bits. */
+  private coverAt(def: BuildingDef, x: number, y: number): number {
+    let bits = 0;
+    for (let k = 0; k < COVER_NEEDS.length; k++)
+      if ((this.reach[k] as CoverGrid).any(x, y, x + def.fw - 1, y + def.fh - 1)) bits |= 1 << k;
+    return bits;
+  }
+
+  /** Look again at which cover needs home `id` has, and keep the city's counts in step. */
+  private recover(id: number): void {
+    const e = this.world.entities;
+    const def = BUILDINGS[e.def[id] as number] as BuildingDef;
+    if (!def.home) return;
+    const was = this.met[id] as number;
+    const now = this.coverAt(def, e.x[id] as number, e.y[id] as number);
+    if (now === was) return;
+    this.met[id] = now;
+    this.tally(was, -def.home.citizens, -1);
+    this.tally(now, def.home.citizens, 1);
+  }
+
+  /** Add citizens and homes to the count of every cover need in `bits`. */
+  private tally(bits: number, citizens: number, homes: number): void {
+    for (let k = 0; k < COVER_NEEDS.length; k++)
+      if (bits & (1 << k)) {
+        this.coveredCitizens[k] = (this.coveredCitizens[k] as number) + citizens;
+        this.coveredHomes[k] = (this.coveredHomes[k] as number) + homes;
+      }
+  }
+
+  /** Make room in the arrays kept per entity for entity `id`. */
+  private fit(id: number): void {
+    if (id < this.local.length) return;
+    const size = Math.max(id + 1, this.local.length * 2);
+    const local = new Float64Array(size);
+    local.set(this.local);
+    this.local = local;
+    const met = new Uint32Array(size);
+    met.set(this.met);
+    this.met = met;
   }
 
   /**
@@ -660,16 +820,17 @@ export class Economy implements WorldListener {
     const d = e.def[id] as number;
     const def = BUILDINGS[d] as BuildingDef;
     if (def.grow && Number.isNaN(e.planted[id] as number)) e.planted[id] = this.sown(id, def.grow);
-    // Its own local multiplier is worked out below, once: what it changes around it must not ask it too.
+    this.fit(id);
+    // Its own local multiplier and needs are worked out below, once: what it changes around it must not ask it too.
     this.addSources(id, def, 1, id);
-    if (id >= this.local.length) {
-      const bigger = new Float64Array(Math.max(id + 1, this.local.length * 2));
-      bigger.set(this.local);
-      this.local = bigger;
-    }
     const local = this.localOf(id);
     this.local[id] = local;
     this.sumLocal[d] = (this.sumLocal[d] as number) + local;
+    if (def.home) {
+      const bits = this.coverAt(def, e.x[id] as number, e.y[id] as number);
+      this.met[id] = bits;
+      this.tally(bits, def.home.citizens, 1);
+    }
     this.counted(d, 1, id);
   }
 
@@ -680,6 +841,10 @@ export class Economy implements WorldListener {
     const def = BUILDINGS[d] as BuildingDef;
     this.sumLocal[d] = (this.sumLocal[d] as number) - (this.local[id] as number);
     this.local[id] = 0;
+    if (def.home) {
+      this.tally(this.met[id] as number, -def.home.citizens, -1);
+      this.met[id] = 0;
+    }
     this.addSources(id, def, -1, id);
     this.counted(d, -1);
     for (const [key, b] of this.bubbles) if (b.entity === id) this.bubbles.delete(key);
@@ -687,6 +852,9 @@ export class Economy implements WorldListener {
 
   grown(x0: number, y0: number, x1: number, y1: number): void {
     if (!this.listening) return;
+    // Trees and bushes are Beauty for everything near them, and trees count for the synergies that want them.
+    const R = BEAUTY_RADIUS;
+    this.around(x0 - R, y0 - R, x1 + R, y1 + R, -1, null);
     for (const tag in NATURE_TAGS) this.tagChanged(tag, x0, y0, x1, y1, -1);
   }
 
@@ -726,6 +894,22 @@ export class Economy implements WorldListener {
       grid.add(cx, cy, sign);
       this.tagChanged(tag, cx, cy, cx, cy, except);
     }
+    const bits = SERVES[this.world.entities.def[id] as number] as number;
+    if (bits && def.serves) {
+      const [x0, y0, x1, y1] = this.reachOf(id, def);
+      for (let k = 0; k < COVER_NEEDS.length; k++)
+        if (bits & (1 << k)) (this.reach[k] as CoverGrid).stamp(x0, y0, x1, y1, sign);
+      this.visit(x0, y0, x1, y1, except, HOME_TYPES, (h) => this.recover(h));
+    }
+  }
+
+  /** The tiles a building that serves needs reaches: its footprint widened by its radius. */
+  reachOf(id: number, def: BuildingDef): [number, number, number, number] {
+    const e = this.world.entities;
+    const r = def.serves?.radius ?? 0;
+    const x = e.x[id] as number;
+    const y = e.y[id] as number;
+    return [x - r, y - r, x + def.fw - 1 + r, y + def.fh - 1 + r];
   }
 
   /** A type's count changed, by building `id` coming or going: its count milestones may have too. */
@@ -770,10 +954,18 @@ export class Economy implements WorldListener {
     this.beauty.clear();
     this.residents.clear();
     for (const grid of this.tagged.values()) grid.clear();
+    for (const grid of this.reach) grid.clear();
+    this.coveredCitizens.fill(0);
+    this.coveredHomes.fill(0);
     this.population = 0;
     const e = this.world.entities;
-    if (this.local.length < e.span) this.local = new Float64Array(Math.max(256, e.span));
-    else this.local.fill(0);
+    if (this.local.length < e.span) {
+      this.local = new Float64Array(Math.max(256, e.span));
+      this.met = new Uint32Array(this.local.length);
+    } else {
+      this.local.fill(0);
+      this.met.fill(0);
+    }
     for (let id = 0; id < e.span; id++) {
       if (!e.alive(id)) continue;
       const d = e.def[id] as number;
@@ -786,6 +978,12 @@ export class Economy implements WorldListener {
       }
       if (def.beauty) this.beauty.add(cx, cy, def.beauty.points);
       for (const tag of def.tags ?? []) this.tagged.get(tag)?.add(cx, cy, 1);
+      const bits = SERVES[d] as number;
+      if (bits) {
+        const [x0, y0, x1, y1] = this.reachOf(id, def);
+        for (let k = 0; k < COVER_NEEDS.length; k++)
+          if (bits & (1 << k)) (this.reach[k] as CoverGrid).stamp(x0, y0, x1, y1, 1);
+      }
       if (def.grow && Number.isNaN(e.planted[id] as number)) e.planted[id] = this.sown(id, def.grow);
     }
     for (let id = 0; id < e.span; id++) {
@@ -794,6 +992,12 @@ export class Economy implements WorldListener {
       this.local[id] = local;
       const d = e.def[id] as number;
       this.sumLocal[d] = (this.sumLocal[d] as number) + local;
+      const home = (BUILDINGS[d] as BuildingDef).home;
+      if (home) {
+        const bits = this.coverAt(BUILDINGS[d] as BuildingDef, e.x[id] as number, e.y[id] as number);
+        this.met[id] = bits;
+        this.tally(bits, home.citizens, 1);
+      }
     }
     for (let d = 0; d < N; d++) {
       this.setMilestones(d, milestonesAt(this.count[d] as number));
@@ -806,6 +1010,14 @@ export class Economy implements WorldListener {
     this.refresh();
     this.stockpile.run(this.stages, 1 / TPS, this.room, this.unitPrice, true);
     this.dark = this.power().brownout > 0;
+    EATEN_NEEDS.forEach((need, k) => {
+      this.short[k] = this.goesShort(need);
+    });
+  }
+
+  /** Whether the citizens are short of an eaten need that hurts when it is short, as of the last tick. */
+  private goesShort(need: NeedDef): boolean {
+    return !!need.eats?.hurts && this.supplyShare(need) < 1;
   }
 
   // ── rank and upgrades ────────────────────────────────────────────────────────────────────
@@ -888,21 +1100,32 @@ export class Economy implements WorldListener {
       this.dark = dark;
       this.events.push({ kind: 'brownout', on: dark });
     }
-    const dt = this.share(this.world.now) / TPS;
-    const gain = this.feed(dt);
+    const share = this.share(this.world.now);
+    const idle = share < 1;
+    const gain = this.feed(share / TPS, idle);
     this.coins = this.coins.plus(gain);
     this.earned = this.earned.plus(gain);
+    // Going short of Food is news when it starts and when it ends; while nobody is at the game nobody eats, so
+    // nothing changes.
+    if (!idle)
+      EATEN_NEEDS.forEach((need, k) => {
+        const short = this.goesShort(need);
+        if (short === this.short[k]) return;
+        this.short[k] = short;
+        this.events.push({ kind: 'short', need: need.id, on: short });
+      });
     this.scheduler.advance(this.scheduler.tick + 1, (t) => this.fire(t));
   }
 
   /**
    * Let `seconds` of full income pass: the coins of every building, and a run of the stockpile, in which the
    * producers fill it, the works take what they need while it lasts, the shops earn their stock bonus for as long
-   * as they had what they sell, and what does not fit is sold. Returns the coins earned. One tick or a whole
-   * absence comes out the same, because everything grows in step with time.
+   * as they had what they sell, the citizens eat unless the game is `idle`, and what does not fit is sold. Returns
+   * the coins earned. One tick or a whole absence comes out the same, because everything grows in step with time.
    */
-  private feed(seconds: number): Decimal {
-    return this.rateCoins.times(seconds).plus(this.stockpile.run(this.stages, seconds, this.room, this.unitPrice));
+  private feed(seconds: number, idle: boolean): Decimal {
+    const stages = idle ? this.idleStages : this.stages;
+    return this.rateCoins.times(seconds).plus(this.stockpile.run(stages, seconds, this.room, this.unitPrice));
   }
 
   /**
@@ -915,7 +1138,7 @@ export class Economy implements WorldListener {
     if (counted <= 0) return { awayMs: ms, countedMs: 0, coins: ZERO, food: ZERO };
     this.refresh();
     const before = this.stockpile.get('food');
-    const coins = this.feed((counted / 1000) * idle.rate);
+    const coins = this.feed((counted / 1000) * idle.rate, true);
     this.coins = this.coins.plus(coins);
     this.earned = this.earned.plus(coins);
     return { awayMs: ms, countedMs: counted, coins, food: this.stockpile.get('food').minus(before).max(0) };
@@ -994,6 +1217,9 @@ export class Economy implements WorldListener {
   /** Milliseconds per simulation tick. */
   static readonly TICK_MS = MS_PER_TICK;
 }
+
+/** A local multiplier from what a spot gives: (1 + synergies) × (1 + road) × (1 + Beauty) × (1 + customers). */
+const localFrom = (t: LocalTerms): number => (1 + t.synergy) * (1 + t.road) * (1 + t.beauty) * (1 + t.customers);
 
 /** Coins per second of one building of a type, before any multiplier. */
 export const coinBase = (def: BuildingDef): number => (def.home ? def.home.citizens * def.home.rent : (def.coins ?? 0));

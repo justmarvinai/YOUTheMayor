@@ -27,7 +27,9 @@ export const en = {
   'building.shop.bank': 'Bank',
   'building.civic.town-hall': 'Town Hall',
   'building.civic.well': 'Well',
+  'building.civic.well.many': 'Wells',
   'building.civic.fountain': 'Fountain',
+  'building.civic.fountain.many': 'Fountains',
   'building.power.wind-turbine': 'Wind Turbine',
   'building.power.wind-turbine.many': 'Wind Turbines',
   'building.decor.tree': 'Garden Tree',
@@ -88,6 +90,21 @@ export const en = {
   'unlock.stockpile': 'the stockpile',
   'unlock.ledger': 'the City Ledger',
   'unlock.power': 'the power grid',
+  'unlock.needs': "the citizens' needs",
+
+  // Needs (docs/GDD.md section 6.6), by id.
+  'need.water': 'Water',
+  'need.leisure': 'Leisure',
+  'need.food': 'Food',
+  'need.power': 'Power',
+  'need.goods': 'Goods',
+  'need.tip.met': '{need}: met.',
+  'need.tip.cover': '{need}: not met. {list} bring it.',
+  'need.tip.server': '{names} within {radius} tiles',
+  'need.tip.cover.none': '{need}: not met, and nothing the city can build brings it yet.',
+  'need.tip.supply': '{need}: the citizens have {share}% of what they use. {hint}',
+  'need.tip.power': '{need}: the grid covers {share}% of what the city wants. {hint}',
+  'need.tip.power.none': '{need}: no power plant yet. {hint}',
 
   // The HUD: the top bar and the rank plate.
   'hud.city': '{city}, a {rank}',
@@ -125,6 +142,7 @@ export const en = {
   'hud.rank.top': 'The top rank. The madness goes on.',
   'list.and': ' and ',
   'list.comma': ', ',
+  'list.or': ' or ',
 
   // The build bar of milestone M4: tabs by family, slots with a miniature, a price and a count.
   'tab.roads': 'Roads',
@@ -154,6 +172,7 @@ export const en = {
   'desc.road': 'Buildings beside it earn {bonus}% more.',
   'desc.path': 'For people on foot. Pretty, but no road bonus.',
   'desc.beauty': 'Adds {points} Beauty for buildings within {radius} tiles. Beauty raises what they earn.',
+  'desc.serves': 'Brings {needs} to the homes within {radius} tiles.',
 
   // The selection card of milestone M4: what a building does and where every factor comes from.
   'card.close': 'Close (Esc)',
@@ -163,6 +182,11 @@ export const en = {
   'card.grows': 'Grows {value} {material} a second',
   'card.idle': 'Earns nothing by itself.',
   'card.beauty': 'Adds {points} Beauty for buildings within {radius} tiles.',
+  'card.serves': '{needs} for {homes} homes',
+  'card.serves.one': '{needs} for 1 home',
+  'card.serves.reach': 'Reaches the homes within {radius} tiles: {citizens} citizens.',
+  'card.needs': 'Needs',
+  'card.needs.count': '{met} of {total} met',
   'card.base': 'Base',
   'card.base.home': '{citizens} citizens × {rent}',
   'card.type': 'Every {name}',
@@ -196,6 +220,8 @@ export const en = {
   'news.upgrade': '{name} bought.',
   'news.brownout': 'Brownout: the power plants supply less than half of what the city wants. {hint}',
   'news.brownout.over': 'The power is back: no more brownout.',
+  'news.short.food': 'The citizens are going hungry: there is not enough Food. {hint}',
+  'news.short.food.over': 'Everyone has enough to eat again.',
   'news.rank': '{city} is now a {rank}!',
 
   // The rank-up banner.
@@ -237,6 +263,10 @@ export const en = {
     'Our street could do with a flower bed. Or a bench. Or both!|Not one tree near my house. Even the pigeons find it dull.|Pretty streets pay better rent. Ours is not very pretty.',
   'thought.hint.shop':
     'The nearest shop is a long walk away. My feet have opinions about that.|A little shop near our homes would do a roaring trade.',
+  'thought.hint.need.water':
+    'Two buckets from the pond, every morning. A well nearby would save my back.|We have no water on our street. Even the kettle looks thirsty.',
+  'thought.hint.need.leisure':
+    'Nothing to do around here after work. A fountain to sit by would be lovely.|My children play in the mud. A fountain nearby, Mayor? They would love it.',
   'thought.to.home':
     'Home for a cup of tea and a sit-down.|Home time. My cat will be wondering where I went.|Back home. I think I left the kettle on.',
   'thought.to.visit':
@@ -312,6 +342,8 @@ export const en = {
   'ledger.power.idle': 'Nothing uses it yet.',
   'ledger.power.brownout': 'Brownout: lights flicker at night. {hint}',
   'ledger.note.good': 'Enough for everything that uses it.',
+  'ledger.eaten': 'The citizens want {amount} of it.',
+  'ledger.hungry': 'The citizens are going hungry. {hint}',
   'ledger.note.idle': 'Nothing uses it yet. It goes into new buildings, and sells when the stockpile is full.',
   'ledger.note.full': 'Full: what does not fit sells for {coins} coins a second.',
   'ledger.note.lasts': 'More is used than made: the stock lasts about {time}.',
